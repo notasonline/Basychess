@@ -4,6 +4,31 @@
 
 Construído com uma arquitetura híbrida de alta performance (**Motor Nativo C++20 `.bc4`** + **Interface React/Electron**), o BasyChess foi criado para lidar com MegaBases de milhões de partidas sem travar, reunindo estudo de aberturas, análise com engines UCI, dossiê de jogadores e treinamento em um único aplicativo.
 
+Página Inicial
+<img width="1361" height="721" alt="image" src="https://github.com/user-attachments/assets/0095bbb6-e68b-4ce6-931c-c8e7c851d754" />
+
+Base de dados
+<img width="1361" height="720" alt="image" src="https://github.com/user-attachments/assets/f4c584f3-1db3-4753-a2b7-f5fd271f88be" />
+(você pode baixar direto pelo programa ou importar suas próprias bases do computador)
+
+Jogadores (Dá para ver os jogadores da base de dados, filtrar, corrigir/mesclar/unificar nomes (que as vezes vem errado quando baixa várias bases), ver um dossiê completo do jogador (aberturas que mais joga (clicável levando ao filtro das partidas daquele jogador com aquela abertura), evolução e muito mais...)
+<img width="1365" height="721" alt="image" src="https://github.com/user-attachments/assets/53ded1cc-f74a-4c7b-8dbf-7350cfc206e0" />
+<img width="1365" height="721" alt="image" src="https://github.com/user-attachments/assets/f6ee4fcf-17ed-4582-b8b6-1021602a5fb8" />
+
+Relatório de partidas com engines nativas (stockfish 17 embutido) ou com engines que você baixar ou do seu próprio computador. 
+<img width="1360" height="581" alt="image" src="https://github.com/user-attachments/assets/d34a33b3-cd6f-4599-9206-026763f7c71e" />
+<img width="1358" height="584" alt="image" src="https://github.com/user-attachments/assets/359a176d-0f1a-4ff9-866f-7241ff7f6a29" />
+
+Árvore de aberturas (de acordo com sua base, lichess mestres, lichess explorer ou livro de sua preferência (bin)
+<img width="1361" height="625" alt="image" src="https://github.com/user-attachments/assets/80183806-9387-4891-881a-745e7a9de29a" />
+
+Possibilidade de treinar aberturas de acordo com estudos em PGN e com repetição espaçada
+Possibilidade de jogar contra a engine
+
+Gerenciamento de base de dados: criação de base de dados a partir dos filtros de uma base maior para estudos específicos de abertura, meio jogo, finais, etc...
+
+Tem muito mais coisas legais como possibilidade de comentar as partidas,  baixar base de dados a partir do próprio programa, mudar o design de acordo com sua preferência, importar partidas suas do lichess/chess.com,... 
+
 ---
 
 ## ⬇️ Download (Windows 64-bit)
