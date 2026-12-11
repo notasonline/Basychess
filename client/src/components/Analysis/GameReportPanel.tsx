@@ -1,0 +1,759 @@
+import React, { useMemo, useRef, useState } from "react";
+import {
+  BarChart3,
+  Play,
+  Save,
+  Settings,
+  Sparkles,
+  Square,
+} from "lucide-react";
+import {
+  BOARD_THEMES,
+  CLASSIFICATION_META,
+  CLASSIFICATION_ORDER,
+  EngineInfo,
+  Evaluation,
+  GameHeaders,
+  GameReport,
+  MoveNode,
+  ReportSettings,
+  stringifyEvaluation,
+} from "@basychess/shared";
+import { NumericInput } from "../Common/NumericInput";
+
+interface GameReportPanelProps {
+  report: GameReport | null;
+  headers: GameHeaders;
+  currentNode: MoveNode;
+  mainLineNodes: MoveNode[];
+  boardThemeId: string;
+  pieceSetId: string;
+  flipped: boolean;
+  engines: EngineInfo[];
+  reportSettings: ReportSettings;
+  analyzing: boolean;
+  progress: { done: number; total: number };
+  onRunReport: () => void;
+  onCancelReport: () => void;
+  onUpdateReportSettings: (patch: Partial<ReportSettings>) => void;
+  onJumpToPly: (ply: number) => void;
+  onSaveReportToGame: () => void;
+}
+
+const MINI_FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
+const MINI_RANKS = ["8", "7", "6", "5", "4", "3", "2", "1"];
+
+function parseFenPieces(fen: string): Map<string, string> {
+  const map = new Map<string, string>();
+  const boardPart = (fen || "").trim().split(/\s+/)[0] || "";
+  const ranks = boardPart.split("/");
+  for (let r = 0; r < 8 && r < ranks.length; r++) {
+    let f = 0;
+    for (const ch of ranks[r]) {
+      if (ch >= "1" && ch <= "8") {
+        f += Number(ch);
+      } else if (f < 8) {
+        const color = ch === ch.toUpperCase() ? "w" : "b";
+        map.set(`${MINI_FILES[f]}${8 - r}`, `${color}${ch.toUpperCase()}`);
+        f++;
+      }
+    }
+  }
+  return map;
+}
+
+const MiniPreviewBoard: React.FC<{
+  fen: string;
+  from?: string;
+  to?: string;
+  boardThemeId: string;
+  pieceSetId: string;
+  flipped: boolean;
+}> = ({ fen, from, to, boardThemeId, pieceSetId, flipped }) => {
+  const theme = useMemo(
+    () => BOARD_THEMES.find((t) => t.id === boardThemeId) || BOARD_THEMES[0],
+    [boardThemeId]
+  );
+  const pieces = useMemo(() => parseFenPieces(fen), [fen]);
+  const ranks = flipped ? [...MINI_RANKS].reverse() : MINI_RANKS;
+  const files = flipped ? [...MINI_FILES].reverse() : MINI_FILES;
+
+  return (
+    <div
+      style={{
+        width: 136,
+        height: 136,
+        display: "grid",
+        gridTemplateColumns: "repeat(8, 1fr)",
+        gridTemplateRows: "repeat(8, 1fr)",
+        borderRadius: 4,
+        overflow: "hidden",
+        border: "1px solid rgba(255,255,255,0.14)",
+      }}
+    >
+      {ranks.map((rank) =>
+        files.map((file) => {
+          const sq = `${file}${rank}`;
+          const fNum = MINI_FILES.indexOf(file);
+          const rNum = parseInt(rank, 10);
+          const isLight = (fNum + rNum) % 2 === 0;
+          const isHighlight = sq === from || sq === to;
+          const bg = isHighlight
+            ? isLight
+              ? theme.highlightLight
+              : theme.highlightDark
+            : isLight
+            ? theme.light
+            : theme.dark;
+          const code = pieces.get(sq);
+          return (
+            <div
+              key={sq}
+              style={{
+                backgroundColor: bg,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {code && (
+                <img
+                  src={`/pieces/${pieceSetId}/${code}.svg`}
+                  alt=""
+                  draggable={false}
+                  style={{ width: "90%", height: "90%", display: "block" }}
+                />
+              )}
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+};
+
+function evalToGraphY(ev?: Evaluation): number {
+  if (!ev) return 50;
+  if (ev.type === "mate") {
+    return ev.value > 0 ? 5 : ev.value < 0 ? 95 : 50;
+  }
+  const cp = Math.max(-800, Math.min(800, ev.value));
+  const norm = 50 - (cp / 800) * 45;
+  return Math.max(5, Math.min(95, norm));
+}
+
+export const GameReportPanel: React.FC<GameReportPanelProps> = ({
+  report,
+  headers,
+  currentNode,
+  mainLineNodes,
+  boardThemeId,
+  pieceSetId,
+  flipped,
+  engines,
+  reportSettings,
+  analyzing,
+  progress,
+  onRunReport,
+  onCancelReport,
+  onUpdateReportSettings,
+  onJumpToPly,
+  onSaveReportToGame,
+}) => {
+  const [showConfig, setShowConfig] = useState(false);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const graphWrapRef = useRef<HTMLDivElement>(null);
+
+  const nodeByPly = useMemo(() => {
+    const map = new Map<number, MoveNode>();
+    for (const n of mainLineNodes) map.set(n.ply, n);
+    return map;
+  }, [mainLineNodes]);
+
+  const selectedMoveInfo = report?.moves.find((m) => m.ply === currentNode.ply);
+  const selectedMeta = selectedMoveInfo?.classification
+    ? CLASSIFICATION_META[selectedMoveInfo.classification]
+    : null;
+
+  const pct = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {/* Action Header */}
+      <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {analyzing ? (
+              <button className="btn btn-danger" onClick={onCancelReport}>
+                <Square size={13} /> Cancelar ({pct}%)
+              </button>
+            ) : (
+              <button className="btn btn-primary" onClick={onRunReport}>
+                <Play size={13} /> {report ? "Reanalisar Partida" : "Gerar Relatório Completo"}
+              </button>
+            )}
+
+            <button
+              className={`btn btn-sm ${showConfig ? "btn-active" : ""}`}
+              onClick={() => setShowConfig((v) => !v)}
+            >
+              <Settings size={13} /> Configurar Análise
+            </button>
+          </div>
+
+          {report && !analyzing && (
+            <button className="btn btn-sm btn-blue" onClick={onSaveReportToGame}>
+              <Save size={13} /> Salvar Relatório na Partida
+            </button>
+          )}
+        </div>
+
+        {analyzing && (
+          <div>
+            <div style={{ fontSize: 11.5, color: "var(--text-secondary)", marginBottom: 4 }}>
+              Analisando lance {progress.done} de {progress.total} ({pct}%)...
+            </div>
+            <div className="progress-bar-track">
+              <div className="progress-bar-fill" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+        )}
+
+        {/* Configurable WintrChess Report Settings */}
+        {showConfig && (
+          <div
+            style={{
+              marginTop: 4,
+              padding: 10,
+              borderRadius: 8,
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
+              display: "flex",
+              flexDirection: "column",
+              gap: 10,
+            }}
+          >
+            <div className="form-grid">
+              <div className="field-group">
+                <label>Engine do Relatório</label>
+                <select
+                  value={reportSettings.engineId}
+                  onChange={(e) => onUpdateReportSettings({ engineId: e.target.value })}
+                >
+                  {engines.map((e) => (
+                    <option key={e.id} value={e.id}>{e.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field-group">
+                <label>Modo de Busca</label>
+                <select
+                  value={reportSettings.mode}
+                  onChange={(e) => onUpdateReportSettings({ mode: e.target.value as "depth" | "movetime" })}
+                >
+                  <option value="depth">Por Profundidade (Depth)</option>
+                  <option value="movetime">Por Tempo/Lance (ms)</option>
+                </select>
+              </div>
+              {reportSettings.mode === "depth" ? (
+                <div className="field-group">
+                  <label>Profundidade ({reportSettings.depth})</label>
+                  <NumericInput
+                    min={6}
+                    max={30}
+                    value={reportSettings.depth}
+                    onChange={(depth) => onUpdateReportSettings({ depth })}
+                    title="Profundidade de busca (6 a 30)"
+                  />
+                </div>
+              ) : (
+                <div className="field-group">
+                  <label>Tempo por lance (ms)</label>
+                  <NumericInput
+                    min={100}
+                    max={10000}
+                    step={100}
+                    value={reportSettings.movetimeMs}
+                    onChange={(movetimeMs) => onUpdateReportSettings({ movetimeMs })}
+                  />
+                </div>
+              )}
+              <div className="field-group">
+                <label>MultiPV (2+ p/ Crítico/Brilhante)</label>
+                <select
+                  value={reportSettings.multiPv}
+                  onChange={(e) => onUpdateReportSettings({ multiPv: Number(e.target.value) })}
+                >
+                  <option value={1}>1 linha (mais rápido)</option>
+                  <option value={2}>2 linhas (recomendado)</option>
+                  <option value={3}>3 linhas (alta precisão)</option>
+                  <option value={4}>4 linhas (aprofundado)</option>
+                  <option value={5}>5 linhas (máximo MultiPV)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="chip-row">
+              <label className={`pill-tag ${reportSettings.includeBrilliant ? "active" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={reportSettings.includeBrilliant}
+                  onChange={(e) => onUpdateReportSettings({ includeBrilliant: e.target.checked })}
+                  style={{ display: "none" }}
+                />
+                Detectar Brilhantes (!!)
+              </label>
+              <label className={`pill-tag ${reportSettings.includeCritical ? "active" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={reportSettings.includeCritical}
+                  onChange={(e) => onUpdateReportSettings({ includeCritical: e.target.checked })}
+                  style={{ display: "none" }}
+                />
+                Detectar Grandes Lances (!)
+              </label>
+              <label className={`pill-tag ${reportSettings.includeTheory ? "active" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={reportSettings.includeTheory}
+                  onChange={(e) => onUpdateReportSettings({ includeTheory: e.target.checked })}
+                  style={{ display: "none" }}
+                />
+                Classificar Livro / Teoria
+              </label>
+              <label className={`pill-tag ${reportSettings.annotatePgnNags ? "active" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={reportSettings.annotatePgnNags}
+                  onChange={(e) => onUpdateReportSettings({ annotatePgnNags: e.target.checked })}
+                  style={{ display: "none" }}
+                />
+                Gravar NAGs no PGN
+              </label>
+              <label className={`pill-tag ${reportSettings.annotatePgnComments ? "active" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={reportSettings.annotatePgnComments}
+                  onChange={(e) => onUpdateReportSettings({ annotatePgnComments: e.target.checked })}
+                  style={{ display: "none" }}
+                />
+                Adicionar Comentário nos Erros
+              </label>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--text-muted)", marginBottom: 4 }}>
+                LIMIARES DE PERDA DE PONTOS ESPERADOS (AJUSTE FINO)
+              </div>
+              <div className="form-grid">
+                {(
+                  [
+                    ["inaccuracy", "Imprecisão (?!)", 0.12],
+                    ["mistake", "Erro (?)", 0.22],
+                  ] as const
+                ).map(([key, label]) => (
+                  <div key={key} className="field-group">
+                    <label>{label}</label>
+                    <NumericInput
+                      step={0.01}
+                      min={0.02}
+                      max={0.5}
+                      integer={false}
+                      value={reportSettings.thresholds[key]}
+                      onChange={(val) =>
+                        onUpdateReportSettings({
+                          thresholds: {
+                            ...reportSettings.thresholds,
+                            [key]: val,
+                          },
+                        })
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {!report ? (
+        <div
+          className="card-panel"
+          style={{
+            textAlign: "center",
+            padding: "32px 16px",
+            color: "var(--text-secondary)",
+          }}
+        >
+          <Sparkles size={28} style={{ color: "var(--accent)", marginBottom: 8 }} />
+          <div style={{ fontWeight: 700, fontSize: 14, color: "var(--text-primary)", marginBottom: 4 }}>
+            Relatório Completo de Partida
+          </div>
+          <p style={{ margin: 0, maxWidth: 440, marginInline: "auto", fontSize: 12 }}>
+            Classifica cada lance em Brilhante, Crítico, Melhor, Excelente, Bom, Teoria, Imprecisão,
+            Erro e Blunder — calcula a precisão (%) de ambos jogadores, rating estimado e gráfico interativo.
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Accuracy Summary Cards */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <div className="card-panel" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>BRANCAS</div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>{headers.White}</div>
+                <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                  Elo estimado: <strong className="mono">{report.estimatedElo.white}</strong>
+                </div>
+              </div>
+              <div
+                className="mono"
+                style={{
+                  fontSize: 22,
+                  fontWeight: 800,
+                  padding: "6px 11px",
+                  borderRadius: 9,
+                  background: "#f1f5f9",
+                  color: "#0f172a",
+                }}
+              >
+                {report.whiteAccuracy.toFixed(1)}%
+              </div>
+            </div>
+
+            <div className="card-panel" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>PRETAS</div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>{headers.Black}</div>
+                <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                  Elo estimado: <strong className="mono">{report.estimatedElo.black}</strong>
+                </div>
+              </div>
+              <div
+                className="mono"
+                style={{
+                  fontSize: 22,
+                  fontWeight: 800,
+                  padding: "6px 11px",
+                  borderRadius: 9,
+                  background: "#1e293b",
+                  color: "#f8fafc",
+                  border: "1px solid var(--border-strong)",
+                }}
+              >
+                {report.blackAccuracy.toFixed(1)}%
+              </div>
+            </div>
+          </div>
+
+          {/* Selected Move Insight */}
+          {selectedMoveInfo && selectedMeta && (
+            <div
+              className="card-panel"
+              style={{
+                borderColor: selectedMeta.color,
+                background: selectedMeta.bg,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <img src={selectedMeta.icon} alt="" style={{ width: 32, height: 32 }} />
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: 13.5, color: selectedMeta.color }}>
+                    {selectedMoveInfo.san} — {selectedMeta.label}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: "var(--text-primary)" }}>
+                    {selectedMoveInfo.bestMoveSan && selectedMoveInfo.bestMoveSan !== selectedMoveInfo.san
+                      ? `Melhor lance era ${selectedMoveInfo.bestMoveSan}`
+                      : "Lance ideal na posição"}
+                    {selectedMoveInfo.evalAfter
+                      ? ` · Avaliação: ${stringifyEvaluation(selectedMoveInfo.evalAfter)}`
+                      : ""}
+                    {selectedMoveInfo.accuracy !== undefined
+                      ? ` · Precisão: ${selectedMoveInfo.accuracy.toFixed(1)}%`
+                      : ""}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Interactive Evaluation Graph (100% full-width edge-to-edge + hover dot + semi-transparent mini-board) */}
+          <div className="card-panel" style={{ overflow: "visible" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 5 }}>
+                <BarChart3 size={13} /> Gráfico de Avaliação (passe o mouse ou clique em um lance)
+              </span>
+              <span className="mono" style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
+                {report.engineName} · depth {report.depth}
+              </span>
+            </div>
+
+            {report.moves.length > 0 && (() => {
+              const count = report.moves.length;
+              const pts = report.moves.map((m, idx) => {
+                const pctX = count === 1 ? 50 : (idx / (count - 1)) * 100;
+                const svgX = (pctX / 100) * 600;
+                const y = evalToGraphY(m.evalAfter);
+                return { idx, pctX, svgX, y, m };
+              });
+              const poly = `0,100 ${pts.map((p) => `${p.svgX},${p.y}`).join(" ")} 600,100`;
+              const line = pts.map((p) => `${p.svgX},${p.y}`).join(" ");
+              const hoveredPt = hoveredIdx !== null && pts[hoveredIdx] ? pts[hoveredIdx] : null;
+              const hoveredNode = hoveredPt ? nodeByPly.get(hoveredPt.m.ply) : undefined;
+              const hoveredMoveNum = hoveredPt ? Math.ceil(hoveredPt.m.ply / 2) : 1;
+              const hoveredLabel = hoveredPt
+                ? `${hoveredMoveNum}${hoveredPt.m.color === "w" ? "." : "..."} ${hoveredPt.m.san}`
+                : "";
+              const hoveredEvalText = hoveredPt?.m.evalAfter
+                ? stringifyEvaluation(hoveredPt.m.evalAfter)
+                : "";
+              const clampedTooltipPct = hoveredPt
+                ? Math.max(14, Math.min(86, hoveredPt.pctX))
+                : 50;
+
+              const resolveIndexFromMouse = (e: React.MouseEvent<HTMLDivElement>) => {
+                const el = graphWrapRef.current;
+                if (!el) return null;
+                const rect = el.getBoundingClientRect();
+                if (rect.width <= 0) return null;
+                const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                return Math.round(ratio * (count - 1));
+              };
+
+              return (
+                <div
+                  ref={graphWrapRef}
+                  onMouseMove={(e) => {
+                    const idx = resolveIndexFromMouse(e);
+                    if (idx !== null) setHoveredIdx(idx);
+                  }}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                  onClick={(e) => {
+                    const idx = resolveIndexFromMouse(e);
+                    if (idx !== null && pts[idx]) onJumpToPly(pts[idx].m.ply);
+                  }}
+                  style={{
+                    position: "relative",
+                    width: "100%",
+                    height: 112,
+                    background: "#1c222c",
+                    borderRadius: 7,
+                    border: "1px solid var(--border-subtle)",
+                    cursor: "pointer",
+                    userSelect: "none",
+                  }}
+                >
+                  {/* Full-bleed SVG curve & advantage fill (zero empty side borders!) */}
+                  <svg
+                    viewBox="0 0 600 100"
+                    preserveAspectRatio="none"
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      height: "100%",
+                      borderRadius: 6,
+                    }}
+                  >
+                    <polygon points={poly} fill="rgba(241, 245, 249, 0.88)" />
+                    <line
+                      x1={0}
+                      y1={50}
+                      x2={600}
+                      y2={50}
+                      stroke="rgba(148, 163, 184, 0.35)"
+                      strokeDasharray="4 4"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <polyline
+                      points={line}
+                      fill="none"
+                      stroke="#22c55e"
+                      strokeWidth={2}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+
+                  {/* Crisp non-distorted HTML overlay for vertical lines & circular dots */}
+                  <div
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      pointerEvents: "none",
+                      overflow: "hidden",
+                      borderRadius: 6,
+                    }}
+                  >
+                    {/* Key classification & current move markers */}
+                    {pts.map((p) => {
+                      const isCurr = p.m.ply === currentNode.ply;
+                      const cMeta = p.m.classification ? CLASSIFICATION_META[p.m.classification] : null;
+                      const highlightDot =
+                        isCurr ||
+                        p.m.classification === "brilliant" ||
+                        p.m.classification === "blunder" ||
+                        p.m.classification === "mistake";
+                      if (!isCurr && !highlightDot) return null;
+                      const dotSize = isCurr ? 9 : 7;
+                      return (
+                        <React.Fragment key={p.m.ply}>
+                          {isCurr && (
+                            <div
+                              style={{
+                                position: "absolute",
+                                left: `${p.pctX}%`,
+                                top: 0,
+                                bottom: 0,
+                                width: 1.5,
+                                background: "#38bdf8",
+                                transform: "translateX(-50%)",
+                              }}
+                            />
+                          )}
+                          <div
+                            style={{
+                              position: "absolute",
+                              left: `${p.pctX}%`,
+                              top: `${p.y}%`,
+                              width: dotSize,
+                              height: dotSize,
+                              borderRadius: "50%",
+                              background: cMeta?.color || "#38bdf8",
+                              border: "1.5px solid #0f172a",
+                              transform: "translate(-50%, -50%)",
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </React.Fragment>
+                      );
+                    })}
+
+                    {/* Hover vertical guide + move dot on ANY hovered move */}
+                    {hoveredPt && (
+                      <>
+                        <div
+                          style={{
+                            position: "absolute",
+                            left: `${hoveredPt.pctX}%`,
+                            top: 0,
+                            bottom: 0,
+                            width: 1,
+                            background: "rgba(255, 255, 255, 0.45)",
+                            transform: "translateX(-50%)",
+                          }}
+                        />
+                        <div
+                          style={{
+                            position: "absolute",
+                            left: `${hoveredPt.pctX}%`,
+                            top: `${hoveredPt.y}%`,
+                            width: 11,
+                            height: 11,
+                            borderRadius: "50%",
+                            background: "#ffffff",
+                            border: "2px solid #0f172a",
+                            boxShadow: "0 0 0 2px rgba(56, 189, 248, 0.75)",
+                            transform: "translate(-50%, -50%)",
+                            boxSizing: "border-box",
+                          }}
+                        />
+                      </>
+                    )}
+                  </div>
+
+                  {/* Discreet semi-transparent floating mini-board on hover */}
+                  {hoveredPt && hoveredNode && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        left: `${clampedTooltipPct}%`,
+                        bottom: "calc(100% + 8px)",
+                        transform: "translateX(-50%)",
+                        pointerEvents: "none",
+                        zIndex: 50,
+                        background: "rgba(15, 20, 29, 0.84)",
+                        backdropFilter: "blur(6px)",
+                        border: "1px solid rgba(255, 255, 255, 0.16)",
+                        borderRadius: 8,
+                        padding: 6,
+                        boxShadow: "0 10px 26px rgba(0, 0, 0, 0.48)",
+                        opacity: 0.9,
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        gap: 4,
+                      }}
+                    >
+                      <div
+                        className="mono"
+                        style={{
+                          width: "100%",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 8,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          color: "#f8fafc",
+                        }}
+                      >
+                        <span>{hoveredLabel}</span>
+                        <span style={{ color: "#38bdf8" }}>{hoveredEvalText}</span>
+                      </div>
+                      <MiniPreviewBoard
+                        fen={hoveredNode.fen}
+                        from={hoveredNode.from}
+                        to={hoveredNode.to}
+                        boardThemeId={boardThemeId}
+                        pieceSetId={pieceSetId}
+                        flipped={flipped}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* Classification Breakdown Table */}
+          <div style={{ border: "1px solid var(--border-subtle)", borderRadius: 9, overflow: "hidden" }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Classificação</th>
+                  <th style={{ textAlign: "center" }}>Brancas</th>
+                  <th style={{ textAlign: "center" }}>Pretas</th>
+                </tr>
+              </thead>
+              <tbody>
+                {CLASSIFICATION_ORDER.map((c) => {
+                  const meta = CLASSIFICATION_META[c];
+                  const wCount = report.counts.white[c] || 0;
+                  const bCount = report.counts.black[c] || 0;
+                  return (
+                    <tr key={c} style={{ cursor: "default" }}>
+                      <td style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
+                        <img src={meta.icon} alt="" style={{ width: 18, height: 18 }} />
+                        <span style={{ color: meta.color }}>{meta.label}</span>
+                      </td>
+                      <td className="mono" style={{ textAlign: "center", fontWeight: wCount > 0 ? 700 : 400 }}>
+                        {wCount}
+                      </td>
+                      <td className="mono" style={{ textAlign: "center", fontWeight: bCount > 0 ? 700 : 400 }}>
+                        {bCount}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};

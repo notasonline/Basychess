@@ -1,0 +1,95 @@
+{
+  "name": "basychess",
+  "version": "1.1.0",
+  "private": true,
+  "author": "BasyChess",
+  "description": "BasyChess - Software desktop moderno de base de dados, repertório e análise de xadrez",
+  "main": "electron/main.mjs",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w shared && npm run build -w server && npm run build -w client",
+    "start": "electron .",
+    "desktop": "electron .",
+    "server": "node server/dist/index.js",
+    "build:cpp": "g++ -O3 -std=c++20 -DNDEBUG -pthread -static -static-libgcc -static-libstdc++ native/basychess-core/main.cpp -o server/bin/basychess-core.exe",
+    "build:exe": "npm run build && electron-builder --win portable",
+    "build:dist": "npm run build && electron-builder --win portable nsis"
+  },
+  "dependencies": {
+    "@basychess/shared": "*",
+    "adm-zip": "^0.5.16",
+    "chess.js": "^1.4.0",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1",
+    "ws": "^8.18.1"
+  },
+  "build": {
+    "appId": "com.basychess.app",
+    "productName": "BasyChess",
+    "compression": "maximum",
+    "asar": true,
+    "asarUnpack": [
+      "client/dist/**/*",
+      "server/dist/**/*",
+      "server/bin/**/*",
+      "shared/dist/**/*",
+      "electron/assets/**/*"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "server/dist/**/*",
+      "server/bin/**/*",
+      "server/package.json",
+      "shared/dist/**/*",
+      "shared/package.json",
+      "client/dist/**/*",
+      "package.json",
+      "!data/**/*",
+      "!release/**/*",
+      "!Instaladores/**/*"
+    ],
+    "win": {
+      "icon": "electron/assets/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        },
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "BasyChess-${version}-Portable.exe"
+    },
+    "nsis": {
+      "artifactName": "BasyChess-Setup-${version}.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "BasyChess",
+      "installerIcon": "electron/assets/icon.ico",
+      "uninstallerIcon": "electron/assets/icon.ico",
+      "installerHeaderIcon": "electron/assets/icon.ico"
+    }
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.0.12",
+    "typescript": "^5.8.2"
+  }
+}

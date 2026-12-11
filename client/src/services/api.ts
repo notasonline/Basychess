@@ -1,0 +1,385 @@
+import type {
+  AppSettings,
+  DatabaseInfo,
+  EngineCatalogItem,
+  EngineInfo,
+  ExplorerResponse,
+  FullGame,
+  GameFilter,
+  PaginatedGames,
+  PlayerDuplicateGroup,
+  PlayerProfile,
+  PlayerRenameResult,
+  PlayerSummary,
+  PublicCatalogBroadcast,
+  PublicCatalogResponse,
+  PublicDownloadJobStatus,
+  PublicDownloadRequest,
+  RepertoireCourseFull,
+  RepertoireCourseSummary,
+  RepertoirePositionProgress,
+  TablebaseResponse,
+} from "@basychess/shared";
+
+async function req<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  if (!res.ok) {
+    let message = `Erro HTTP ${res.status}`;
+    try {
+      const data = await res.json();
+      if (data?.error) message = data.error;
+    } catch {}
+    throw new Error(message);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  // Settings
+  getSettings: () => req<AppSettings>("/api/settings"),
+  saveSettings: (s: Partial<AppSettings>) =>
+    req<AppSettings>("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(s),
+    }),
+
+  // Databases
+  listDatabases: () => req<DatabaseInfo[]>("/api/databases"),
+  createDatabase: (name: string, description = "") =>
+    req<DatabaseInfo>("/api/databases", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, description }),
+    }),
+  renameDatabase: (id: string, name: string, description?: string) =>
+    req<DatabaseInfo>(`/api/databases/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, description }),
+    }),
+  deleteDatabase: (id: string) =>
+    req<{ ok: boolean }>(`/api/databases/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+  revealDatabase: (id: string) =>
+    req<{ ok: boolean; path: string }>(`/api/databases/${encodeURIComponent(id)}/reveal`, {
+      method: "POST",
+    }),
+  downloadDatabaseBackup: async (id: string, name: string) => {
+    const res = await fetch(`/api/databases/${encodeURIComponent(id)}/backup`);
+    if (!res.ok) throw new Error("Falha ao gerar backup .basy.zip.");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safe = name.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 50) || id;
+    a.href = url;
+    a.download = `${safe}.basy.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+  restoreDatabaseBackup: async (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return req<DatabaseInfo>("/api/databases/restore-backup", {
+      method: "POST",
+      body: fd,
+    });
+  },
+  compactDatabaseStorage: () =>
+    req<{ sizeBeforeBytes: number; sizeAfterBytes: number }>("/api/databases/compact", {
+      method: "POST",
+    }),
+  migrateDatabaseToCpp: (id: string) =>
+    req<{ jobId: string; newDatabaseId: string; streaming: boolean }>(
+      `/api/databases/${encodeURIComponent(id)}/migrate-to-cpp`,
+      { method: "POST" }
+    ),
+  getEngineStatus: () =>
+    req<{ available: boolean; engine: string; version?: string; threads: number }>("/api/engine-status"),
+  createDatabaseFromFilter: (name: string, description: string, filter: GameFilter) =>
+    req<{ database: DatabaseInfo; copied: number }>("/api/databases/from-filter", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, description, filter }),
+    }),
+  appendFilteredToDatabase: (targetDatabaseId: string, filter: GameFilter, skipDuplicates = true) =>
+    req<{ database: DatabaseInfo; added: number; skipped: number }>(
+      `/api/databases/${encodeURIComponent(targetDatabaseId)}/append-from-filter`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filter, skipDuplicates }),
+      }
+    ),
+  browseImportFile: () =>
+    req<{ canceled: boolean; filePath?: string; fileName?: string; sizeBytes?: number }>(
+      "/api/databases/browse-import-file",
+      { method: "POST" }
+    ),
+  importPathStreaming: (
+    databaseId: string,
+    filePath: string,
+    options: {
+      skipDuplicates?: boolean;
+      maxIndexPlies?: number;
+      megaBaseMode?: boolean;
+      minElo?: number | null;
+      minYear?: number | null;
+      maxGames?: number | null;
+    } = {}
+  ) =>
+    req<{ jobId: string; streaming: boolean }>(
+      `/api/databases/${encodeURIComponent(databaseId)}/import-path`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filePath, ...options }),
+      }
+    ),
+  cancelImportJob: (jobId: string) =>
+    req<{ ok: boolean }>(`/api/import-jobs/${encodeURIComponent(jobId)}/cancel`, {
+      method: "POST",
+    }),
+
+  // Import / Export
+  importText: (databaseId: string, text: string, format = "pgn", skipDuplicates = true) =>
+    req<{ imported: number; skipped: number; errors: number; gameIds?: number[] }>(
+      `/api/databases/${encodeURIComponent(databaseId)}/import-text`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, format, skipDuplicates }),
+      }
+    ),
+  importFile: async (
+    databaseId: string,
+    file: File,
+    skipDuplicates = true,
+    maxIndexPlies = 60
+  ) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("skipDuplicates", String(skipDuplicates));
+    fd.append("maxIndexPlies", String(maxIndexPlies));
+    return req<{ jobId: string; streaming: boolean }>(
+      `/api/databases/${encodeURIComponent(databaseId)}/import-file`,
+      { method: "POST", body: fd }
+    );
+  },
+  exportGames: async (filter: GameFilter, format: "pgn" | "json" | "csv" | "fen") => {
+    const res = await fetch("/api/databases/export", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filter, format }),
+    });
+    if (!res.ok) throw new Error("Falha ao exportar base.");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `basychess-export.${format}`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
+  // Games
+  queryGames: (filter: GameFilter) =>
+    req<PaginatedGames>("/api/games/query", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(filter),
+    }),
+  getGame: (id: number) => req<FullGame>(`/api/games/${id}`),
+  saveGame: (payload: {
+    databaseId: string;
+    pgn: string;
+    gameId?: number;
+    reportJson?: string | null;
+    whiteAccuracy?: number | null;
+    blackAccuracy?: number | null;
+  }) =>
+    req<FullGame>("/api/games", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  deleteGame: (id: number) =>
+    req<{ ok: boolean }>(`/api/games/${id}`, { method: "DELETE" }),
+  copyGame: (id: number, targetDatabaseId: string) =>
+    req<FullGame>(`/api/games/${id}/copy`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targetDatabaseId }),
+    }),
+
+  // Players
+  searchPlayers: (params: {
+    databaseId: string;
+    q?: string;
+    minElo?: number;
+    titles?: string[];
+  }) => {
+    const qs = new URLSearchParams({ databaseId: params.databaseId });
+    if (params.q) qs.set("q", params.q);
+    if (params.minElo) qs.set("minElo", String(params.minElo));
+    if (params.titles?.length) qs.set("titles", params.titles.join(","));
+    return req<PlayerSummary[]>(`/api/players?${qs.toString()}`);
+  },
+  getPlayerProfile: (databaseId: string, name: string, yearFrom?: number) => {
+    const qs = new URLSearchParams({ databaseId, name });
+    if (yearFrom && yearFrom > 0) qs.set("yearFrom", String(yearFrom));
+    return req<PlayerProfile>(`/api/players/profile?${qs.toString()}`);
+  },
+  findDuplicatePlayers: (databaseId: string, q = "", limit = 80) => {
+    const qs = new URLSearchParams({ databaseId, limit: String(limit) });
+    if (q) qs.set("q", q);
+    return req<PlayerDuplicateGroup[]>(`/api/players/duplicates?${qs.toString()}`);
+  },
+  renamePlayers: (databaseId: string, oldNames: string[], newName: string) =>
+    req<PlayerRenameResult>("/api/players/rename", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ databaseId, oldNames, newName }),
+    }),
+
+  // Syzygy 7-piece Tablebase
+  queryTablebase: (fen: string) =>
+    req<TablebaseResponse>(`/api/tablebase?fen=${encodeURIComponent(fen)}`),
+
+  // Opening Repertoires & SRS Trainer
+  listRepertoires: () => req<RepertoireCourseSummary[]>("/api/repertoires"),
+  getRepertoire: (id: string) =>
+    req<RepertoireCourseFull>(`/api/repertoires/${encodeURIComponent(id)}`),
+  createRepertoire: (payload: {
+    name: string;
+    color: "w" | "b";
+    description?: string;
+    pgnText: string;
+    source?: string;
+  }) =>
+    req<RepertoireCourseFull>("/api/repertoires", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  mergeRepertoirePgn: (id: string, pgnText: string) =>
+    req<{ course: RepertoireCourseFull; gamesMerged: number }>(
+      `/api/repertoires/${encodeURIComponent(id)}/merge-pgn`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pgnText }),
+      }
+    ),
+  updateRepertoireProgress: (
+    id: string,
+    updates: Record<string, RepertoirePositionProgress>
+  ) =>
+    req<RepertoireCourseFull>(`/api/repertoires/${encodeURIComponent(id)}/progress`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ updates }),
+    }),
+  resetRepertoireProgress: (id: string) =>
+    req<RepertoireCourseFull>(`/api/repertoires/${encodeURIComponent(id)}/reset-progress`, {
+      method: "POST",
+    }),
+  deleteRepertoire: (id: string) =>
+    req<{ ok: boolean }>(`/api/repertoires/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+
+  // Explorer & Books
+  queryExplorer: (params: {
+    fen: string;
+    source: "local" | "polyglot" | "lichess-masters" | "lichess-online";
+    databaseId?: string;
+    bookId?: string;
+    minElo?: number;
+    yearFrom?: number;
+    yearTo?: number;
+  }) => {
+    const qs = new URLSearchParams({ fen: params.fen, source: params.source });
+    if (params.databaseId) qs.set("databaseId", params.databaseId);
+    if (params.bookId) qs.set("bookId", params.bookId);
+    if (params.minElo) qs.set("minElo", String(params.minElo));
+    if (params.yearFrom) qs.set("yearFrom", String(params.yearFrom));
+    if (params.yearTo) qs.set("yearTo", String(params.yearTo));
+    return req<ExplorerResponse>(`/api/explorer?${qs.toString()}`);
+  },
+  listBooks: () => req<Array<{ id: string; name: string; sizeBytes: number }>>("/api/books"),
+  uploadBook: async (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return req<{ id: string; name: string; sizeBytes: number }>("/api/books/upload", {
+      method: "POST",
+      body: fd,
+    });
+  },
+
+  // Online Importers
+  importChessCom: (body: any) =>
+    req<{ imported: number; skipped: number; fetched: number; databaseId: string }>(
+      "/api/import/chesscom",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }
+    ),
+  importLichess: (body: any) =>
+    req<{ imported: number; skipped: number; fetched: number; databaseId: string }>(
+      "/api/import/lichess",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }
+    ),
+
+  // Public Databases Catalog
+  getPublicDatabasesCatalog: (refresh = false) =>
+    req<PublicCatalogResponse>(`/api/public-databases/catalog${refresh ? "?refresh=1" : ""}`),
+  searchPublicBroadcasts: (q: string) =>
+    req<PublicCatalogBroadcast[]>(`/api/public-databases/broadcasts/search?q=${encodeURIComponent(q)}`),
+  startPublicDatabaseDownload: (body: PublicDownloadRequest) =>
+    req<PublicDownloadJobStatus>("/api/public-databases/download", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  getPublicDownloadJob: (jobId: string) =>
+    req<PublicDownloadJobStatus>(`/api/public-databases/jobs/${encodeURIComponent(jobId)}`),
+  cancelPublicDownloadJob: (jobId: string) =>
+    req<{ ok: boolean }>(`/api/public-databases/jobs/${encodeURIComponent(jobId)}/cancel`, {
+      method: "POST",
+    }),
+
+  // Engines
+  listEngines: () =>
+    req<{ installed: EngineInfo[]; catalog: EngineCatalogItem[] }>("/api/engines"),
+  browseLocalEngine: () =>
+    req<{ canceled: boolean; engine?: EngineInfo }>("/api/engines/browse", {
+      method: "POST",
+    }),
+  addEnginePath: (path: string) =>
+    req<{ engine: EngineInfo }>("/api/engines/add-path", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path }),
+    }),
+  downloadCatalogEngine: (catalogId: string) =>
+    req<{ engine: EngineInfo }>(`/api/engines/download/${encodeURIComponent(catalogId)}`, {
+      method: "POST",
+    }),
+  removeEngine: (id: string) =>
+    req<{ ok: boolean }>(`/api/engines/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+};
+
+export function getWsUrl(): string {
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${window.location.host}/ws`;
+}

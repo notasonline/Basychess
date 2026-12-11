@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Compiled outputs & desktop installers (publish .exe files via GitHub Releases)
+**/dist/
+release/
+Instaladores/
+server/bin/*.exe
+*.exe
+*.blockmap
+
+# Local user data, databases, engines & personal settings
+/data/
+/BasyChessData/
+*.bc4
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.basy.zip
+settings.json
+repertoires.json
+.env
+.env.*
+
+# OS shortcuts & editor clutter (prevents leaking local machine paths)
+*.lnk
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
