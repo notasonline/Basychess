@@ -35,8 +35,8 @@ Tem muito mais coisas legais como possibilidade de comentar as partidas,  baixar
 
 Acesse a aba **[Releases](../../releases)** aqui no GitHub e escolha o formato que preferir:
 
-- **`BasyChess-1.1.0-Portable.exe`** (~112 MB) — Arquivo único portátil (não precisa instalar; basta baixar e abrir).
-- **`BasyChess-Setup-1.1.0.exe`** (~123 MB) — Instalador tradicional com atalhos na Área de Trabalho e Menu Iniciar.
+- **`BasyChess-1.1.1-Portable.exe`** (~112 MB) — Arquivo único portátil (não precisa instalar; basta baixar e abrir).
+- **`BasyChess-Setup-1.1.1.exe`** (~123 MB) — Instalador tradicional com atalhos na Área de Trabalho e Menu Iniciar.
 
 > **Aviso do Windows SmartScreen:** por ser um projeto independente sem assinatura comercial, o Windows pode exibir *"O Windows protegeu o computador"* na primeira execução. Clique em **Mais informações** → **Executar assim mesmo**.
 

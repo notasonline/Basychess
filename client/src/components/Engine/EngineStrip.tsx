@@ -190,7 +190,7 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
     : "";
 
   return (
-    <div className="engine-card" style={{ position: "relative" }}>
+    <div className="engine-card">
       <div
         style={{
           display: "flex",

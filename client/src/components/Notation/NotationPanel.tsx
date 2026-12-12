@@ -45,6 +45,7 @@ interface NotationPanelProps {
   canRedo: boolean;
   evaluatingLiveMove?: boolean;
   openCommentRequest?: { seq: number; nodeId: string } | null;
+  onConsumeCommentRequest?: () => void;
   variationChoices?: MoveNode[] | null;
   variationParentFen?: string;
   onChooseVariation?: (nodeId: string) => void;
@@ -96,6 +97,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
   canRedo,
   evaluatingLiveMove = false,
   openCommentRequest = null,
+  onConsumeCommentRequest,
   variationChoices = null,
   variationParentFen = "",
   onChooseVariation,
@@ -160,6 +162,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
       draft: node.comment || "",
       nags: [...node.nags],
     });
+    onConsumeCommentRequest?.();
   }, [openCommentRequest?.seq]);
 
   // Auto-focus discreet comment dialog textarea
@@ -210,13 +213,23 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [variationChoices, pickerIdx, commentDialog, onChooseVariation, onCloseVariationChoices]);
 
-  // Keep active move smoothly scrolled into view
+  // Keep active move smoothly scrolled ONLY inside .notation-box (never scrolls outer .studio-tab-body!)
   useEffect(() => {
     const box = notationBoxRef.current;
     if (!box) return;
     const activeEl = box.querySelector(".move-chip.active") as HTMLElement | null;
-    if (activeEl) {
-      activeEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (!activeEl) return;
+
+    const boxRect = box.getBoundingClientRect();
+    const elRect = activeEl.getBoundingClientRect();
+    const pad = 12;
+
+    if (elRect.top < boxRect.top + pad) {
+      const delta = elRect.top - (boxRect.top + pad);
+      box.scrollTo({ top: Math.max(0, box.scrollTop + delta), behavior: "smooth" });
+    } else if (elRect.bottom > boxRect.bottom - pad) {
+      const delta = elRect.bottom - (boxRect.bottom - pad);
+      box.scrollTo({ top: box.scrollTop + delta, behavior: "smooth" });
     }
   }, [currentNode.id]);
 

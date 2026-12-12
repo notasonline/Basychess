@@ -327,6 +327,11 @@ export const App: React.FC = () => {
     seq: number;
     nodeId: string;
   } | null>(null);
+
+  // Clear any pending comment-dialog shortcut whenever switching tabs or games
+  useEffect(() => {
+    setOpenCommentRequest(null);
+  }, [rightTab, activeGameTabId]);
   const [toast, setToast] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
@@ -3636,6 +3641,7 @@ export const App: React.FC = () => {
                       canRedo={activeTab.redoStack.length > 0}
                       evaluatingLiveMove={evaluatingLiveMove}
                       openCommentRequest={openCommentRequest}
+                      onConsumeCommentRequest={() => setOpenCommentRequest(null)}
                       variationChoices={activeVariationNode ? activeVariationNode.children : null}
                       variationParentFen={activeVariationNode ? activeVariationNode.fen : ""}
                       onChooseVariation={handleChooseVariation}
