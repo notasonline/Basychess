@@ -36,6 +36,7 @@ import {
   startPublicDatabaseDownload,
 } from "./importers/publicCatalog.js";
 import { RepertoireStore } from "./repertoires/repertoireStore.js";
+import { fetchLichessStudyPgn, StudyStore } from "./studies/studyStore.js";
 import {
   SAMPLE_DATABASE_DESC,
   SAMPLE_DATABASE_NAME,
@@ -136,6 +137,7 @@ export async function startBasychessServer(
 
   const activeImportJobs = new Map<string, { canceled: boolean }>();
   const repertoireStore = new RepertoireStore(DATA_DIR);
+  const studyStore = new StudyStore(DATA_DIR);
 
   function readSettings(): AppSettings {
     try {
@@ -693,6 +695,30 @@ export async function startBasychessServer(
     }
   });
 
+  app.post("/api/games/batch-delete", async (req, res) => {
+    try {
+      const gameIds = Array.isArray(req.body?.gameIds)
+        ? req.body.gameIds.map((n: any) => Number(n)).filter((n: number) => Number.isFinite(n) && n > 0)
+        : [];
+      if (gameIds.length === 0) return res.status(400).json({ error: "Nenhuma partida informada." });
+      res.json(await cppCore.deleteGames(gameIds));
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/games/restore", async (req, res) => {
+    try {
+      const gameIds = Array.isArray(req.body?.gameIds)
+        ? req.body.gameIds.map((n: any) => Number(n)).filter((n: number) => Number.isFinite(n) && n > 0)
+        : [];
+      if (gameIds.length === 0) return res.status(400).json({ error: "Nenhuma partida informada para restaurar." });
+      res.json(await cppCore.restoreGames(gameIds));
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
   app.post("/api/games/:id/copy", async (req, res) => {
     try {
       const { targetDatabaseId } = req.body || {};
@@ -803,6 +829,79 @@ export async function startBasychessServer(
   });
 
   // === Opening Repertoires / SRS Trainer ===
+
+  // === Dedicated Studies & PGN Books ===
+
+  app.get("/api/studies", (_req, res) => {
+    try {
+      res.json(studyStore.listStudies());
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get("/api/studies/:id", (req, res) => {
+    const study = studyStore.getStudy(String(req.params.id || ""));
+    if (!study) return res.status(404).json({ error: "Estudo não encontrado." });
+    res.json(study);
+  });
+
+  app.post("/api/studies/import-pgn", (req, res) => {
+    try {
+      const { name, pgn, description } = req.body || {};
+      if (!pgn || !String(pgn).trim()) {
+        return res.status(400).json({ error: "Envie um texto ou arquivo PGN válido." });
+      }
+      const created = studyStore.createFromPgn(String(name || "Novo Estudo"), String(pgn), {
+        description: String(description || ""),
+        source: "pgn",
+      });
+      res.status(201).json(created);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || "Falha ao importar estudo PGN." });
+    }
+  });
+
+  app.post("/api/studies/import-lichess", async (req, res) => {
+    try {
+      const { urlOrId, name } = req.body || {};
+      if (!urlOrId || !String(urlOrId).trim()) {
+        return res.status(400).json({ error: "Informe a URL ou ID do estudo do Lichess." });
+      }
+      const fetched = await fetchLichessStudyPgn(String(urlOrId));
+      const created = studyStore.createFromPgn(
+        name && String(name).trim() ? String(name).trim() : fetched.name,
+        fetched.pgn,
+        {
+          description: `Importado de ${fetched.sourceUrl}`,
+          source: "lichess",
+          sourceUrl: fetched.sourceUrl,
+        }
+      );
+      res.status(201).json(created);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || "Falha ao importar estudo do Lichess." });
+    }
+  });
+
+  app.patch("/api/studies/:id/chapters/:chapterId", (req, res) => {
+    try {
+      const updated = studyStore.updateChapter(
+        String(req.params.id || ""),
+        String(req.params.chapterId || ""),
+        req.body || {}
+      );
+      if (!updated) return res.status(404).json({ error: "Estudo ou capítulo não encontrado." });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete("/api/studies/:id", (req, res) => {
+    const ok = studyStore.deleteStudy(String(req.params.id || ""));
+    res.json({ ok });
+  });
 
   app.get("/api/repertoires", (_req, res) => {
     try {

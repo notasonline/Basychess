@@ -1,7 +1,14 @@
 #pragma once
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 #include <algorithm>
@@ -207,11 +214,13 @@ struct TreeEntry {
 static_assert(sizeof(GameIndexEntry) == 64, "GameIndexEntry must be exactly 64 bytes!");
 static_assert(sizeof(TreeEntry) == 56, "TreeEntry must be exactly 56 bytes!");
 
-// Win32 Zero-Copy Read-Only Memory Mapped File
+// Cross-platform Zero-Copy Read-Only Memory Mapped File (Win32 + POSIX Linux/macOS)
 class MappedFile {
 #ifdef _WIN32
     HANDLE hFile_ = INVALID_HANDLE_VALUE;
     HANDLE hMap_  = nullptr;
+#else
+    int fd_ = -1;
 #endif
     const uint8_t* ptr_ = nullptr;
     size_t size_ = 0;
@@ -255,7 +264,26 @@ public:
         }
         return true;
 #else
-        return false;
+        std::string sp = p.string();
+        fd_ = ::open(sp.c_str(), O_RDONLY);
+        if (fd_ < 0) return false;
+        struct stat st{};
+        if (::fstat(fd_, &st) != 0 || st.st_size <= 0) {
+            ::close(fd_);
+            fd_ = -1;
+            size_ = 0;
+            return true; // empty file is valid
+        }
+        size_ = static_cast<size_t>(st.st_size);
+        void* mapped = ::mmap(nullptr, size_, PROT_READ, MAP_PRIVATE, fd_, 0);
+        if (mapped == MAP_FAILED) {
+            ::close(fd_);
+            fd_ = -1;
+            size_ = 0;
+            return false;
+        }
+        ptr_ = static_cast<const uint8_t*>(mapped);
+        return true;
 #endif
     }
 
@@ -264,6 +292,9 @@ public:
         if (ptr_) { UnmapViewOfFile(ptr_); ptr_ = nullptr; }
         if (hMap_) { CloseHandle(hMap_); hMap_ = nullptr; }
         if (hFile_ != INVALID_HANDLE_VALUE) { CloseHandle(hFile_); hFile_ = INVALID_HANDLE_VALUE; }
+#else
+        if (ptr_) { ::munmap(const_cast<uint8_t*>(ptr_), size_); ptr_ = nullptr; }
+        if (fd_ >= 0) { ::close(fd_); fd_ = -1; }
 #endif
         size_ = 0;
     }
@@ -1715,6 +1746,57 @@ public:
         db->saveMeta();
         db->remapFiles();
         return true;
+    }
+
+    JsonObject setDeletedFlagBatch(const std::vector<uint64_t>& globalIds, bool markDeleted) {
+        std::unordered_map<NativeDatabase*, std::vector<uint64_t>> byDb;
+        for (uint64_t gid : globalIds) {
+            auto* db = getDbByGlobalId(gid);
+            if (db) byDb[db].push_back(gid);
+        }
+
+        JsonArray changedIds;
+        uint64_t changedCount = 0;
+        for (auto& [db, gids] : byDb) {
+            std::vector<std::pair<uint32_t, GameIndexEntry>> updates;
+            std::unordered_set<uint32_t> seenLocal;
+            for (uint64_t gid : gids) {
+                uint32_t localId = globalIdLocal(gid);
+                if (localId == 0 || localId > db->totalEntries || !seenLocal.insert(localId).second) continue;
+                GameIndexEntry e = db->entries()[localId - 1];
+                bool isDel = (e.flags & FLAG_DELETED) != 0;
+                if (markDeleted && isDel) continue;
+                if (!markDeleted && !isDel) continue;
+                if (markDeleted) e.flags |= FLAG_DELETED;
+                else e.flags &= static_cast<uint8_t>(~FLAG_DELETED);
+                updates.push_back({localId, e});
+                changedIds.push_back(JsonValue(static_cast<int64_t>(gid)));
+            }
+            if (updates.empty()) continue;
+
+            db->closeMaps();
+            {
+                std::fstream idxFile(db->dir / "index.bc4", std::ios::binary | std::ios::in | std::ios::out);
+                for (const auto& [localId, entry] : updates) {
+                    idxFile.seekp(static_cast<std::streamoff>(sizeof(IndexHeader) + static_cast<uint64_t>(localId - 1) * sizeof(GameIndexEntry)));
+                    idxFile.write(reinterpret_cast<const char*>(&entry), sizeof(entry));
+                }
+            }
+            if (markDeleted) {
+                db->meta.activeGames = (db->meta.activeGames >= updates.size()) ? (db->meta.activeGames - updates.size()) : 0;
+            } else {
+                db->meta.activeGames += updates.size();
+            }
+            db->meta.updatedAt = nowIso();
+            db->saveMeta();
+            db->remapFiles();
+            changedCount += updates.size();
+        }
+
+        JsonObject res;
+        res[markDeleted ? "deleted" : "restored"] = static_cast<int64_t>(changedCount);
+        res[markDeleted ? "deletedIds" : "restoredIds"] = std::move(changedIds);
+        return res;
     }
 
     // =========================================================================

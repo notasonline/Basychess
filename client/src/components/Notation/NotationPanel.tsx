@@ -32,6 +32,7 @@ import {
   isNodeInVariation,
 } from "@basychess/shared";
 import { detectDeepestOpening, preloadOpeningBook } from "../../services/openingBook";
+import { useI18n } from "../../i18n";
 
 interface NotationPanelProps {
   root: MoveNode;
@@ -489,6 +490,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
     return blocks;
   };
 
+  const { lang, tr } = useI18n();
   const [bookReady, setBookReady] = useState(false);
 
   useEffect(() => {
@@ -505,17 +507,17 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
     const pathNodes = getPathToNode(root, currentNode.id);
     const fens = pathNodes.map((n) => n.fen);
     if (bookReady) {
-      const hit = detectDeepestOpening(fens);
+      const hit = detectDeepestOpening(fens, lang);
       if (hit) return { eco: hit.eco, name: hit.name };
     }
     if (headers.ECO || headers.Opening) {
-      const disp = formatOpeningDisplay(headers.ECO, headers.Opening);
+      const disp = formatOpeningDisplay(headers.ECO, headers.Opening, lang);
       if (disp.eco !== "—" || (headers.Opening && headers.Opening !== "?")) {
         return { eco: disp.eco, name: disp.name };
       }
     }
     return null;
-  }, [root, currentNode.id, headers.ECO, headers.Opening, bookReady]);
+  }, [root, currentNode.id, headers.ECO, headers.Opening, bookReady, lang]);
 
   const moveNags = CHESS_NAGS.filter((n) => n.category === "move");
   const evalNags = CHESS_NAGS.filter((n) => n.category === "eval" || n.category === "positional");

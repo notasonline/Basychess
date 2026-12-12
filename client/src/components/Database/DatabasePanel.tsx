@@ -6,6 +6,7 @@ import {
   Copy,
   Database,
   Download,
+  ExternalLink,
   Filter,
   FolderPlus,
   GitMerge,
@@ -16,6 +17,7 @@ import {
   Search,
   Sparkles,
   Trash2,
+  Undo2,
   Upload,
   Users,
 } from "lucide-react";
@@ -32,6 +34,7 @@ import { api } from "../../services/api";
 import { PlayerProfileModal } from "./PlayerProfileModal";
 import { PlayerNormalizeModal, SelectedPlayerSeed } from "./PlayerNormalizeModal";
 import { PublicDatabasesModal } from "./PublicDatabasesModal";
+import { useI18n } from "../../i18n";
 
 const ALL_TITLES = ["GM", "IM", "FM", "CM", "WGM", "WIM", "WFM", "NM"];
 const ALL_RESULTS = ["1-0", "0-1", "1/2-1/2", "*"];
@@ -49,7 +52,13 @@ interface DatabasePanelProps {
   onUpdateFilter: (patch: Partial<GameFilter>) => void;
   onResetFilter: () => void;
   onOpenGame: (gameId: number) => void;
+  onOpenGameInNewTab?: (gameId: number) => void;
+  onRunReportForGame?: (gameId: number) => void;
   onDeleteGame: (gameId: number) => Promise<void>;
+  onDeleteGamesBatch?: (gameIds: number[]) => Promise<void>;
+  canUndoDelete?: boolean;
+  lastDeletedCount?: number;
+  onUndoDeleteGames?: () => Promise<void>;
   onCopyGameToDb: (gameId: number, targetDbId: string) => Promise<void>;
   onOpenImportModal: () => void;
   onOpenPublicCatalog?: () => void;
@@ -70,13 +79,20 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
   onUpdateFilter,
   onResetFilter,
   onOpenGame,
+  onOpenGameInNewTab,
+  onRunReportForGame,
   onDeleteGame,
+  onDeleteGamesBatch,
+  canUndoDelete = false,
+  lastDeletedCount = 0,
+  onUndoDeleteGames,
   onCopyGameToDb,
   onOpenImportModal,
   onOpenPublicCatalog,
   onOpenDbManager,
   onNotify,
 }) => {
+  const { tr } = useI18n();
   const [showFilters, setShowFilters] = useState(false);
   const [showPublicCatalog, setShowPublicCatalog] = useState(false);
   const [creatingDb, setCreatingDb] = useState(false);
@@ -90,6 +106,75 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
   const [appendTargetDb, setAppendTargetDb] = useState<string>("");
   const [appendSkipDuplicates, setAppendSkipDuplicates] = useState(true);
   const [busyFilterCopy, setBusyFilterCopy] = useState(false);
+  const [selectedGameIds, setSelectedGameIds] = useState<number[]>([]);
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; game: GameSummary } | null>(null);
+
+  useEffect(() => {
+    setSelectedGameIds([]);
+  }, [activeDatabaseId, gamesData.page]);
+
+  useEffect(() => {
+    if (!ctxMenu) return;
+    const close = () => setCtxMenu(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCtxMenu(null);
+    };
+    window.addEventListener("click", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("click", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [ctxMenu]);
+
+  const toggleSelectGame = (id: number) => {
+    setSelectedGameIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const allPageSelected =
+    gamesData.games.length > 0 && gamesData.games.every((g) => selectedGameIds.includes(g.id));
+
+  const toggleSelectAllPage = () => {
+    if (allPageSelected) {
+      const pageSet = new Set(gamesData.games.map((g) => g.id));
+      setSelectedGameIds((prev) => prev.filter((id) => !pageSet.has(id)));
+    } else {
+      setSelectedGameIds((prev) => {
+        const s = new Set(prev);
+        for (const g of gamesData.games) s.add(g.id);
+        return Array.from(s);
+      });
+    }
+  };
+
+  const handleBatchDeleteSelected = async () => {
+    if (selectedGameIds.length === 0) return;
+    if (
+      selectedGameIds.length > 20 &&
+      !window.confirm(`Excluir ${selectedGameIds.length} partidas selecionadas? (Você poderá desfazer com Ctrl+Z)`)
+    ) {
+      return;
+    }
+    const ids = [...selectedGameIds];
+    setSelectedGameIds([]);
+    if (onDeleteGamesBatch) {
+      await onDeleteGamesBatch(ids);
+    } else {
+      for (const id of ids) await onDeleteGame(id);
+    }
+  };
+
+  const handleCopyGamePgn = async (gameId: number) => {
+    try {
+      const full = await api.getGame(gameId);
+      if (full?.pgn) {
+        await navigator.clipboard.writeText(full.pgn);
+        onNotify("PGN da partida copiado para a área de transferência!");
+      }
+    } catch (err: any) {
+      onNotify(`Erro ao copiar PGN: ${err.message}`);
+    }
+  };
 
   const appendEligibleDbs = databases.filter((d) =>
     activeDatabaseId === "__all__" ? true : d.id !== activeDatabaseId
@@ -230,28 +315,28 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
             ))}
           </select>
 
-          <button className="btn btn-sm" onClick={() => setCreatingDb((v) => !v)} title="Criar nova base PGN">
-            <FolderPlus size={13} /> Nova Base
+          <button className="btn btn-sm" onClick={() => setCreatingDb((v) => !v)} title={tr("Criar nova base PGN", "Create new PGN database")}>
+            <FolderPlus size={13} /> {tr("Nova Base", "New DB")}
           </button>
-          <button className="btn btn-sm" onClick={onOpenDbManager} title="Gerenciar, renomear ou excluir bases de dados">
-            <Database size={13} /> Gerenciar
+          <button className="btn btn-sm" onClick={onOpenDbManager} title={tr("Gerenciar, renomear ou excluir bases de dados", "Manage, rename, or delete databases")}>
+            <Database size={13} /> {tr("Gerenciar", "Manage")}
           </button>
-          <button className="btn btn-sm btn-primary" onClick={onOpenImportModal} title="Importar PGN/ZIP/JSON/FEN ou Partida Única">
-            <Upload size={13} /> Importar
+          <button className="btn btn-sm btn-primary" onClick={onOpenImportModal} title={tr("Importar PGN/ZIP/JSON/FEN ou Partida Única", "Import PGN/ZIP/JSON/FEN or Single Game")}>
+            <Upload size={13} /> {tr("Importar", "Import")}
           </button>
           <button
             className="btn btn-sm btn-blue"
             onClick={() => (onOpenPublicCatalog ? onOpenPublicCatalog() : setShowPublicCatalog(true))}
-            title="Baixar bases públicas famosas direto no BasyChess (TWIC, Campeões Mundiais, Lichess Elite, Torneios OTB)"
+            title={tr("Baixar bases públicas famosas direto no BasyChess (TWIC, Campeões Mundiais, Lichess Elite, Torneios OTB)", "Download famous public chess databases directly (TWIC, World Champions, Lichess Elite, OTB Tournaments)")}
           >
-            <CloudDownload size={13} /> Baixar Bases
+            <CloudDownload size={13} /> {tr("Baixar Bases", "Download DBs")}
           </button>
           <button
             className="btn btn-sm"
             onClick={() => api.exportGames({ ...filter, boardFen: currentBoardFen }, "pgn")}
-            title="Exportar partidas filtradas em PGN"
+            title={tr("Exportar partidas filtradas em PGN", "Export filtered games as PGN")}
           >
-            <Download size={13} /> Exportar PGN
+            <Download size={13} /> {tr("Exportar PGN", "Export PGN")}
           </button>
           {activeDatabaseId !== "__all__" && (
             <button className="btn btn-sm btn-danger" onClick={handleDeleteDb} title="Excluir base selecionada">
@@ -312,7 +397,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                   onClick={() => setShowFilters((v) => !v)}
                   title="Abrir ou recolher o painel de filtros avançados do BasyChess"
                 >
-                  <Filter size={13} /> Filtros BasyChess
+                  <Filter size={13} /> {tr("Filtros BasyChess", "BasyChess Filters")}
                   {activeCount > 0 && (
                     <span
                       style={{
@@ -791,11 +876,58 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
         )}
       </div>
 
+      {/* Selection Bulk Bar & Undo Delete Banner */}
+      {(selectedGameIds.length > 0 || (canUndoDelete && onUndoDeleteGames)) && (
+        <div
+          className="card-panel"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            flexWrap: "wrap",
+            padding: "6px 10px",
+            borderColor: selectedGameIds.length > 0 ? "var(--danger)" : "var(--accent)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }}>
+            {selectedGameIds.length > 0 && (
+              <>
+                <strong>{selectedGameIds.length} partida(s) selecionada(s)</strong>
+                <button className="btn btn-sm btn-danger" onClick={() => void handleBatchDeleteSelected()}>
+                  <Trash2 size={12} /> Excluir Selecionadas
+                </button>
+                <button className="btn btn-sm btn-ghost" onClick={() => setSelectedGameIds([])}>
+                  Limpar seleção
+                </button>
+              </>
+            )}
+          </div>
+          {canUndoDelete && onUndoDeleteGames && (
+            <button
+              className="btn btn-sm btn-primary"
+              onClick={() => void onUndoDeleteGames()}
+              title="Restaurar as últimas partidas excluídas (Ctrl+Z)"
+            >
+              <Undo2 size={12} /> Desfazer exclusão
+              {lastDeletedCount > 0 ? ` (${lastDeletedCount})` : ""} · Ctrl+Z
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Games Table */}
       <div style={{ border: "1px solid var(--border-subtle)", borderRadius: 9, overflow: "auto", maxHeight: 420 }}>
         <table className="data-table">
           <thead>
             <tr>
+              <th style={{ width: 28, textAlign: "center" }} title="Selecionar todas as partidas desta página">
+                <input
+                  type="checkbox"
+                  checked={allPageSelected}
+                  onChange={toggleSelectAllPage}
+                />
+              </th>
               <th onClick={() => handleSort("white")} style={{ cursor: "pointer" }}>Brancas</th>
               <th onClick={() => handleSort("whiteElo")} style={{ cursor: "pointer" }}>Elo</th>
               <th onClick={() => handleSort("black")} style={{ cursor: "pointer" }}>Pretas</th>
@@ -810,23 +942,44 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={9} style={{ textAlign: "center", padding: 20, color: "var(--text-muted)" }}>
+                <td colSpan={10} style={{ textAlign: "center", padding: 20, color: "var(--text-muted)" }}>
                   Filtrando base de dados...
                 </td>
               </tr>
             ) : gamesData.games.length === 0 ? (
               <tr>
-                <td colSpan={9} style={{ textAlign: "center", padding: 20, color: "var(--text-muted)" }}>
+                <td colSpan={10} style={{ textAlign: "center", padding: 20, color: "var(--text-muted)" }}>
                   Nenhuma partida corresponde aos filtros atuais.
                 </td>
               </tr>
             ) : (
-              gamesData.games.map((g: GameSummary) => (
+              gamesData.games.map((g: GameSummary) => {
+                const isSelected = selectedGameIds.includes(g.id);
+                return (
                 <tr
                   key={g.id}
                   className={g.id === activeGameId ? "selected-row" : ""}
                   onClick={() => onOpenGame(g.id)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setCtxMenu({
+                      x: Math.min(e.clientX, window.innerWidth - 230),
+                      y: Math.min(e.clientY, window.innerHeight - 240),
+                      game: g,
+                    });
+                  }}
+                  title="Clique para abrir · Botão direito para mais ações (relatório, copiar PGN, excluir)"
                 >
+                  <td
+                    style={{ width: 28, textAlign: "center" }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleSelectGame(g.id)}
+                    />
+                  </td>
                   <td>
                     {g.whiteTitle && <span className={`title-badge ${g.whiteTitle}`} style={{ marginRight: 4 }}>{g.whiteTitle}</span>}
                     <strong>{g.white}</strong>
@@ -876,18 +1029,121 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                     <button
                       className="btn btn-sm btn-ghost"
                       style={{ color: "var(--danger)" }}
-                      title="Excluir partida"
+                      title="Excluir partida (pode desfazer com Ctrl+Z)"
                       onClick={() => onDeleteGame(g.id)}
                     >
                       <Trash2 size={12} />
                     </button>
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
+
+      {/* Right-Click Context Menu for Database Game Row */}
+      {ctxMenu && (
+        <div
+          className="move-ctx-menu"
+          style={{ left: ctxMenu.x, top: ctxMenu.y, minWidth: 215 }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div
+            style={{
+              padding: "4px 8px 6px",
+              borderBottom: "1px solid var(--border-subtle)",
+              fontSize: 11,
+              fontWeight: 700,
+              color: "var(--text-secondary)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {ctxMenu.game.white} vs {ctxMenu.game.black}
+          </div>
+          <button
+            className="move-ctx-item"
+            onClick={() => {
+              const id = ctxMenu.game.id;
+              setCtxMenu(null);
+              onOpenGame(id);
+            }}
+          >
+            <ExternalLink size={12} /> Abrir partida
+          </button>
+          {onOpenGameInNewTab && (
+            <button
+              className="move-ctx-item"
+              onClick={() => {
+                const id = ctxMenu.game.id;
+                setCtxMenu(null);
+                onOpenGameInNewTab(id);
+              }}
+            >
+              <Plus size={12} /> Abrir em nova aba
+            </button>
+          )}
+          {onRunReportForGame && (
+            <button
+              className="move-ctx-item"
+              onClick={() => {
+                const id = ctxMenu.game.id;
+                setCtxMenu(null);
+                onRunReportForGame(id);
+              }}
+            >
+              <Sparkles size={12} style={{ color: "var(--accent)" }} /> Gerar relatório da partida
+            </button>
+          )}
+          <button
+            className="move-ctx-item"
+            onClick={() => {
+              const id = ctxMenu.game.id;
+              setCtxMenu(null);
+              void handleCopyGamePgn(id);
+            }}
+          >
+            <Copy size={12} /> Copiar PGN da partida
+          </button>
+          <button
+            className="move-ctx-item"
+            onClick={() => {
+              const g = ctxMenu.game;
+              setCtxMenu(null);
+              setCopyingGameId(g.id);
+              setCopyTargetDb(databases.find((d) => d.id !== g.databaseId)?.id || databases[0]?.id || "");
+            }}
+          >
+            <FolderPlus size={12} /> Copiar para outra base...
+          </button>
+          <div style={{ borderTop: "1px solid var(--border-subtle)", margin: "4px 0" }} />
+          {selectedGameIds.length > 1 && selectedGameIds.includes(ctxMenu.game.id) ? (
+            <button
+              className="move-ctx-item danger"
+              onClick={() => {
+                setCtxMenu(null);
+                void handleBatchDeleteSelected();
+              }}
+            >
+              <Trash2 size={12} /> Excluir {selectedGameIds.length} selecionadas
+            </button>
+          ) : (
+            <button
+              className="move-ctx-item danger"
+              onClick={() => {
+                const id = ctxMenu.game.id;
+                setCtxMenu(null);
+                void onDeleteGame(id);
+              }}
+            >
+              <Trash2 size={12} /> Excluir partida (Ctrl+Z desfaz)
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Inline Copy-to-DB bar */}
       {copyingGameId !== null && (

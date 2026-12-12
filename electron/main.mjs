@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, Menu, shell, dialog } from "electron";
+import { app, BrowserWindow, Menu, shell, dialog, ipcMain } from "electron";
 import { startBasychessServer } from "../server/dist/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -31,62 +31,64 @@ function sendAction(action) {
   }
 }
 
-function buildNativeMenu() {
+function buildNativeMenu(lang = "pt") {
+  const en = lang === "en";
+  const tr = (ptStr, enStr) => (en ? enStr : ptStr);
   const template = [
     {
-      label: "Arquivo",
+      label: tr("Arquivo", "File"),
       submenu: [
         {
-          label: "Nova Aba (Tabuleiro Livre)",
+          label: tr("Nova Aba (Tabuleiro Livre)", "New Tab (Free Board)"),
           accelerator: "CmdOrCtrl+T",
           click: () => sendAction("new-free-tab"),
         },
         {
-          label: "Salvar Partida Atual",
+          label: tr("Salvar Partida Atual", "Save Current Game"),
           accelerator: "CmdOrCtrl+S",
           click: () => sendAction("save-game"),
         },
         { type: "separator" },
         {
-          label: "Importar / Exportar (PGN, ZIP, FEN, JSON)...",
+          label: tr("Importar / Exportar (PGN, ZIP, FEN, JSON)...", "Import / Export (PGN, ZIP, FEN, JSON)..."),
           accelerator: "CmdOrCtrl+I",
           click: () => sendAction("open-import"),
         },
         {
-          label: "Importar do Chess.com / Lichess...",
+          label: tr("Importar do Chess.com / Lichess...", "Import from Chess.com / Lichess..."),
           click: () => sendAction("open-online"),
         },
         { type: "separator" },
-        { role: "quit", label: "Sair do BasyChess" },
+        { role: "quit", label: tr("Sair do BasyChess", "Exit BasyChess") },
       ],
     },
     {
-      label: "Base de Dados",
+      label: tr("Base de Dados", "Database"),
       submenu: [
         {
-          label: "Baixar Bases Públicas (TWIC, Lendas, Lichess Elite)...",
+          label: tr("Baixar Bases Públicas (TWIC, Lendas, Lichess Elite)...", "Download Public Databases (TWIC, Legends, Lichess Elite)..."),
           click: () => sendAction("open-public-catalog"),
         },
         {
-          label: "Gerenciar / Excluir Bases de Dados...",
+          label: tr("Gerenciar / Excluir Bases de Dados...", "Manage / Delete Databases..."),
           accelerator: "CmdOrCtrl+D",
           click: () => sendAction("open-db-manager"),
         },
         {
-          label: "Importar Partidas...",
+          label: tr("Importar Partidas...", "Import Games..."),
           click: () => sendAction("open-import"),
         },
       ],
     },
     {
-      label: "Tabuleiro",
+      label: tr("Tabuleiro", "Board"),
       submenu: [
         {
-          label: "Tabuleiro Livre (Nova Aba)",
+          label: tr("Tabuleiro Livre (Nova Aba)", "Free Board (New Tab)"),
           click: () => sendAction("new-free-tab"),
         },
         {
-          label: "Montar Posição (Editor de Tabuleiro)",
+          label: tr("Montar Posição (Editor de Tabuleiro)", "Setup Position (Board Editor)"),
           accelerator: "CmdOrCtrl+E",
           click: () => sendAction("setup-position"),
         },
@@ -96,53 +98,55 @@ function buildNativeMenu() {
       label: "Engine",
       submenu: [
         {
-          label: "Gerenciar / Baixar Engines UCI...",
+          label: tr("Gerenciar / Baixar Engines UCI...", "Manage / Download UCI Engines..."),
           click: () => sendAction("open-engines"),
         },
       ],
     },
     {
-      label: "Visualizar",
+      label: tr("Visualizar", "View"),
       submenu: [
         {
-          label: "Modo Foco / Zen (Minimizar Distrações)",
+          label: tr("Modo Foco (Minimizar Distrações)", "Focus Mode (Minimize Distractions)"),
           accelerator: "F11",
           click: () => sendAction("toggle-zen"),
         },
         {
-          label: "Expandir Tabuleiro (Recolher Painel Lateral)",
+          label: tr("Expandir Tabuleiro (Recolher Painel Lateral)", "Expand Board (Hide Side Panel)"),
           accelerator: "CmdOrCtrl+B",
           click: () => sendAction("toggle-right-panel"),
         },
         { type: "separator" },
         {
-          label: "Alternar Modo Claro / Escuro",
+          label: tr("Alternar Modo Claro / Escuro", "Toggle Light / Dark Mode"),
           click: () => sendAction("toggle-theme"),
         },
         {
-          label: "Aparência, Tabuleiros e Peças...",
+          label: tr("Aparência, Tabuleiros e Peças...", "Appearance, Boards and Pieces..."),
           click: () => sendAction("open-design"),
         },
         { type: "separator" },
-        { role: "zoomIn", label: "Aumentar Zoom" },
-        { role: "zoomOut", label: "Diminuir Zoom" },
-        { role: "resetZoom", label: "Zoom Padrão" },
+        { role: "zoomIn", label: tr("Aumentar Zoom", "Zoom In") },
+        { role: "zoomOut", label: tr("Diminuir Zoom", "Zoom Out") },
+        { role: "resetZoom", label: tr("Zoom Padrão", "Reset Zoom") },
         { type: "separator" },
-        { role: "reload", label: "Recarregar Interface" },
+        { role: "reload", label: tr("Recarregar Interface", "Reload Interface") },
       ],
     },
     {
-      label: "Ajuda",
+      label: tr("Ajuda", "Help"),
       submenu: [
         {
-          label: "Sobre o BasyChess",
+          label: tr("Sobre o BasyChess", "About BasyChess"),
           click: () => {
             dialog.showMessageBox(mainWindow, {
               type: "info",
-              title: "Sobre o BasyChess",
-              message: "BasyChess — Base de Dados e Análise",
-              detail:
+              title: tr("Sobre o BasyChess", "About BasyChess"),
+              message: tr("BasyChess — Base de Dados e Análise", "BasyChess — Chess Database and Analysis"),
+              detail: tr(
                 "Software desktop híbrido (Motor Nativo C++20 .bc4 + Interface React/Electron) com árvore dinâmica profunda, engines UCI nativas e relatório completo de partidas.",
+                "Hybrid desktop software (Native C++20 .bc4 Core + React/Electron UI) with deep opening tree, native UCI engines, player dossier, studies, and full game reports."
+              ),
             });
           },
         },
@@ -152,6 +156,10 @@ function buildNativeMenu() {
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
+
+ipcMain.on("basychess:set-language", (_event, lang) => {
+  buildNativeMenu(lang === "en" ? "en" : "pt");
+});
 
 async function createMainWindow() {
   const dataDir = resolveDataDir();

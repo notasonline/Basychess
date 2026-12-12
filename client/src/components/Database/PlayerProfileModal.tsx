@@ -22,6 +22,7 @@ import {
   type PlayerProfile,
 } from "@basychess/shared";
 import { api } from "../../services/api";
+import { useI18n } from "../../i18n";
 
 interface PlayerProfileModalProps {
   databaseId: string;
@@ -54,10 +55,14 @@ interface FamilyGroup {
   representativeMoves: string;
 }
 
-function buildEnriched(items: PlayerOpeningStat[], totalSideGames: number): EnrichedOpening[] {
+function buildEnriched(
+  items: PlayerOpeningStat[],
+  totalSideGames: number,
+  lang: "pt" | "en"
+): EnrichedOpening[] {
   const denom = Math.max(1, totalSideGames);
   return items.map((o) => {
-    const info = formatOpeningDisplay(o.eco, o.name);
+    const info = formatOpeningDisplay(o.eco, o.name, lang);
     const tot = Math.max(1, o.games);
     return {
       ...o,
@@ -169,10 +174,11 @@ const RepertoireCard: React.FC<RepertoireCardProps> = ({
   viewMode,
   onClickFilterOpening,
 }) => {
+  const { lang, tr } = useI18n();
   const [expandedFamilies, setExpandedFamilies] = useState<Record<string, boolean>>({});
   const [showAll, setShowAll] = useState(false);
 
-  const enriched = useMemo(() => buildEnriched(items, totalSideGames), [items, totalSideGames]);
+  const enriched = useMemo(() => buildEnriched(items, totalSideGames, lang), [items, totalSideGames, lang]);
   const families = useMemo(() => groupByFamily(enriched, totalSideGames), [enriched, totalSideGames]);
 
   // Strongest & Weakest opening family (needs meaningful sample size)
@@ -226,7 +232,7 @@ const RepertoireCard: React.FC<RepertoireCardProps> = ({
               }}
             >
               <div style={{ fontSize: 10, fontWeight: 700, color: "#38bdf8", display: "flex", alignItems: "center", gap: 4 }}>
-                <Trophy size={10} /> PONTO FORTE
+                <Trophy size={10} /> {tr("PONTO FORTE", "STRENGTH")}
               </div>
               <div style={{ fontSize: 11.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginTop: 1 }}>
                 {strongest.family}
@@ -252,7 +258,7 @@ const RepertoireCard: React.FC<RepertoireCardProps> = ({
               }}
             >
               <div style={{ fontSize: 10, fontWeight: 700, color: "#fb7185", display: "flex", alignItems: "center", gap: 4 }}>
-                <Target size={10} /> PONTO FRACO
+                <Target size={10} /> {tr("PONTO FRACO", "WEAKNESS")}
               </div>
               <div style={{ fontSize: 11.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginTop: 1 }}>
                 {weakest.family}

@@ -1,0 +1,75 @@
+name: Build & Release BasyChess (Windows + Linux)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - name: Install dependencies
+        run: npm ci
+      - name: Compile native C++20 core (Windows x64)
+        shell: bash
+        run: |
+          mkdir -p server/bin
+          g++ -O3 -std=c++20 -DNDEBUG -pthread -static -static-libgcc -static-libstdc++ native/basychess-core/main.cpp -o server/bin/basychess-core.exe -lws2_32
+      - name: Build shared, server, client & Windows installers
+        run: npm run build:dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installers
+          path: |
+            release/BasyChess-*-Portable.exe
+            release/BasyChess-Setup-*.exe
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - name: Install dependencies
+        run: npm ci
+      - name: Compile native C++20 core (Linux x64)
+        run: |
+          mkdir -p server/bin
+          npm run build:cpp:linux
+          chmod +x server/bin/basychess-core
+      - name: Build shared, server, client & Linux packages (AppImage + deb)
+        run: npm run build:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-installers
+          path: |
+            release/BasyChess-*-Linux.AppImage
+            release/BasyChess-*-Linux.deb
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish GitHub Release with Windows & Linux binaries
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/windows-installers/*
+            artifacts/linux-installers/*

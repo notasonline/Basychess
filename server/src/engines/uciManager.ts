@@ -255,11 +255,20 @@ export class UciEngineManager {
     return info;
   }
 
-  /** Native Windows OpenFileDialog via PowerShell */
+  /** Native OpenFileDialog (PowerShell on Windows, zenity on Linux) */
   public async openNativeFileDialog(
     title: string,
     filter: string
   ): Promise<string | null> {
+    if (process.platform !== "win32") {
+      return new Promise((resolve) => {
+        execFile("zenity", ["--file-selection", `--title=${title}`], (err, stdout) => {
+          if (err) return resolve(null);
+          const selected = stdout.trim();
+          resolve(selected || null);
+        });
+      });
+    }
     return new Promise((resolve) => {
       const safeTitle = title.replace(/'/g, "''");
       const safeFilter = filter.replace(/'/g, "''");
@@ -369,10 +378,25 @@ export class UciEngineManager {
       zip.extractAllTo(targetDir, true);
       const foundExe = this.findExecutableInDir(targetDir);
       if (!foundExe) {
-        throw new Error("Arquivo .zip extraído, mas nenhum executável .exe foi encontrado.");
+        throw new Error("Arquivo .zip extraído, mas nenhum executável da engine foi encontrado.");
       }
       exePath = foundExe;
       try { fs.unlinkSync(downloadPath); } catch {}
+    } else if (process.platform !== "win32" && (chosenAsset.name.toLowerCase().endsWith(".tar") || chosenAsset.name.toLowerCase().endsWith(".tar.gz") || chosenAsset.name.toLowerCase().endsWith(".tgz"))) {
+      onProgress?.({ stage: "extracting", percent: 86, message: "Extraindo binário Linux da engine..." });
+      await new Promise<void>((resolve, reject) => {
+        execFile("tar", ["-xf", downloadPath, "-C", targetDir], (err) => (err ? reject(err) : resolve()));
+      });
+      const foundExe = this.findExecutableInDir(targetDir);
+      if (!foundExe) {
+        throw new Error("Arquivo .tar extraído, mas nenhum binário executável foi encontrado.");
+      }
+      exePath = foundExe;
+      try { fs.unlinkSync(downloadPath); } catch {}
+    }
+
+    if (process.platform !== "win32") {
+      try { fs.chmodSync(exePath, 0o755); } catch {}
     }
 
     onProgress?.({ stage: "verifying", percent: 94, message: "Verificando protocolo UCI..." });
@@ -385,6 +409,19 @@ export class UciEngineManager {
     item: EngineCatalogItem,
     assets: Array<{ name: string; browser_download_url: string; size: number }>
   ) {
+    if (process.platform !== "win32") {
+      const linuxCandidates = assets.filter((a) => {
+        const n = a.name.toLowerCase();
+        if (n.includes("windows") || n.includes("win64") || n.includes("macos") || n.includes("darwin") || n.includes("android") || n.includes("arm") || n.endsWith(".exe")) {
+          return false;
+        }
+        return n.includes("linux") || n.includes("ubuntu") || n.endsWith(".tar") || n.endsWith(".tar.gz") || n.endsWith(".zip");
+      });
+      const avx = linuxCandidates.find((a) => a.name.toLowerCase().includes("avx2"));
+      const x64 = linuxCandidates.find((a) => a.name.toLowerCase().includes("x86-64") || a.name.toLowerCase().includes("x64"));
+      return avx || x64 || linuxCandidates[0] || null;
+    }
+
     const winCandidates = assets.filter((a) => {
       const n = a.name.toLowerCase();
       if (n.includes("linux") || n.includes("macos") || n.includes("darwin") || n.includes("android") || n.includes("ubuntu") || n.includes("arm") || n.includes("tar.gz")) {
@@ -402,16 +439,24 @@ export class UciEngineManager {
 
   private findExecutableInDir(dir: string): string | null {
     const found: string[] = [];
+    const isWin = process.platform === "win32";
     const walk = (d: string) => {
       for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
         const full = path.join(d, entry.name);
         if (entry.isDirectory()) walk(full);
-        else if (entry.name.toLowerCase().endsWith(".exe")) found.push(full);
+        else if (isWin) {
+          if (entry.name.toLowerCase().endsWith(".exe")) found.push(full);
+        } else {
+          const lower = entry.name.toLowerCase();
+          if (!lower.endsWith(".txt") && !lower.endsWith(".md") && !lower.endsWith(".nnue") && !lower.endsWith(".zip") && !lower.endsWith(".tar") && !lower.endsWith(".gz") && !lower.endsWith(".json")) {
+            const st = fs.statSync(full);
+            if (st.size > 100_000) found.push(full);
+          }
+        }
       }
     };
     walk(dir);
     if (found.length === 0) return null;
-    // Prefer avx2 or largest exe (avoid small helper utilities)
     found.sort((a, b) => {
       const aAvx = a.toLowerCase().includes("avx2") ? 1 : 0;
       const bAvx = b.toLowerCase().includes("avx2") ? 1 : 0;

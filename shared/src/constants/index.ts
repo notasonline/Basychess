@@ -487,6 +487,7 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: Record<
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
+  language: "pt",
   uiTheme: "dark",
   accentColor: "#8b6df7",
   boardThemeId: "chesscom-green",

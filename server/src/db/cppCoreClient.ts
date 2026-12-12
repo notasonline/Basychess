@@ -36,10 +36,11 @@ interface PendingReq {
 }
 
 export function resolveCppCoreBinaryPath(): string | null {
+  const binName = process.platform === "win32" ? "basychess-core.exe" : "basychess-core";
   const candidates = [
-    path.resolve(__dirname, "..", "..", "bin", "basychess-core.exe"),
-    path.resolve(__dirname, "..", "..", "..", "server", "bin", "basychess-core.exe"),
-    path.resolve(process.cwd(), "server", "bin", "basychess-core.exe"),
+    path.resolve(__dirname, "..", "..", "bin", binName),
+    path.resolve(__dirname, "..", "..", "..", "server", "bin", binName),
+    path.resolve(process.cwd(), "server", "bin", binName),
   ];
   for (const raw of candidates) {
     const unpacked = raw.includes("app.asar") && !raw.includes("app.asar.unpacked")
@@ -302,6 +303,14 @@ export class CppCoreClient {
 
   public async deleteGame(gameId: number): Promise<boolean> {
     return this.request("delete_game", { gameId });
+  }
+
+  public async deleteGames(gameIds: number[]): Promise<{ deleted: number; deletedIds: number[] }> {
+    return this.request("delete_games", { gameIds });
+  }
+
+  public async restoreGames(gameIds: number[]): Promise<{ restored: number; restoredIds: number[] }> {
+    return this.request("restore_games", { gameIds });
   }
 
   public async copyGame(gameId: number, targetDatabaseId: string): Promise<FullGame | null> {

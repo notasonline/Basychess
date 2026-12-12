@@ -22,6 +22,7 @@ import {
   lookupOpeningByFen,
   preloadOpeningBook,
 } from "../../services/openingBook";
+import { useI18n } from "../../i18n";
 
 interface OpeningExplorerPanelProps {
   fen: string;
@@ -55,6 +56,7 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
   onFilterInDatabase,
   onNotify,
 }) => {
+  const { lang, tr } = useI18n();
   const [source, setSource] = useState<ExplorerSource>("local");
   const [bookReady, setBookReady] = useState(false);
   const [books, setBooks] = useState<Array<{ id: string; name: string; sizeBytes: number }>>([]);
@@ -84,18 +86,18 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
     };
   }, []);
 
-  // Detect current position's opening using the complete 15,540-position JeffML/eco.json book
+  // Detect current position's opening using the complete 15,540-position JeffML/eco.json book (EN/PT bilingual!)
   const detectedOpening = useMemo<{ eco?: string; name: string } | null>(() => {
     if (bookReady) {
       const fens = pathFens && pathFens.length > 0 ? pathFens : [fen];
-      const hit = detectDeepestOpening(fens) || lookupOpeningByFen(fen);
+      const hit = detectDeepestOpening(fens, lang) || lookupOpeningByFen(fen, lang);
       if (hit) return { eco: hit.eco, name: hit.name };
     }
     if (data?.opening?.name) {
       return { eco: data.opening.eco, name: data.opening.name };
     }
     return null;
-  }, [bookReady, pathFens, fen, data?.opening]);
+  }, [bookReady, pathFens, fen, data?.opening, lang]);
 
   // For each candidate move in the tree, detect which named opening / subvariation it enters!
   const moveOpenings = useMemo<Record<string, { eco: string; shortLabel: string; fullName: string }>>(() => {
@@ -112,7 +114,7 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
       try {
         const played = chess.move(m.san);
         if (!played) continue;
-        const hit: DetectedOpening | null = lookupOpeningByFen(chess.fen());
+        const hit: DetectedOpening | null = lookupOpeningByFen(chess.fen(), lang);
         chess.undo();
         if (!hit) continue;
         if (hit.name === currentName) continue;
@@ -131,7 +133,7 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
       }
     }
     return out;
-  }, [bookReady, data?.moves, fen, detectedOpening?.name]);
+  }, [bookReady, data?.moves, fen, detectedOpening?.name, lang]);
 
   // Paginated reference games state
   const [refExpanded, setRefExpanded] = useState(false);
@@ -446,7 +448,7 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
       >
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>
-            ABERTURA DETECTADA
+            {tr("ABERTURA DETECTADA", "DETECTED OPENING")}
           </div>
           <div style={{ fontWeight: 700, fontSize: 13.5 }}>
             {detectedOpening?.eco ? (
@@ -454,11 +456,11 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                 {detectedOpening.eco}
               </span>
             ) : null}
-            {detectedOpening?.name || "Posição inicial / fora da teoria registrada"}
+            {detectedOpening?.name || tr("Posição inicial / fora da teoria registrada", "Starting position / out of book")}
           </div>
         </div>
         <div className="mono" style={{ fontSize: 11.5, color: "var(--text-secondary)", flexShrink: 0 }}>
-          {loading ? "Atualizando..." : `${data?.totalGames?.toLocaleString("pt-BR") || 0} partidas`}
+          {loading ? tr("Atualizando...", "Updating...") : `${data?.totalGames?.toLocaleString(lang === "en" ? "en-US" : "pt-BR") || 0} ${tr("partidas", "games")}`}
         </div>
       </div>
 

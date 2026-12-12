@@ -343,6 +343,33 @@ export interface PublicDownloadJobStatus {
   error?: string;
 }
 
+export interface StudyChapter {
+  id: string;
+  index: number;
+  title: string;
+  subtitle?: string;
+  pgn: string;
+  hasComments: boolean;
+  plyCount: number;
+  completed: boolean;
+}
+
+export interface StudyBookSummary {
+  id: string;
+  name: string;
+  description: string;
+  source: "pgn" | "lichess" | "manual";
+  sourceUrl?: string;
+  chapterCount: number;
+  completedCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudyBookDetail extends StudyBookSummary {
+  chapters: StudyChapter[];
+}
+
 export interface TablebaseMove {
   san: string;
   uci: string;
@@ -500,7 +527,10 @@ export type ShortcutAction =
 
 export type KeyboardShortcuts = Record<ShortcutAction, string>;
 
+export type AppLanguage = "pt" | "en";
+
 export interface AppSettings {
+  language?: AppLanguage;
   uiTheme: "dark" | "light";
   accentColor: string;
   boardThemeId: string;

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Chess } from "chess.js";
 import {
   BarChart3,
+  BookMarked,
   BookOpen,
   ChevronFirst,
   ChevronLast,
@@ -78,6 +79,7 @@ import {
   parsePgnGame,
   promoteVariationInTree,
   serializePgnGame,
+  splitPgnGames,
   updatePositionSrs,
 } from "@basychess/shared";
 import { api, getWsUrl } from "./services/api";
@@ -109,6 +111,7 @@ import {
 import { DatabasePanel, PlayersPanel } from "./components/Database/DatabasePanel";
 import { DatabaseManagerModal } from "./components/Database/DatabaseManagerModal";
 import { PublicDatabasesModal } from "./components/Database/PublicDatabasesModal";
+import { StudiesPanel } from "./components/Studies/StudiesPanel";
 import {
   ImportExportModal,
   ImportJobProgress,
@@ -117,17 +120,19 @@ import {
 import { DesignSettingsModal } from "./components/Settings/DesignSettingsModal";
 import { ShortcutsModal } from "./components/Settings/ShortcutsModal";
 import { matchesShortcut, resolveShortcuts } from "./services/shortcuts";
+import { I18nProvider } from "./i18n";
 
 declare global {
   interface Window {
     basychessDesktop?: {
       isElectron: boolean;
+      setLanguage?: (lang: "pt" | "en") => void;
       onMenuAction: (cb: (action: string) => void) => () => void;
     };
   }
 }
 
-type RightTab = "notation" | "explorer" | "report" | "database" | "players" | "trainer";
+type RightTab = "notation" | "explorer" | "report" | "database" | "players" | "studies" | "trainer";
 
 interface TreeSnapshot {
   moveTree: MoveNode;
@@ -327,6 +332,18 @@ export const App: React.FC = () => {
     seq: number;
     nodeId: string;
   } | null>(null);
+  const [deletedGamesUndoStack, setDeletedGamesUndoStack] = useState<number[][]>([]);
+  const [pendingReportGameId, setPendingReportGameId] = useState<number | null>(null);
+  const [activeStudyChapterId, setActiveStudyChapterId] = useState<string | null>(null);
+
+  // Sync UI language with Electron native OS menu
+  const appLang: "pt" | "en" = settings.language === "en" ? "en" : "pt";
+  const tr = useCallback((pt: string, en: string) => (appLang === "en" ? en : pt), [appLang]);
+
+  useEffect(() => {
+    window.basychessDesktop?.setLanguage?.(appLang);
+    document.documentElement.lang = appLang === "en" ? "en" : "pt-BR";
+  }, [appLang]);
 
   // Clear any pending comment-dialog shortcut whenever switching tabs or games
   useEffect(() => {
@@ -2123,19 +2140,23 @@ export const App: React.FC = () => {
   };
 
   const goFirst = useCallback(() => {
+    setVariationChoiceNodeId(null);
     updateActiveTab((t) => ({ ...t, currentNodeId: t.moveTree.id, draftArrows: [], draftCircles: [] }));
   }, [updateActiveTab]);
 
   const goPrev = useCallback(() => {
-    if (currentNode.parentId) {
-      updateActiveTab((t) => ({
+    setVariationChoiceNodeId(null);
+    updateActiveTab((t) => {
+      const cur = findNodeById(t.moveTree, t.currentNodeId);
+      if (!cur || !cur.parentId) return t;
+      return {
         ...t,
-        currentNodeId: currentNode.parentId!,
+        currentNodeId: cur.parentId,
         draftArrows: [],
         draftCircles: [],
-      }));
-    }
-  }, [currentNode.parentId, updateActiveTab]);
+      };
+    });
+  }, [updateActiveTab]);
 
   // Automatically close variation picker when moving to a different position or tab
   useEffect(() => {
@@ -2167,24 +2188,52 @@ export const App: React.FC = () => {
   );
 
   const goNext = useCallback(() => {
-    if (currentNode.children.length === 0) return;
-    if (currentNode.children.length > 1) {
-      if (!(hideRightPanel && !zenMode) && !zenMode && rightTab !== "notation") {
+    let soundSan: string | null = null;
+    let shouldOpenPickerForId: string | null = null;
+    let shouldClosePicker = false;
+    const panelVisible = zenMode || !hideRightPanel;
+
+    updateActiveTab((t) => {
+      const cur = findNodeById(t.moveTree, t.currentNodeId);
+      if (!cur || cur.children.length === 0) return t;
+      if (cur.children.length > 1 && panelVisible && variationChoiceNodeId !== cur.id) {
+        shouldOpenPickerForId = cur.id;
+        return t;
+      }
+      shouldClosePicker = true;
+      const next = cur.children[0];
+      soundSan = next.san || null;
+      return {
+        ...t,
+        currentNodeId: next.id,
+        draftArrows: [],
+        draftCircles: [],
+      };
+    });
+
+    if (shouldOpenPickerForId) {
+      if (!zenMode && rightTab !== "notation") {
         setRightTab("notation");
       }
-      setVariationChoiceNodeId(currentNode.id);
+      setVariationChoiceNodeId(shouldOpenPickerForId);
       return;
     }
-    const next = currentNode.children[0];
-    updateActiveTab((t) => ({ ...t, currentNodeId: next.id, draftArrows: [], draftCircles: [] }));
-    playMoveSound(next.san, settings.enableSounds);
-  }, [currentNode.id, currentNode.children, hideRightPanel, zenMode, rightTab, settings.enableSounds, updateActiveTab]);
+    if (shouldClosePicker) {
+      setVariationChoiceNodeId(null);
+    }
+    if (soundSan) {
+      playMoveSound(soundSan, settings.enableSounds);
+    }
+  }, [variationChoiceNodeId, hideRightPanel, zenMode, rightTab, settings.enableSounds, updateActiveTab]);
 
   const goLast = useCallback(() => {
-    let curr = currentNode;
-    while (curr.children.length > 0) curr = curr.children[0];
-    updateActiveTab((t) => ({ ...t, currentNodeId: curr.id, draftArrows: [], draftCircles: [] }));
-  }, [currentNode, updateActiveTab]);
+    setVariationChoiceNodeId(null);
+    updateActiveTab((t) => {
+      let curr = findNodeById(t.moveTree, t.currentNodeId) || t.moveTree;
+      while (curr.children.length > 0) curr = curr.children[0];
+      return { ...t, currentNodeId: curr.id, draftArrows: [], draftCircles: [] };
+    });
+  }, [updateActiveTab]);
 
   const jumpToPly = useCallback(
     (ply: number) => {
@@ -2353,6 +2402,50 @@ export const App: React.FC = () => {
     [activeTab, activeDatabaseId, databases, updateActiveTab, refreshDatabases, fetchFilteredGames, filter, activeBoardFen, notify]
   );
 
+  const handleDeleteGamesBatch = useCallback(
+    async (ids: number[]) => {
+      if (ids.length === 0) return;
+      try {
+        const res = await api.deleteGames(ids);
+        if (res.deletedIds && res.deletedIds.length > 0) {
+          setDeletedGamesUndoStack((prev) => [...prev.slice(-19), res.deletedIds]);
+          const delSet = new Set(res.deletedIds);
+          setGameTabs((prev) =>
+            prev.map((t) => (t.gameId && delSet.has(t.gameId) ? { ...t, gameId: null, dirty: true } : t))
+          );
+          await refreshDatabases();
+          await fetchFilteredGames(filter, activeBoardFen);
+          notify(
+            res.deleted === 1
+              ? "Partida excluída. Pressione Ctrl+Z na Base de Dados para desfazer."
+              : `${res.deleted} partidas excluídas. Pressione Ctrl+Z na Base de Dados para desfazer.`
+          );
+        }
+      } catch (err: any) {
+        notify(`Erro ao excluir partida(s): ${err.message}`);
+      }
+    },
+    [refreshDatabases, fetchFilteredGames, filter, activeBoardFen, notify]
+  );
+
+  const handleUndoDeleteGames = useCallback(async () => {
+    if (deletedGamesUndoStack.length === 0) return;
+    const lastBatch = deletedGamesUndoStack[deletedGamesUndoStack.length - 1];
+    try {
+      const res = await api.restoreGames(lastBatch);
+      setDeletedGamesUndoStack((prev) => prev.slice(0, -1));
+      await refreshDatabases();
+      await fetchFilteredGames(filter, activeBoardFen);
+      notify(
+        res.restored === 1
+          ? "Exclusão desfeita: 1 partida restaurada!"
+          : `Exclusão desfeita: ${res.restored} partidas restauradas!`
+      );
+    } catch (err: any) {
+      notify(`Erro ao desfazer exclusão: ${err.message}`);
+    }
+  }, [deletedGamesUndoStack, refreshDatabases, fetchFilteredGames, filter, activeBoardFen, notify]);
+
   const effectiveShortcuts = useMemo(
     () => resolveShortcuts(settings.shortcuts),
     [settings.shortcuts]
@@ -2373,7 +2466,11 @@ export const App: React.FC = () => {
 
       if (matchesShortcut(e, effectiveShortcuts.undo)) {
         e.preventDefault();
-        handleUndo();
+        if (!zenMode && rightTab === "database" && deletedGamesUndoStack.length > 0) {
+          void handleUndoDeleteGames();
+        } else {
+          handleUndo();
+        }
       } else if (
         matchesShortcut(e, effectiveShortcuts.redo) ||
         ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "z")
@@ -2452,6 +2549,8 @@ export const App: React.FC = () => {
     playState.active,
     trainerSession,
     handleUndo,
+    handleUndoDeleteGames,
+    deletedGamesUndoStack.length,
     handleRedo,
     handleSaveGame,
     openFreeBoardTab,
@@ -2596,6 +2695,15 @@ export const App: React.FC = () => {
     setAnalyzingReport(false);
   };
 
+  // Auto-start game report when triggered from Database right-click menu ("Gerar relatório da partida")
+  useEffect(() => {
+    if (pendingReportGameId === null) return;
+    if (activeTab.gameId === pendingReportGameId && !analyzingReport) {
+      setPendingReportGameId(null);
+      void handleRunGameReport();
+    }
+  }, [pendingReportGameId, activeTab.gameId, analyzingReport]);
+
   // Eval for EvalBar
   const displayEval = useMemo(() => {
     if (engineRunning && liveLines[0]?.evaluation) {
@@ -2674,6 +2782,182 @@ export const App: React.FC = () => {
     void navigator.clipboard?.writeText(activeBoardFen);
     notify("FEN copiada para a área de transferência!");
   };
+
+  const handleCopyPgn = useCallback(() => {
+    const pgn = serializePgnGame(activeTab.headers, activeTab.moveTree);
+    void navigator.clipboard?.writeText(pgn);
+    notify("PGN completo (com anotações e variantes) copiado!");
+  }, [activeTab.headers, activeTab.moveTree, notify]);
+
+  const loadPastedPgnOrFen = useCallback(
+    (rawText: string) => {
+      const trimmed = (rawText || "").trim();
+      if (!trimmed) {
+        notify("Área de transferência vazia.");
+        return false;
+      }
+
+      // 1) Detect single-line FEN first
+      if (!trimmed.includes("\n") && trimmed.split("/").length === 8) {
+        try {
+          new Chess(trimmed);
+          applySetupFenToTab(trimmed);
+          notify("Posição FEN colada no tabuleiro!");
+          return true;
+        } catch {
+          // Not a valid FEN, fall through to PGN parser
+        }
+      }
+
+      // 2) Parse as PGN (preserves comments, variations, NAGs, arrows & circles)
+      try {
+        const games = splitPgnGames(trimmed);
+        const firstPgn = games[0] || trimmed;
+        const parsed = parsePgnGame(firstPgn);
+        const mainLen = getMainLineNodes(parsed.root).length - 1;
+        const hasAnyContent =
+          mainLen > 0 ||
+          Boolean(parsed.root.comment) ||
+          parsed.root.arrows.length > 0 ||
+          parsed.root.circles.length > 0 ||
+          Boolean(parsed.headers.FEN);
+        if (!hasAnyContent) {
+          notify("Texto colado não parece ser um PGN ou FEN válido.");
+          return false;
+        }
+
+        const isBlankFreeTab =
+          activeTab.isFreeBoard &&
+          activeTab.gameId === null &&
+          activeTab.moveTree.children.length === 0 &&
+          !activeTab.moveTree.comment &&
+          !activeTab.dirty;
+
+        if (isBlankFreeTab) {
+          updateActiveTab((t) => ({
+            ...t,
+            headers: parsed.headers,
+            moveTree: parsed.root,
+            currentNodeId: parsed.root.id,
+            report: null,
+            dirty: true,
+            setupMode: false,
+            setupFen: parsed.root.fen,
+            draftArrows: [],
+            draftCircles: [],
+          }));
+        } else {
+          const newTab: GameTabState = {
+            tabId: `tab_${Date.now().toString(36)}_${_tabSeq++}`,
+            databaseId: activeDatabaseId !== "__all__" ? activeDatabaseId : databases[0]?.id || "",
+            gameId: null,
+            isFreeBoard: false,
+            headers: parsed.headers,
+            moveTree: parsed.root,
+            currentNodeId: parsed.root.id,
+            report: null,
+            flipped: false,
+            dirty: true,
+            setupMode: false,
+            setupFen: parsed.root.fen,
+            draftArrows: [],
+            draftCircles: [],
+            undoStack: [],
+            redoStack: [],
+          };
+          setGameTabs((prev) => [...prev, newTab]);
+          setActiveGameTabId(newTab.tabId);
+        }
+
+        if (!zenMode) setRightTab("notation");
+        notify(
+          games.length > 1
+            ? `PGN colado (${mainLen} lances da 1ª de ${games.length} partidas — comentários e variantes preservados)!`
+            : `PGN colado (${mainLen} ${mainLen === 1 ? "lance" : "lances"} — comentários e variantes preservados)!`
+        );
+        return true;
+      } catch {
+        notify("Não foi possível interpretar o PGN colado.");
+        return false;
+      }
+    },
+    [activeTab, activeDatabaseId, databases, zenMode, updateActiveTab, notify]
+  );
+
+  const handlePastePgnButton = useCallback(async () => {
+    try {
+      const txt = await navigator.clipboard.readText();
+      if (txt && txt.trim()) {
+        loadPastedPgnOrFen(txt);
+        return;
+      }
+    } catch {
+      // Fallback prompt if clipboard API blocked
+    }
+    const manual = window.prompt("Cole o PGN anotado ou FEN:");
+    if (manual) loadPastedPgnOrFen(manual);
+  }, [loadPastedPgnOrFen]);
+
+  // Global fast Ctrl+C (copy annotated PGN) and Ctrl+V (paste PGN/FEN) when not typing in an input
+  useEffect(() => {
+    const onGlobalPaste = (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (showImportModal || showOnlineModal || showPublicCatalogModal || showShortcutsModal || showDesignModal || showEngineModal || showDbManagerModal) {
+        return;
+      }
+      const text = e.clipboardData?.getData("text/plain") || "";
+      if (!text.trim()) return;
+      e.preventDefault();
+      loadPastedPgnOrFen(text);
+    };
+
+    const onGlobalCopyKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "c") return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const sel = window.getSelection?.()?.toString() || "";
+      if (sel.trim().length > 0) return; // Respect user's explicit text selection!
+      if (showImportModal || showOnlineModal || showPublicCatalogModal || showShortcutsModal || showDesignModal || showEngineModal || showDbManagerModal) {
+        return;
+      }
+      e.preventDefault();
+      handleCopyPgn();
+    };
+
+    window.addEventListener("paste", onGlobalPaste);
+    window.addEventListener("keydown", onGlobalCopyKey);
+    return () => {
+      window.removeEventListener("paste", onGlobalPaste);
+      window.removeEventListener("keydown", onGlobalCopyKey);
+    };
+  }, [
+    loadPastedPgnOrFen,
+    handleCopyPgn,
+    showImportModal,
+    showOnlineModal,
+    showPublicCatalogModal,
+    showShortcutsModal,
+    showDesignModal,
+    showEngineModal,
+    showDbManagerModal,
+  ]);
 
   const activeDbObj = databases.find((d) => d.id === activeDatabaseId);
   const isBoardOnlyCentered = hideRightPanel && !zenMode;
@@ -2824,21 +3108,57 @@ export const App: React.FC = () => {
           <div className="board-controls-bar">
             <div className="board-controls-row">
               <div style={{ display: "flex", gap: 4 }}>
-                <button className="btn btn-icon" onClick={goFirst} title="Início (Home)">
+                <button
+                  type="button"
+                  className="btn btn-icon"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    goFirst();
+                  }}
+                  title="Início (Home)"
+                >
                   <ChevronFirst size={16} />
                 </button>
-                <button className="btn btn-icon" onClick={goPrev} title="Voltar lance (← ou Roda do Mouse)">
+                <button
+                  type="button"
+                  className="btn btn-icon"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    goPrev();
+                  }}
+                  title="Voltar lance (← ou Roda do Mouse)"
+                >
                   <ChevronLeft size={16} />
                 </button>
-                <button className="btn btn-icon" onClick={goNext} title="Avançar lance (→ ou Roda do Mouse)">
+                <button
+                  type="button"
+                  className="btn btn-icon"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    goNext();
+                  }}
+                  title="Avançar lance (→ ou Roda do Mouse)"
+                >
                   <ChevronRight size={16} />
                 </button>
-                <button className="btn btn-icon" onClick={goLast} title="Final (End)">
+                <button
+                  type="button"
+                  className="btn btn-icon"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    goLast();
+                  }}
+                  title="Final (End)"
+                >
                   <ChevronLast size={16} />
                 </button>
                 <button
+                  type="button"
                   className="btn btn-icon"
-                  onClick={() => updateActiveTab((t) => ({ ...t, flipped: !t.flipped }))}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    updateActiveTab((t) => ({ ...t, flipped: !t.flipped }));
+                  }}
                   title="Inverter tabuleiro (F)"
                 >
                   <RefreshCw size={14} />
@@ -2877,6 +3197,12 @@ export const App: React.FC = () => {
                   </button>
                   {settings.showBoardExtras && (
                     <>
+                      <button className="btn btn-sm" onClick={handleCopyPgn} title="Copiar PGN completo anotado (Ctrl+C)">
+                        <Copy size={12} /> PGN
+                      </button>
+                      <button className="btn btn-sm" onClick={() => void handlePastePgnButton()} title="Colar PGN anotado ou FEN da área de transferência (Ctrl+V)">
+                        Colar PGN
+                      </button>
                       <button className="btn btn-sm" onClick={handleCopyFen} title="Copiar FEN atual">
                         <Copy size={12} /> FEN
                       </button>
@@ -2946,6 +3272,7 @@ export const App: React.FC = () => {
   );
 
   return (
+    <I18nProvider lang={appLang}>
     <div
       className="app-shell"
       onClick={() => {
@@ -2981,9 +3308,9 @@ export const App: React.FC = () => {
             <button
               className="btn btn-sm"
               onClick={() => openFreeBoardTab()}
-              title="Abrir nova aba em modo Tabuleiro Livre (Ctrl+T)"
+              title={tr("Abrir nova aba em modo Tabuleiro Livre (Ctrl+T)", "Open new Free Board tab (Ctrl+T)")}
             >
-              <Plus size={13} /> Livre
+              <Plus size={13} /> {tr("Livre", "Free")}
             </button>
             <button
               className={`btn btn-sm ${activeTab.setupMode ? "btn-active" : ""}`}
@@ -2992,9 +3319,9 @@ export const App: React.FC = () => {
                   ? updateActiveTab((t) => ({ ...t, setupMode: false }))
                   : enterSetupMode()
               }
-              title="Montar posição personalizada no tabuleiro (Ctrl+E)"
+              title={tr("Montar posição personalizada no tabuleiro (Ctrl+E)", "Setup custom board position (Ctrl+E)")}
             >
-              <Grid size={13} /> Montar
+              <Grid size={13} /> {tr("Montar", "Setup")}
             </button>
             <button
               className={`btn btn-sm ${rightTab === "trainer" || trainerSession ? "btn-active" : ""}`}
@@ -3004,9 +3331,9 @@ export const App: React.FC = () => {
                 setRightTab("trainer");
                 void refreshRepertoires();
               }}
-              title="Treinar Aberturas e Linhas com Repetição Espaçada (SRS)"
+              title={tr("Treinar Aberturas e Linhas com Repetição Espaçada (SRS)", "Train Openings and Lines with Spaced Repetition (SRS)")}
             >
-              <GraduationCap size={13} /> Treinar Aberturas
+              <GraduationCap size={13} /> {tr("Treinar Aberturas", "Opening Trainer")}
               {repertoires.reduce((acc, r) => acc + r.stats.dueCount, 0) > 0 && (
                 <span
                   style={{
@@ -3031,9 +3358,9 @@ export const App: React.FC = () => {
                   setShowImportMenu((v) => !v);
                   setShowViewMenu(false);
                 }}
-                title="Importar arquivos PGN/MegaBase, exportar ou conectar Chess.com/Lichess"
+                title={tr("Importar arquivos PGN/MegaBase, exportar ou conectar Chess.com/Lichess", "Import PGN/MegaBase files, download public DBs, or connect Chess.com/Lichess")}
               >
-                <Upload size={13} /> Importar ▾
+                <Upload size={13} /> {tr("Importar ▾", "Import ▾")}
               </button>
 
               {showImportMenu && (
@@ -3046,7 +3373,7 @@ export const App: React.FC = () => {
                       setShowImportModal(true);
                     }}
                   >
-                    <Upload size={13} /> Arquivo / MegaBase / Exportar
+                    <Upload size={13} /> {tr("Arquivo / MegaBase / Exportar", "File / MegaBase / Export")}
                   </button>
                   <button
                     className="btn btn-sm btn-blue"
@@ -3056,7 +3383,7 @@ export const App: React.FC = () => {
                       setShowPublicCatalogModal(true);
                     }}
                   >
-                    <CloudDownload size={13} /> Baixar Bases Públicas
+                    <CloudDownload size={13} /> {tr("Baixar Bases Públicas", "Download Public Databases")}
                   </button>
                   <button
                     className="btn btn-sm btn-blue"
@@ -3066,7 +3393,7 @@ export const App: React.FC = () => {
                       setShowOnlineModal(true);
                     }}
                   >
-                    <Globe size={13} /> Importar Chess.com / Lichess
+                    <Globe size={13} /> {tr("Importar Chess.com / Lichess", "Import Chess.com / Lichess")}
                   </button>
                   <button
                     className="btn btn-sm"
@@ -3076,24 +3403,37 @@ export const App: React.FC = () => {
                       setShowDbManagerModal(true);
                     }}
                   >
-                    <Database size={13} /> Gerenciar / Excluir Bases
+                    <Database size={13} /> {tr("Gerenciar / Excluir Bases", "Manage / Delete Databases")}
                   </button>
                 </div>
               )}
             </div>
 
-            <button className="btn btn-sm" onClick={() => setShowEngineModal(true)} title="Gerenciar e baixar engines UCI">
+            <button className="btn btn-sm" onClick={() => setShowEngineModal(true)} title={tr("Gerenciar e baixar engines UCI", "Manage and download UCI engines")}>
               <Cpu size={13} /> Engines
             </button>
-            <button className="btn btn-sm" onClick={() => setShowDesignModal(true)} title="Temas de tabuleiro e peças">
+            <button className="btn btn-sm" onClick={() => setShowDesignModal(true)} title={tr("Temas de tabuleiro e peças", "Board and piece themes")}>
               <Palette size={13} /> Design
             </button>
             <button
               className="btn btn-sm"
               onClick={() => setShowShortcutsModal(true)}
-              title="Visualizar e configurar todos os atalhos de teclado"
+              title={tr("Visualizar e configurar todos os atalhos de teclado", "View and customize keyboard shortcuts")}
             >
-              <Keyboard size={13} /> Atalhos
+              <Keyboard size={13} /> {tr("Atalhos", "Shortcuts")}
+            </button>
+
+            <button
+              className="btn btn-sm mono"
+              style={{ fontWeight: 700, minWidth: 44 }}
+              onClick={() => {
+                const nextLang = appLang === "pt" ? "en" : "pt";
+                void updateSettings({ language: nextLang });
+                notify(nextLang === "en" ? "Language switched to English" : "Idioma alterado para Português (BR)");
+              }}
+              title={tr("Alternar idioma entre Português e Inglês", "Switch language between English and Portuguese")}
+            >
+              {appLang === "pt" ? "PT" : "EN"}
             </button>
 
             {/* View / Focus / Distraction Options Popover */}
@@ -3104,9 +3444,9 @@ export const App: React.FC = () => {
                   setShowViewMenu((v) => !v);
                   setShowImportMenu(false);
                 }}
-                title="Aumentar tabuleiro e minimizar distrações"
+                title={tr("Aumentar tabuleiro e minimizar distrações", "Resize board and minimize distractions")}
               >
-                <Eye size={13} /> Visualizar ▾
+                <Eye size={13} /> {tr("Visualizar ▾", "View ▾")}
               </button>
 
               {showViewMenu && (
@@ -3417,21 +3757,57 @@ export const App: React.FC = () => {
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 {zenMode && !isZenPlayContext && (
                   <div className="zen-nav-inline">
-                    <button className="btn btn-icon btn-ghost" onClick={goFirst} title="Início">
+                    <button
+                      type="button"
+                      className="btn btn-icon btn-ghost"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        goFirst();
+                      }}
+                      title="Início"
+                    >
                       <ChevronFirst size={14} />
                     </button>
-                    <button className="btn btn-icon btn-ghost" onClick={goPrev} title="Voltar lance">
+                    <button
+                      type="button"
+                      className="btn btn-icon btn-ghost"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        goPrev();
+                      }}
+                      title="Voltar lance"
+                    >
                       <ChevronLeft size={14} />
                     </button>
-                    <button className="btn btn-icon btn-ghost" onClick={goNext} title="Avançar lance">
+                    <button
+                      type="button"
+                      className="btn btn-icon btn-ghost"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        goNext();
+                      }}
+                      title="Avançar lance"
+                    >
                       <ChevronRight size={14} />
                     </button>
-                    <button className="btn btn-icon btn-ghost" onClick={goLast} title="Final">
+                    <button
+                      type="button"
+                      className="btn btn-icon btn-ghost"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        goLast();
+                      }}
+                      title="Final"
+                    >
                       <ChevronLast size={14} />
                     </button>
                     <button
+                      type="button"
                       className="btn btn-icon btn-ghost"
-                      onClick={() => updateActiveTab((t) => ({ ...t, flipped: !t.flipped }))}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        updateActiveTab((t) => ({ ...t, flipped: !t.flipped }));
+                      }}
                       title="Inverter tabuleiro"
                     >
                       <RefreshCw size={12} />
@@ -3535,31 +3911,37 @@ export const App: React.FC = () => {
                       className={`studio-tab ${rightTab === "notation" ? "active" : ""}`}
                       onClick={() => setRightTab("notation")}
                     >
-                      <ListTree size={14} /> Análise
+                      <ListTree size={14} /> {tr("Análise", "Analysis")}
                     </button>
                     <button
                       className={`studio-tab ${rightTab === "explorer" ? "active" : ""}`}
                       onClick={() => setRightTab("explorer")}
                     >
-                      <BookOpen size={14} /> Árvore de Aberturas
+                      <BookOpen size={14} /> {tr("Árvore de Aberturas", "Opening Tree")}
                     </button>
                     <button
                       className={`studio-tab ${rightTab === "report" ? "active" : ""}`}
                       onClick={() => setRightTab("report")}
                     >
-                      <BarChart3 size={14} /> Relatório da Partida
+                      <BarChart3 size={14} /> {tr("Relatório da Partida", "Game Report")}
                     </button>
                     <button
                       className={`studio-tab ${rightTab === "database" ? "active" : ""}`}
                       onClick={() => setRightTab("database")}
                     >
-                      <Database size={14} /> Base de Dados ({gamesData.total})
+                      <Database size={14} /> {tr("Base de Dados", "Database")} ({gamesData.total})
                     </button>
                     <button
                       className={`studio-tab ${rightTab === "players" ? "active" : ""}`}
                       onClick={() => setRightTab("players")}
                     >
-                      <Users size={14} /> Jogadores
+                      <Users size={14} /> {tr("Jogadores", "Players")}
+                    </button>
+                    <button
+                      className={`studio-tab ${rightTab === "studies" ? "active" : ""}`}
+                      onClick={() => setRightTab("studies")}
+                    >
+                      <BookMarked size={14} /> {tr("Estudos", "Studies")}
                     </button>
                   </nav>
                 )}
@@ -3817,16 +4199,26 @@ export const App: React.FC = () => {
                       void openGameInTab(id);
                       setRightTab("notation");
                     }}
-                    onDeleteGame={async (id) => {
-                      if (!window.confirm("Excluir esta partida da base de dados?")) return;
-                      await api.deleteGame(id);
-                      setGameTabs((prev) =>
-                        prev.map((t) => (t.gameId === id ? { ...t, gameId: null, dirty: true } : t))
-                      );
-                      await refreshDatabases();
-                      await fetchFilteredGames(filter, activeBoardFen);
-                      notify("Partida excluída.");
+                    onOpenGameInNewTab={(id) => {
+                      void openGameInTab(id, false);
+                      setRightTab("notation");
                     }}
+                    onRunReportForGame={(id) => {
+                      setPendingReportGameId(id);
+                      void openGameInTab(id, false);
+                      setRightTab("report");
+                    }}
+                    onDeleteGame={async (id) => {
+                      await handleDeleteGamesBatch([id]);
+                    }}
+                    onDeleteGamesBatch={handleDeleteGamesBatch}
+                    canUndoDelete={deletedGamesUndoStack.length > 0}
+                    lastDeletedCount={
+                      deletedGamesUndoStack.length > 0
+                        ? deletedGamesUndoStack[deletedGamesUndoStack.length - 1].length
+                        : 0
+                    }
+                    onUndoDeleteGames={handleUndoDeleteGames}
                     onCopyGameToDb={async (id, targetDb) => {
                       await api.copyGame(id, targetDb);
                       await refreshDatabases();
@@ -3883,6 +4275,69 @@ export const App: React.FC = () => {
                         })
                       );
                       void fetchFilteredGames(filter, activeBoardFen);
+                    }}
+                    onNotify={notify}
+                  />
+                )}
+
+                {effectiveRightTab === "studies" && (
+                  <StudiesPanel
+                    activeStudyChapterId={activeStudyChapterId}
+                    onOpenChapter={(study, chapter, switchToNotation = true) => {
+                      try {
+                        const parsed = parsePgnGame(chapter.pgn);
+                        setActiveStudyChapterId(chapter.id);
+                        const headers: GameHeaders = {
+                          ...parsed.headers,
+                          Event: `${study.name} — #${chapter.index}: ${chapter.title}`,
+                        };
+                        const isBlankOrStudyTab =
+                          (activeTab.isFreeBoard && activeTab.gameId === null && activeTab.moveTree.children.length === 0 && !activeTab.dirty) ||
+                          activeStudyChapterId !== null;
+                        if (isBlankOrStudyTab) {
+                          updateActiveTab((t) => ({
+                            ...t,
+                            gameId: null,
+                            isFreeBoard: false,
+                            headers,
+                            moveTree: parsed.root,
+                            currentNodeId: parsed.root.id,
+                            report: null,
+                            dirty: false,
+                            setupMode: false,
+                            setupFen: parsed.root.fen,
+                            draftArrows: [],
+                            draftCircles: [],
+                            undoStack: [],
+                            redoStack: [],
+                          }));
+                        } else {
+                          const newTab: GameTabState = {
+                            tabId: `tab_${Date.now().toString(36)}_${_tabSeq++}`,
+                            isFreeBoard: false,
+                            gameId: null,
+                            databaseId: activeDatabaseId !== "__all__" ? activeDatabaseId : databases[0]?.id || "",
+                            headers,
+                            moveTree: parsed.root,
+                            currentNodeId: parsed.root.id,
+                            undoStack: [],
+                            redoStack: [],
+                            dirty: false,
+                            flipped: false,
+                            report: null,
+                            draftArrows: [],
+                            draftCircles: [],
+                            setupMode: false,
+                            setupFen: parsed.root.fen,
+                          };
+                          setGameTabs((prev) => [...prev, newTab]);
+                          setActiveGameTabId(newTab.tabId);
+                        }
+                        if (switchToNotation && !zenMode) setRightTab("notation");
+                        notify(`Capítulo #${chapter.index}: ${chapter.title}`);
+                      } catch {
+                        notify("Falha ao carregar o PGN deste capítulo.");
+                      }
                     }}
                     onNotify={notify}
                   />
@@ -4046,5 +4501,6 @@ export const App: React.FC = () => {
 
       {toast && <div className="toast-banner">{toast}</div>}
     </div>
+    </I18nProvider>
   );
 };

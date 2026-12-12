@@ -270,6 +270,15 @@ int main(int argc, char** argv) {
                 );
             } else if (cmd == "delete_game") {
                 resp["data"] = engine.deleteGame(static_cast<uint64_t>(req.getInt("gameId", 0)));
+            } else if (cmd == "delete_games" || cmd == "restore_games") {
+                std::vector<uint64_t> gids;
+                if (req.get("gameIds").isArray()) {
+                    for (const auto& v : req.get("gameIds").asArray()) {
+                        int64_t idVal = v.asInt(0);
+                        if (idVal > 0) gids.push_back(static_cast<uint64_t>(idVal));
+                    }
+                }
+                resp["data"] = engine.setDeletedFlagBatch(gids, cmd == "delete_games");
             } else if (cmd == "copy_game") {
                 uint64_t gid = static_cast<uint64_t>(req.getInt("gameId", 0));
                 std::string targetDb = req.getString("targetDatabaseId");

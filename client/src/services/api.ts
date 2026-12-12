@@ -18,6 +18,8 @@ import type {
   RepertoireCourseFull,
   RepertoireCourseSummary,
   RepertoirePositionProgress,
+  StudyBookDetail,
+  StudyBookSummary,
   TablebaseResponse,
 } from "@basychess/shared";
 
@@ -206,6 +208,18 @@ export const api = {
     }),
   deleteGame: (id: number) =>
     req<{ ok: boolean }>(`/api/games/${id}`, { method: "DELETE" }),
+  deleteGames: (gameIds: number[]) =>
+    req<{ deleted: number; deletedIds: number[] }>("/api/games/batch-delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ gameIds }),
+    }),
+  restoreGames: (gameIds: number[]) =>
+    req<{ restored: number; restoredIds: number[] }>("/api/games/restore", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ gameIds }),
+    }),
   copyGame: (id: number, targetDatabaseId: string) =>
     req<FullGame>(`/api/games/${id}/copy`, {
       method: "POST",
@@ -355,6 +369,37 @@ export const api = {
     req<{ ok: boolean }>(`/api/public-databases/jobs/${encodeURIComponent(jobId)}/cancel`, {
       method: "POST",
     }),
+
+  // Dedicated Studies & PGN Books
+  listStudies: () => req<StudyBookSummary[]>("/api/studies"),
+  getStudy: (id: string) => req<StudyBookDetail>(`/api/studies/${encodeURIComponent(id)}`),
+  importStudyPgn: (name: string, pgn: string, description = "") =>
+    req<StudyBookDetail>("/api/studies/import-pgn", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, pgn, description }),
+    }),
+  importLichessStudy: (urlOrId: string, name?: string) =>
+    req<StudyBookDetail>("/api/studies/import-lichess", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ urlOrId, name }),
+    }),
+  updateStudyChapter: (
+    studyId: string,
+    chapterId: string,
+    patch: { completed?: boolean; pgn?: string; title?: string }
+  ) =>
+    req<StudyBookDetail>(
+      `/api/studies/${encodeURIComponent(studyId)}/chapters/${encodeURIComponent(chapterId)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      }
+    ),
+  deleteStudy: (id: string) =>
+    req<{ ok: boolean }>(`/api/studies/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
   // Engines
   listEngines: () =>
