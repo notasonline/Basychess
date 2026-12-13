@@ -267,11 +267,14 @@ export const App: React.FC = () => {
 
   const activeBoardFen = activeTab.setupMode ? activeTab.setupFen : currentNode.fen;
 
-  // === Engines & Live Analysis ===
+  // === Engines & Live Analysis (Primary + Optional Secondary Comparison Engine) ===
   const [installedEngines, setInstalledEngines] = useState<EngineInfo[]>([]);
   const [engineCatalog, setEngineCatalog] = useState<EngineCatalogItem[]>([]);
+  const [cpuCores, setCpuCores] = useState<number>(4);
   const [engineRunning, setEngineRunning] = useState(false);
   const [liveLines, setLiveLines] = useState<EngineLine[]>([]);
+  const [secondaryEngineRunning, setSecondaryEngineRunning] = useState(false);
+  const [secondaryLiveLines, setSecondaryLiveLines] = useState<EngineLine[]>([]);
   const [downloadStatus, setDownloadStatus] = useState<
     Record<string, { stage: string; percent: number; message: string }>
   >({});
@@ -396,6 +399,9 @@ export const App: React.FC = () => {
     const data = await api.listEngines();
     setInstalledEngines(data.installed);
     setEngineCatalog(data.catalog);
+    if (typeof data.cpuCores === "number" && data.cpuCores > 0) {
+      setCpuCores(data.cpuCores);
+    }
   }, []);
 
   const refreshRepertoires = useCallback(async () => {
@@ -440,7 +446,11 @@ export const App: React.FC = () => {
         try {
           const msg = JSON.parse(ev.data);
           if (msg.type === "uci-lines") {
-            setLiveLines(msg.lines || []);
+            if (msg.slot === "secondary") {
+              setSecondaryLiveLines(msg.lines || []);
+            } else {
+              setLiveLines(msg.lines || []);
+            }
           } else if (msg.type === "engine-download-progress") {
             setDownloadStatus((prev) => ({
               ...prev,
@@ -597,30 +607,45 @@ export const App: React.FC = () => {
     fetchFilteredGames,
   ]);
 
-  // === Real-time Engine Evaluation ===
+  // === Real-time Engine Evaluation (Primary Slot) ===
   useEffect(() => {
+    const activeEng = installedEngines.find((e) => e.id === settings.activeEngineId);
+    const isNative = activeEng?.type === "native-uci";
+    const secEng = installedEngines.find((e) => e.id === settings.secondaryEngineId);
+    const secUsingWasm =
+      Boolean(settings.secondaryEngineEnabled) &&
+      secondaryEngineRunning &&
+      secEng?.type !== "native-uci";
+
     if (!engineRunning || activeTab.setupMode) {
-      wasmEngine.stop();
+      if (!secUsingWasm) wasmEngine.stop();
       setLiveLines([]);
       if (wsRef.current?.readyState === WebSocket.OPEN) {
-        wsRef.current.send(JSON.stringify({ type: "uci-stop" }));
+        wsRef.current.send(JSON.stringify({ type: "uci-stop", slot: "primary" }));
       }
       return;
     }
 
     setLiveLines([]);
-    const activeEng = installedEngines.find((e) => e.id === settings.activeEngineId);
-    const isNative = activeEng?.type === "native-uci";
+    const bothNativeRunning =
+      isNative &&
+      Boolean(settings.secondaryEngineEnabled) &&
+      secondaryEngineRunning &&
+      secEng?.type === "native-uci";
+    const effectiveThreads = bothNativeRunning
+      ? Math.max(1, Math.min(settings.engineThreads, Math.floor(cpuCores / 2)))
+      : settings.engineThreads;
 
     if (isNative) {
-      wasmEngine.stop();
+      if (!secUsingWasm) wasmEngine.stop();
       if (wsRef.current?.readyState === WebSocket.OPEN) {
         wsRef.current.send(
           JSON.stringify({
             type: "uci-start",
+            slot: "primary",
             engineId: activeEng.id,
             fen: currentNode.fen,
-            threads: settings.engineThreads,
+            threads: effectiveThreads,
             hash: settings.engineHashMb,
             multiPv: settings.engineMultiPv,
             depth: settings.engineDepth,
@@ -629,7 +654,7 @@ export const App: React.FC = () => {
       }
     } else {
       if (wsRef.current?.readyState === WebSocket.OPEN) {
-        wsRef.current.send(JSON.stringify({ type: "uci-stop" }));
+        wsRef.current.send(JSON.stringify({ type: "uci-stop", slot: "primary" }));
       }
       void wasmEngine.startLive(
         currentNode.fen,
@@ -643,6 +668,9 @@ export const App: React.FC = () => {
     }
   }, [
     engineRunning,
+    secondaryEngineRunning,
+    settings.secondaryEngineEnabled,
+    settings.secondaryEngineId,
     activeTab.setupMode,
     currentNode.fen,
     settings.activeEngineId,
@@ -650,7 +678,100 @@ export const App: React.FC = () => {
     settings.engineDepth,
     settings.engineThreads,
     settings.engineHashMb,
+    cpuCores,
     installedEngines,
+  ]);
+
+  // === Real-time Engine Evaluation (Secondary Comparison Slot) ===
+  useEffect(() => {
+    const primaryEng = installedEngines.find((e) => e.id === settings.activeEngineId);
+    const primaryUsingWasm = engineRunning && primaryEng?.type !== "native-uci";
+
+    if (!settings.secondaryEngineEnabled || !secondaryEngineRunning || activeTab.setupMode) {
+      setSecondaryLiveLines([]);
+      if (!primaryUsingWasm) {
+        const secEngNow = installedEngines.find((e) => e.id === settings.secondaryEngineId);
+        if (secEngNow?.type !== "native-uci") wasmEngine.stop();
+      }
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: "uci-stop", slot: "secondary" }));
+      }
+      return;
+    }
+
+    const effectiveSecId =
+      settings.secondaryEngineId && installedEngines.some((e) => e.id === settings.secondaryEngineId)
+        ? settings.secondaryEngineId
+        : installedEngines.find((e) => e.id !== settings.activeEngineId)?.id ||
+          installedEngines[0]?.id ||
+          "builtin-stockfish-wasm";
+
+    const secEng = installedEngines.find((e) => e.id === effectiveSecId);
+    const isNative = secEng?.type === "native-uci";
+    const secMultiPv = Math.max(1, Math.min(3, settings.secondaryEngineMultiPv || 2));
+
+    setSecondaryLiveLines([]);
+
+    if (isNative) {
+      const bothNativeRunning = engineRunning && primaryEng?.type === "native-uci";
+      const effectiveThreads = bothNativeRunning
+        ? Math.max(1, Math.min(settings.engineThreads, Math.floor(cpuCores / 2)))
+        : settings.engineThreads;
+
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(
+          JSON.stringify({
+            type: "uci-start",
+            slot: "secondary",
+            engineId: secEng.id,
+            fen: currentNode.fen,
+            threads: effectiveThreads,
+            hash: settings.engineHashMb,
+            multiPv: secMultiPv,
+            depth: settings.engineDepth,
+          })
+        );
+      }
+    } else {
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: "uci-stop", slot: "secondary" }));
+      }
+      if (primaryUsingWasm) {
+        notify(
+          tr(
+            "A engine WASM embutida suporta apenas 1 instância por vez. Selecione uma engine nativa UCI (ex.: Stockfish, Patricia) em um dos slots.",
+            "The built-in WASM engine supports 1 instance at a time. Select a native UCI engine (e.g. Stockfish, Patricia) in one of the slots."
+          )
+        );
+        setSecondaryEngineRunning(false);
+        return;
+      }
+      void wasmEngine.startLive(
+        currentNode.fen,
+        {
+          multiPv: secMultiPv,
+          depth: settings.engineDepth,
+          hashMb: settings.engineHashMb,
+        },
+        (lines) => setSecondaryLiveLines(lines)
+      );
+    }
+  }, [
+    settings.secondaryEngineEnabled,
+    secondaryEngineRunning,
+    settings.secondaryEngineId,
+    settings.secondaryEngineMultiPv,
+    engineRunning,
+    settings.activeEngineId,
+    activeTab.setupMode,
+    currentNode.fen,
+    settings.engineDepth,
+    settings.engineThreads,
+    settings.engineHashMb,
+    cpuCores,
+    installedEngines,
+    notify,
+    tr,
   ]);
 
   // === Multi-Tab Operations ===
@@ -1430,6 +1551,7 @@ export const App: React.FC = () => {
       return;
     }
     setEngineRunning(false);
+    setSecondaryEngineRunning(false);
     clearTrainerTimers();
     setTrainerSession(null);
     setTrainerGuideArrows([]);
@@ -1876,6 +1998,7 @@ export const App: React.FC = () => {
 
       cancelActivePlayMove();
       setEngineRunning(false);
+      setSecondaryEngineRunning(false);
       setPlayState((s) => ({ ...s, active: false, thinking: false, statusText: undefined }));
       setHideRightPanel(false);
       setZenMode(false);
@@ -2607,6 +2730,7 @@ export const App: React.FC = () => {
     }
 
     setEngineRunning(false);
+    setSecondaryEngineRunning(false);
     setAnalyzingReport(true);
     setReportProgress({ done: 0, total: chain.length });
 
@@ -2717,36 +2841,114 @@ export const App: React.FC = () => {
     }
   }, [pendingReportGameId, activeTab.gameId, analyzingReport]);
 
-  // Eval for EvalBar
+  // Eval for EvalBar (Primary engine takes priority; falls back to Secondary if only 2nd engine is running)
   const displayEval = useMemo(() => {
     if (engineRunning && liveLines[0]?.evaluation) {
       return liveLines[0].evaluation;
+    }
+    if (
+      settings.secondaryEngineEnabled &&
+      secondaryEngineRunning &&
+      secondaryLiveLines[0]?.evaluation
+    ) {
+      return secondaryLiveLines[0].evaluation;
     }
     if (currentNode.engineLines?.[0]?.evaluation) {
       return currentNode.engineLines[0].evaluation;
     }
     const rm = activeTab.report?.moves.find((m) => m.ply === currentNode.ply);
     return rm?.evalAfter || null;
-  }, [engineRunning, liveLines, currentNode, activeTab.report]);
+  }, [
+    engineRunning,
+    liveLines,
+    settings.secondaryEngineEnabled,
+    secondaryEngineRunning,
+    secondaryLiveLines,
+    currentNode,
+    activeTab.report,
+  ]);
 
-  // MultiPV engine arrows ONLY show when LIVE engine is actively running AND user opted in — NEVER from Game Report!
+  // MultiPV engine arrows ONLY show when LIVE engine(s) are actively running AND user opted in — NEVER from Game Report!
+  // When both Primary & Secondary engines agree on the exact same move, draw them side-by-side (parallel offset) so both colors stay visible!
   const engineArrows = useMemo(() => {
-    if (!engineRunning || !settings.showBestMoveArrow || activeTab.setupMode) return [];
-    const seen = new Set<string>();
-    const out: Array<{ from: string; to: string; rank: number }> = [];
-    const sorted = [...liveLines].sort((a, b) => a.id - b.id).slice(0, settings.engineMultiPv);
-    for (let idx = 0; idx < sorted.length; idx++) {
-      const uci = sorted[idx]?.moves[0]?.uci;
-      if (!uci || uci.length < 4) continue;
-      const from = uci.slice(0, 2);
-      const to = uci.slice(2, 4);
-      const key = `${from}-${to}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({ from, to, rank: idx + 1 });
+    if (!settings.showBestMoveArrow || activeTab.setupMode) return [];
+    const primaryArrows: Array<{ from: string; to: string; rank: number; color: string; slot: "primary"; offsetPx?: number }> = [];
+    const secondaryArrows: Array<{ from: string; to: string; rank: number; color: string; slot: "secondary"; offsetPx?: number }> = [];
+
+    if (engineRunning && settings.showPrimaryEngineArrows !== false) {
+      const seen = new Set<string>();
+      const sorted = [...liveLines].sort((a, b) => a.id - b.id).slice(0, settings.engineMultiPv);
+      for (let idx = 0; idx < sorted.length; idx++) {
+        const uci = sorted[idx]?.moves[0]?.uci;
+        if (!uci || uci.length < 4) continue;
+        const from = uci.slice(0, 2);
+        const to = uci.slice(2, 4);
+        const key = `${from}-${to}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        primaryArrows.push({
+          from,
+          to,
+          rank: idx + 1,
+          color: settings.engineArrowColor || "#1d74e8",
+          slot: "primary",
+        });
+      }
     }
-    return out;
-  }, [engineRunning, settings.showBestMoveArrow, settings.engineMultiPv, activeTab.setupMode, liveLines]);
+
+    if (
+      settings.secondaryEngineEnabled &&
+      secondaryEngineRunning &&
+      settings.showSecondaryEngineArrows !== false
+    ) {
+      const seen = new Set<string>();
+      const secLimit = Math.max(1, Math.min(3, settings.secondaryEngineMultiPv || 2));
+      const sorted = [...secondaryLiveLines].sort((a, b) => a.id - b.id).slice(0, secLimit);
+      for (let idx = 0; idx < sorted.length; idx++) {
+        const uci = sorted[idx]?.moves[0]?.uci;
+        if (!uci || uci.length < 4) continue;
+        const from = uci.slice(0, 2);
+        const to = uci.slice(2, 4);
+        const key = `${from}-${to}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        secondaryArrows.push({
+          from,
+          to,
+          rank: idx + 1,
+          color: settings.secondaryEngineArrowColor || "#f59e0b",
+          slot: "secondary",
+        });
+      }
+    }
+
+    if (primaryArrows.length > 0 && secondaryArrows.length > 0) {
+      const secKeys = new Set(secondaryArrows.map((a) => `${a.from}-${a.to}`));
+      const priKeys = new Set(primaryArrows.map((a) => `${a.from}-${a.to}`));
+      for (const a of primaryArrows) {
+        if (secKeys.has(`${a.from}-${a.to}`)) a.offsetPx = -8.5;
+      }
+      for (const a of secondaryArrows) {
+        if (priKeys.has(`${a.from}-${a.to}`)) a.offsetPx = 8.5;
+      }
+    }
+
+    return [...secondaryArrows, ...primaryArrows];
+  }, [
+    engineRunning,
+    secondaryEngineRunning,
+    settings.secondaryEngineEnabled,
+    settings.showBestMoveArrow,
+    settings.showPrimaryEngineArrows,
+    settings.showSecondaryEngineArrows,
+    settings.engineMultiPv,
+    settings.secondaryEngineMultiPv,
+    settings.engineArrowColor,
+    settings.secondaryEngineArrowColor,
+    activeTab.setupMode,
+    liveLines,
+    secondaryLiveLines,
+  ]);
 
   const visibleArrows = useMemo(
     () =>
@@ -4157,6 +4359,17 @@ export const App: React.FC = () => {
                         activeEngineId={settings.activeEngineId}
                         lines={liveLines}
                         multiPv={settings.engineMultiPv}
+                        primaryArrowColor={settings.engineArrowColor || "#1d74e8"}
+                        showPrimaryArrows={settings.showBestMoveArrow && settings.showPrimaryEngineArrows !== false}
+                        onTogglePrimaryArrows={() => {
+                          if (!settings.showBestMoveArrow) {
+                            updateSettings({ showBestMoveArrow: true, showPrimaryEngineArrows: true });
+                          } else {
+                            updateSettings({
+                              showPrimaryEngineArrows: settings.showPrimaryEngineArrows === false,
+                            });
+                          }
+                        }}
                         showEvalIndicators={settings.showEngineEvalIndicators !== false}
                         onToggleEvalIndicators={() =>
                           updateSettings({
@@ -4175,6 +4388,55 @@ export const App: React.FC = () => {
                         onOpenManager={() => setShowEngineModal(true)}
                         onPlayUciMove={playUciMove}
                         onInsertEngineLine={handleInsertEngineLine}
+                        secondaryEnabled={Boolean(settings.secondaryEngineEnabled)}
+                        secondaryRunning={secondaryEngineRunning}
+                        secondaryEngineId={
+                          settings.secondaryEngineId &&
+                          installedEngines.some((e) => e.id === settings.secondaryEngineId)
+                            ? settings.secondaryEngineId
+                            : installedEngines.find((e) => e.id !== settings.activeEngineId)?.id ||
+                              installedEngines[0]?.id ||
+                              "builtin-stockfish-wasm"
+                        }
+                        secondaryLines={secondaryLiveLines}
+                        secondaryMultiPv={settings.secondaryEngineMultiPv || 2}
+                        secondaryArrowColor={settings.secondaryEngineArrowColor || "#f59e0b"}
+                        showSecondaryArrows={settings.showBestMoveArrow && settings.showSecondaryEngineArrows !== false}
+                        onToggleSecondaryEnabled={() => {
+                          if (settings.secondaryEngineEnabled) {
+                            setSecondaryEngineRunning(false);
+                            updateSettings({ secondaryEngineEnabled: false });
+                          } else {
+                            const fallbackSecId =
+                              settings.secondaryEngineId &&
+                              installedEngines.some((e) => e.id === settings.secondaryEngineId)
+                                ? settings.secondaryEngineId
+                                : installedEngines.find((e) => e.id !== settings.activeEngineId)?.id ||
+                                  installedEngines[0]?.id ||
+                                  "builtin-stockfish-wasm";
+                            updateSettings({
+                              secondaryEngineEnabled: true,
+                              secondaryEngineId: fallbackSecId,
+                              showBestMoveArrow: true,
+                              showSecondaryEngineArrows: true,
+                            });
+                          }
+                        }}
+                        onToggleSecondaryRunning={() => setSecondaryEngineRunning((v) => !v)}
+                        onSelectSecondaryEngine={(id) => updateSettings({ secondaryEngineId: id })}
+                        onChangeSecondaryMultiPv={(v) => updateSettings({ secondaryEngineMultiPv: v })}
+                        onChangeSecondaryArrowColor={(color) =>
+                          updateSettings({ secondaryEngineArrowColor: color })
+                        }
+                        onToggleSecondaryArrows={() => {
+                          if (!settings.showBestMoveArrow) {
+                            updateSettings({ showBestMoveArrow: true, showSecondaryEngineArrows: true });
+                          } else {
+                            updateSettings({
+                              showSecondaryEngineArrows: settings.showSecondaryEngineArrows === false,
+                            });
+                          }
+                        }}
                       />
                     )}
 
@@ -4711,6 +4973,7 @@ export const App: React.FC = () => {
         <EngineManagerModal
           installed={installedEngines}
           catalog={engineCatalog}
+          cpuCores={cpuCores}
           settings={settings}
           downloadStatus={downloadStatus}
           onClose={() => setShowEngineModal(false)}

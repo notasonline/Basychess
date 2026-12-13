@@ -535,7 +535,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     key: string,
     opacity = 0.86,
     scale = 1,
-    withShadow = true
+    withShadow = true,
+    lateralOffsetPx = 0
   ) => {
     const a = squareToCoords(from, flipped);
     const b = squareToCoords(to, flipped);
@@ -546,21 +547,26 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
 
     const ux = dx / len;
     const uy = dy / len;
+    const px = -uy;
+    const py = ux;
+
+    const ax = a.x + px * lateralOffsetPx;
+    const ay = a.y + py * lateralOffsetPx;
+    const bx = b.x + px * lateralOffsetPx;
+    const by = b.y + py * lateralOffsetPx;
+
     const headLen = 33 * scale;
     const headWidth = 28 * scale;
     const shaftWidth = 11.5 * scale;
     const halfShaft = shaftWidth / 2;
     const halfHead = headWidth / 2;
 
-    const startX = a.x + ux * 20;
-    const startY = a.y + uy * 20;
-    const endX = b.x - ux * 11;
-    const endY = b.y - uy * 11;
+    const startX = ax + ux * 20;
+    const startY = ay + uy * 20;
+    const endX = bx - ux * 11;
+    const endY = by - uy * 11;
     const baseX = endX - ux * headLen;
     const baseY = endY - uy * headLen;
-
-    const px = -uy;
-    const py = ux;
 
     // Sleek Lichess/Chess.com arrow with rounded tail cap + subtle contrast outline
     const sLx = startX + px * halfShaft;
@@ -743,14 +749,17 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
           .sort((a, b) => b.rank - a.rank)
           .map((ea) => {
             const tier = ENGINE_ARROW_TIERS[Math.max(0, Math.min(ENGINE_ARROW_TIERS.length - 1, ea.rank - 1))];
+            const isParallel = Boolean(ea.offsetPx);
+            const effScale = isParallel ? tier.scale * 0.86 : tier.scale;
             return renderArrowPath(
               ea.from,
               ea.to,
-              engineArrowColor,
-              `engine-arrow-${ea.rank}-${ea.from}-${ea.to}`,
+              ea.color || engineArrowColor,
+              `engine-arrow-${ea.slot || "primary"}-${ea.rank}-${ea.from}-${ea.to}`,
               tier.opacity,
-              tier.scale,
-              ea.rank <= 2
+              effScale,
+              ea.rank <= 2,
+              ea.offsetPx || 0
             );
           })}
 

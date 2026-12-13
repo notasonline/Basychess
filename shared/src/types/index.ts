@@ -48,11 +48,30 @@ export interface BoardCircle {
   color: DrawingColor;
 }
 
+export type EngineSlot = "primary" | "secondary";
+
+export type UciOptionType = "check" | "spin" | "combo" | "button" | "string";
+
+export interface UciOptionDescriptor {
+  name: string;
+  type: UciOptionType;
+  defaultValue?: string | number | boolean;
+  min?: number;
+  max?: number;
+  vars?: string[];
+}
+
 export interface EngineArrow {
   from: string;
   to: string;
   /** 1 = primary best line, 2 = second line, ..., 5 = fifth line */
   rank: number;
+  /** Optional custom arrow color (used for secondary comparison engine) */
+  color?: string;
+  /** Optional engine slot identifier */
+  slot?: EngineSlot;
+  /** Optional lateral offset in SVG viewBox units when two engines recommend the same move */
+  offsetPx?: number;
 }
 
 export interface MoveNode {
@@ -419,6 +438,10 @@ export interface EngineInfo {
     hash: number;
     multiPv: number;
   };
+  /** Dynamically discovered UCI options announced by the engine binary */
+  uciOptions?: UciOptionDescriptor[];
+  /** User-saved UCI option overrides for this specific engine */
+  customUciOptions?: Record<string, string | number | boolean>;
 }
 
 export interface EngineCatalogItem {
@@ -561,6 +584,12 @@ export interface AppSettings {
   engineMultiPv: number;
   engineDepth: number;
   activeEngineId: string;
+  secondaryEngineEnabled?: boolean;
+  secondaryEngineId?: string;
+  secondaryEngineMultiPv?: number;
+  secondaryEngineArrowColor?: string;
+  showPrimaryEngineArrows?: boolean;
+  showSecondaryEngineArrows?: boolean;
   reportSettings: ReportSettings;
   shortcuts?: KeyboardShortcuts;
 }

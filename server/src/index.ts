@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import http from "node:http";
@@ -14,6 +15,7 @@ import {
   DEFAULT_APP_SETTINGS,
   DatabaseInfo,
   ENGINE_CATALOG,
+  EngineSlot,
   ExplorerResponse,
   GameFilter,
   getOpeningName,
@@ -1090,6 +1092,7 @@ export async function startBasychessServer(
     res.json({
       installed: engineManager.listEngines(),
       catalog: ENGINE_CATALOG,
+      cpuCores: Math.max(1, os.cpus().length),
     });
   });
 
@@ -1107,6 +1110,21 @@ export async function startBasychessServer(
     }
   });
 
+  app.post("/api/engines/browse-option-path", async (req, res) => {
+    try {
+      const mode = req.body?.mode === "folder" ? "folder" : "file";
+      const title = String(req.body?.title || (mode === "folder" ? "Selecionar pasta" : "Selecionar arquivo"));
+      const picked =
+        mode === "folder"
+          ? await engineManager.openNativeFolderDialog(title)
+          : await engineManager.openNativeFileDialog(title, "Todos os arquivos (*.*)|*.*");
+      if (!picked) return res.json({ canceled: true });
+      res.json({ canceled: false, path: picked });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || "Falha ao abrir seletor." });
+    }
+  });
+
   app.post("/api/engines/add-path", async (req, res) => {
     try {
       const { path: exePath } = req.body || {};
@@ -1115,6 +1133,25 @@ export async function startBasychessServer(
       res.json({ engine });
     } catch (err: any) {
       res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/engines/:id/probe", async (req, res) => {
+    try {
+      const engine = await engineManager.probeAndRefreshEngine(req.params.id);
+      res.json({ engine });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || "Falha ao inspecionar opções UCI." });
+    }
+  });
+
+  app.put("/api/engines/:id/options", (req, res) => {
+    try {
+      const customUciOptions = req.body?.customUciOptions || {};
+      const engine = engineManager.updateEngineCustomOptions(req.params.id, customUciOptions);
+      res.json({ engine });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || "Falha ao salvar opções UCI." });
     }
   });
 
@@ -1172,6 +1209,7 @@ export async function startBasychessServer(
         const msg = JSON.parse(raw.toString("utf8"));
 
         if (msg.type === "uci-start") {
+          const slot: EngineSlot = msg.slot === "secondary" ? "secondary" : "primary";
           engineManager.startLiveAnalysis(
             msg.engineId,
             msg.fen,
@@ -1183,12 +1221,15 @@ export async function startBasychessServer(
             },
             (lines) => {
               if (ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({ type: "uci-lines", fen: msg.fen, lines }));
+                ws.send(JSON.stringify({ type: "uci-lines", slot, fen: msg.fen, lines }));
               }
-            }
+            },
+            slot
           );
         } else if (msg.type === "uci-stop") {
-          engineManager.stopAnalysis();
+          const slot: EngineSlot | undefined =
+            msg.slot === "primary" || msg.slot === "secondary" ? msg.slot : undefined;
+          engineManager.stopAnalysis(true, slot);
         } else if (msg.type === "uci-batch-cancel") {
           engineManager.cancelBatchReport(msg.requestId);
         } else if (msg.type === "uci-play-cancel") {

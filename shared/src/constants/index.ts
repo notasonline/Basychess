@@ -443,6 +443,18 @@ export const ENGINE_CATALOG: EngineCatalogItem[] = [
     license: "GPL-3.0",
   },
   {
+    id: "patricia",
+    name: "Patricia",
+    description:
+      "A engine mais agressiva do mundo (EAS 430.000), especialista em ataque, sacrifícios dinâmicos e modo humano calibrado.",
+    author: "Adam Kulju",
+    repo: "Adam-Kulju/Patricia",
+    homepage: "https://github.com/Adam-Kulju/Patricia",
+    eloEstimate: "~3500 Elo",
+    assetKeywords: ["v3.exe", "v2.exe", ".exe"],
+    license: "GPL-3.0",
+  },
+  {
     id: "integral",
     name: "Integral",
     description:
@@ -543,6 +555,12 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   engineMultiPv: 3,
   engineDepth: 20,
   activeEngineId: "builtin-stockfish-wasm",
+  secondaryEngineEnabled: false,
+  secondaryEngineId: "",
+  secondaryEngineMultiPv: 2,
+  secondaryEngineArrowColor: "#f59e0b",
+  showPrimaryEngineArrows: true,
+  showSecondaryEngineArrows: true,
   reportSettings: DEFAULT_REPORT_SETTINGS,
   shortcuts: { ...DEFAULT_KEYBOARD_SHORTCUTS },
 };

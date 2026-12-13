@@ -9,8 +9,126 @@ import {
   EngineInfo,
   EngineLine,
   EngineMove,
+  EngineSlot,
   Evaluation,
+  UciOptionDescriptor,
+  UciOptionType,
 } from "@basychess/shared";
+
+const PATRICIA_SKILL_ELOS = [
+  500, 800, 1000, 1200, 1300, 1400, 1500, 1600, 1700, 1800,
+  1900, 2000, 2100, 2200, 2300, 2400, 2500, 2650, 2800, 3000,
+];
+
+/**
+ * Parse a standard UCI `option name ... type ...` line into a typed descriptor.
+ * Handles multi-word option names, defaults, min/max bounds, and combo `var` entries.
+ */
+export function parseUciOptionLine(rawLine: string): UciOptionDescriptor | null {
+  const line = rawLine.trim();
+  if (!line.startsWith("option name ")) return null;
+
+  const tokens = line.split(/\s+/);
+  // Expect: ["option", "name", ..., "type", <type>, ...]
+  const typeIdx = tokens.indexOf("type", 2);
+  if (typeIdx === -1 || typeIdx + 1 >= tokens.length) return null;
+
+  const name = tokens.slice(2, typeIdx).join(" ").trim();
+  const type = tokens[typeIdx + 1] as UciOptionType;
+  if (!name || !["check", "spin", "combo", "button", "string"].includes(type)) {
+    return null;
+  }
+
+  const desc: UciOptionDescriptor = { name, type };
+  const keywords = new Set(["default", "min", "max", "var"]);
+  let i = typeIdx + 2;
+
+  while (i < tokens.length) {
+    const kw = tokens[i];
+    if (kw === "default") {
+      i++;
+      const vals: string[] = [];
+      while (i < tokens.length && !keywords.has(tokens[i])) {
+        vals.push(tokens[i]);
+        i++;
+      }
+      const joined = vals.join(" ");
+      if (type === "check") {
+        desc.defaultValue = joined.toLowerCase() === "true";
+      } else if (type === "spin") {
+        const n = parseInt(joined, 10);
+        if (!Number.isNaN(n)) desc.defaultValue = n;
+      } else {
+        desc.defaultValue = joined === "<empty>" ? "" : joined;
+      }
+    } else if (kw === "min") {
+      i++;
+      if (i < tokens.length) {
+        const n = parseInt(tokens[i], 10);
+        if (!Number.isNaN(n)) desc.min = n;
+        i++;
+      }
+    } else if (kw === "max") {
+      i++;
+      if (i < tokens.length) {
+        const n = parseInt(tokens[i], 10);
+        if (!Number.isNaN(n)) desc.max = n;
+        i++;
+      }
+    } else if (kw === "var") {
+      i++;
+      const vals: string[] = [];
+      while (i < tokens.length && !keywords.has(tokens[i])) {
+        vals.push(tokens[i]);
+        i++;
+      }
+      if (vals.length > 0) {
+        if (!desc.vars) desc.vars = [];
+        desc.vars.push(vals.join(" "));
+      }
+    } else {
+      i++;
+    }
+  }
+
+  return desc;
+}
+
+interface LiveEngineSlot {
+  proc: ChildProcessWithoutNullStreams | null;
+  engineId: string | null;
+  fen: string | null;
+  ready: boolean;
+  threads: number;
+  hash: number;
+  multiPv: number;
+  customSig: string;
+  pendingSearch: {
+    fen: string;
+    threads: number;
+    hash: number;
+    multiPv: number;
+    depth: number;
+  } | null;
+  lines: Map<number, EngineLine>;
+  callback: ((lines: EngineLine[]) => void) | null;
+}
+
+function createEmptySlot(): LiveEngineSlot {
+  return {
+    proc: null,
+    engineId: null,
+    fen: null,
+    ready: false,
+    threads: 0,
+    hash: 0,
+    multiPv: 0,
+    customSig: "",
+    pendingSearch: null,
+    lines: new Map(),
+    callback: null,
+  };
+}
 
 const BUILTIN_ENGINE: EngineInfo = {
   id: "builtin-stockfish-wasm",
@@ -104,24 +222,21 @@ export class UciEngineManager {
   private readonly registryPath: string;
   private engines: EngineInfo[] = [];
 
-  // Active live-analysis process
-  private activeProc: ChildProcessWithoutNullStreams | null = null;
-  private activeEngineId: string | null = null;
-  private activeFen: string | null = null;
-  private activeReady = false;
-  private activeThreads = 0;
-  private activeHash = 0;
-  private activeMultiPv = 0;
-  private pendingSearch: {
-    fen: string;
-    threads: number;
-    hash: number;
-    multiPv: number;
-    depth: number;
-  } | null = null;
-  private activeLines: Map<number, EngineLine> = new Map();
-  private lineCallback: ((lines: EngineLine[]) => void) | null = null;
+  // Multi-slot live analysis processes ("primary" + "secondary" simultaneous engines)
+  private liveSlots = new Map<EngineSlot, LiveEngineSlot>([
+    ["primary", createEmptySlot()],
+    ["secondary", createEmptySlot()],
+  ]);
   private activeBatches = new Map<string, { canceled: boolean; proc: ChildProcessWithoutNullStreams | null; reject?: (e: Error) => void }>();
+
+  private getSlot(slot: EngineSlot): LiveEngineSlot {
+    let s = this.liveSlots.get(slot);
+    if (!s) {
+      s = createEmptySlot();
+      this.liveSlots.set(slot, s);
+    }
+    return s;
+  }
 
   constructor(dataDir: string) {
     this.enginesDir = path.join(dataDir, "engines");
@@ -156,21 +271,28 @@ export class UciEngineManager {
 
   public removeEngine(id: string): boolean {
     if (id === BUILTIN_ENGINE.id) return false;
-    if (this.activeEngineId === id) this.stopAnalysis();
+    for (const [slotName, slot] of this.liveSlots.entries()) {
+      if (slot.engineId === id) this.stopAnalysis(true, slotName);
+    }
     const before = this.engines.length;
     this.engines = this.engines.filter((e) => e.id !== id);
     this.saveRegistry();
     return this.engines.length < before;
   }
 
-  /** Probe a local UCI executable to read its name & author */
-  public async probeUciEngine(exePath: string): Promise<{ name: string; author: string }> {
+  /** Probe a local UCI executable to read its name, author, and ALL declared UCI options */
+  public async probeUciEngine(exePath: string): Promise<{
+    name: string;
+    author: string;
+    uciOptions: UciOptionDescriptor[];
+  }> {
     return new Promise((resolve, reject) => {
       if (!fs.existsSync(exePath)) {
         return reject(new Error(`Arquivo não encontrado: ${exePath}`));
       }
       let name = path.basename(exePath, path.extname(exePath));
       let author = "Desconhecido";
+      const uciOptions: UciOptionDescriptor[] = [];
       let done = false;
 
       const proc = spawn(exePath, [], {
@@ -183,9 +305,9 @@ export class UciEngineManager {
         if (!done) {
           done = true;
           try { proc.kill(); } catch {}
-          resolve({ name, author });
+          resolve({ name, author, uciOptions });
         }
-      }, 4500);
+      }, 5000);
 
       proc.on("error", (err) => {
         if (!done) {
@@ -201,9 +323,13 @@ export class UciEngineManager {
         const lines = buf.split(/\r?\n/);
         buf = lines.pop() || "";
         for (const l of lines) {
-          if (l.startsWith("id name ")) name = l.slice(8).trim();
-          if (l.startsWith("id author ")) author = l.slice(10).trim();
-          if (l.trim() === "uciok") {
+          const trimmed = l.trim();
+          if (trimmed.startsWith("id name ")) name = trimmed.slice(8).trim();
+          else if (trimmed.startsWith("id author ")) author = trimmed.slice(10).trim();
+          else if (trimmed.startsWith("option name ")) {
+            const parsed = parseUciOptionLine(trimmed);
+            if (parsed) uciOptions.push(parsed);
+          } else if (trimmed === "uciok") {
             if (!done) {
               done = true;
               clearTimeout(timer);
@@ -211,7 +337,7 @@ export class UciEngineManager {
                 proc.stdin.write("quit\n");
                 proc.kill();
               } catch {}
-              resolve({ name, author });
+              resolve({ name, author, uciOptions });
             }
           }
         }
@@ -229,6 +355,46 @@ export class UciEngineManager {
     });
   }
 
+  public async probeAndRefreshEngine(id: string): Promise<EngineInfo> {
+    const idx = this.engines.findIndex((e) => e.id === id);
+    if (idx === -1) throw new Error("Engine nativa UCI não encontrada.");
+    const eng = this.engines[idx];
+    if (!eng.path || !fs.existsSync(eng.path)) {
+      throw new Error("Executável da engine não encontrado no disco.");
+    }
+    const probed = await this.probeUciEngine(eng.path);
+    const updated: EngineInfo = {
+      ...eng,
+      name: probed.name || eng.name,
+      author: probed.author || eng.author,
+      uciOptions: probed.uciOptions,
+    };
+    this.engines[idx] = updated;
+    this.saveRegistry();
+    return updated;
+  }
+
+  public updateEngineCustomOptions(
+    id: string,
+    customUciOptions: Record<string, string | number | boolean>
+  ): EngineInfo {
+    const idx = this.engines.findIndex((e) => e.id === id);
+    if (idx === -1) throw new Error("Engine nativa UCI não encontrada.");
+    const cleaned: Record<string, string | number | boolean> = {};
+    for (const [k, v] of Object.entries(customUciOptions || {})) {
+      if (!k || k.trim() === "") continue;
+      if (v === undefined || v === null) continue;
+      cleaned[k] = v;
+    }
+    const updated: EngineInfo = {
+      ...this.engines[idx],
+      customUciOptions: cleaned,
+    };
+    this.engines[idx] = updated;
+    this.saveRegistry();
+    return updated;
+  }
+
   public async registerLocalEngine(
     exePath: string,
     catalogId?: string,
@@ -236,7 +402,16 @@ export class UciEngineManager {
   ): Promise<EngineInfo> {
     const resolved = path.resolve(exePath);
     const existing = this.engines.find((e) => e.path && path.resolve(e.path) === resolved);
-    if (existing) return existing;
+    if (existing) {
+      if (!existing.uciOptions || existing.uciOptions.length === 0) {
+        try {
+          return await this.probeAndRefreshEngine(existing.id);
+        } catch {
+          return existing;
+        }
+      }
+      return existing;
+    }
 
     const probed = await this.probeUciEngine(resolved);
     const info: EngineInfo = {
@@ -249,10 +424,48 @@ export class UciEngineManager {
       installed: true,
       catalogId,
       options: { threads: 2, hash: 128, multiPv: 3 },
+      uciOptions: probed.uciOptions,
+      customUciOptions: {},
     };
     this.engines.push(info);
     this.saveRegistry();
     return info;
+  }
+
+  /** Native FolderBrowserDialog (PowerShell on Windows, zenity on Linux) for UCI string paths like SyzygyPath */
+  public async openNativeFolderDialog(title: string): Promise<string | null> {
+    if (process.platform !== "win32") {
+      return new Promise((resolve) => {
+        execFile("zenity", ["--file-selection", "--directory", `--title=${title}`], (err, stdout) => {
+          if (err) return resolve(null);
+          const selected = stdout.trim();
+          resolve(selected || null);
+        });
+      });
+    }
+    return new Promise((resolve) => {
+      const safeTitle = title.replace(/'/g, "''");
+      const ps = `
+        Add-Type -AssemblyName System.Windows.Forms
+        $f = New-Object System.Windows.Forms.FolderBrowserDialog
+        $f.Description = '${safeTitle}'
+        $owner = New-Object System.Windows.Forms.Form
+        $owner.TopMost = $true
+        if ($f.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {
+          Write-Output $f.SelectedPath
+        }
+      `;
+      execFile(
+        "powershell.exe",
+        ["-NoProfile", "-STA", "-Command", ps],
+        { windowsHide: true },
+        (err, stdout) => {
+          if (err) return resolve(null);
+          const selected = stdout.trim();
+          resolve(selected || null);
+        }
+      );
+    });
   }
 
   /** Native OpenFileDialog (PowerShell on Windows, zenity on Linux) */
@@ -412,13 +625,14 @@ export class UciEngineManager {
     if (process.platform !== "win32") {
       const linuxCandidates = assets.filter((a) => {
         const n = a.name.toLowerCase();
-        if (n.includes("windows") || n.includes("win64") || n.includes("macos") || n.includes("darwin") || n.includes("android") || n.includes("arm") || n.endsWith(".exe")) {
+        if (n.includes("windows") || n.includes("win64") || n.includes("macos") || n.includes("darwin") || n.includes("android") || n.includes("arm") || n.endsWith(".exe") || n.endsWith(".dmg") || n.endsWith(".msi")) {
           return false;
         }
-        return n.includes("linux") || n.includes("ubuntu") || n.endsWith(".tar") || n.endsWith(".tar.gz") || n.endsWith(".zip");
+        const isBareBinary = !n.includes(".") || /_v[234]$/.test(n);
+        return isBareBinary || n.includes("linux") || n.includes("ubuntu") || n.endsWith(".tar") || n.endsWith(".tar.gz") || n.endsWith(".zip");
       });
-      const avx = linuxCandidates.find((a) => a.name.toLowerCase().includes("avx2"));
-      const x64 = linuxCandidates.find((a) => a.name.toLowerCase().includes("x86-64") || a.name.toLowerCase().includes("x64"));
+      const avx = linuxCandidates.find((a) => a.name.toLowerCase().includes("avx2") || a.name.toLowerCase().endsWith("_v3"));
+      const x64 = linuxCandidates.find((a) => a.name.toLowerCase().includes("x86-64") || a.name.toLowerCase().includes("x64") || a.name.toLowerCase().endsWith("_v2"));
       return avx || x64 || linuxCandidates[0] || null;
     }
 
@@ -466,31 +680,68 @@ export class UciEngineManager {
     return found[0];
   }
 
-  // === Real-time Continuous UCI Analysis ===
+  // === Custom UCI Options Helper ===
 
-  private dispatchLiveSearch(proc: ChildProcessWithoutNullStreams): void {
-    const req = this.pendingSearch;
-    if (!req || this.activeProc !== proc || proc.killed || !proc.stdin.writable || proc.stdin.destroyed) {
+  private writeCustomUciOptions(
+    stdin: NodeJS.WritableStream,
+    engine: EngineInfo,
+    skipNamesLower: Set<string>
+  ): void {
+    const custom = engine.customUciOptions;
+    if (!custom) return;
+    for (const [name, rawVal] of Object.entries(custom)) {
+      if (!name || skipNamesLower.has(name.toLowerCase())) continue;
+      if (rawVal === undefined || rawVal === null) continue;
+      const valStr = typeof rawVal === "boolean" ? (rawVal ? "true" : "false") : String(rawVal);
+      if (valStr === "") continue;
+      stdin.write(`setoption name ${name} value ${valStr}\n`);
+    }
+  }
+
+  private resolveEffectiveHardware(
+    engine: EngineInfo,
+    fallbackThreads: number,
+    fallbackHash: number,
+    maxThreads = 32,
+    maxHash = 4096
+  ): { threads: number; hash: number } {
+    const custom = engine.customUciOptions || {};
+    const customThreads = custom["Threads"] ?? custom["threads"];
+    const customHash = custom["Hash"] ?? custom["hash"];
+    const tVal = typeof customThreads === "number" && customThreads >= 1 ? customThreads : fallbackThreads;
+    const hVal = typeof customHash === "number" && customHash >= 1 ? customHash : fallbackHash;
+    return {
+      threads: Math.max(1, Math.min(maxThreads, Math.round(tVal))),
+      hash: Math.max(1, Math.min(maxHash, Math.round(hVal))),
+    };
+  }
+
+  // === Real-time Continuous UCI Analysis (Multi-Slot: primary + secondary) ===
+
+  private dispatchLiveSearch(slotName: EngineSlot, proc: ChildProcessWithoutNullStreams): void {
+    const slot = this.getSlot(slotName);
+    const req = slot.pendingSearch;
+    if (!req || slot.proc !== proc || proc.killed || !proc.stdin.writable || proc.stdin.destroyed) {
       return;
     }
-    this.pendingSearch = null;
-    this.activeFen = req.fen;
-    this.activeLines.clear();
+    slot.pendingSearch = null;
+    slot.fen = req.fen;
+    slot.lines.clear();
 
     const stdin = proc.stdin;
     try {
       stdin.write("stop\n");
-      if (this.activeThreads !== req.threads) {
+      if (slot.threads !== req.threads) {
         stdin.write(`setoption name Threads value ${req.threads}\n`);
-        this.activeThreads = req.threads;
+        slot.threads = req.threads;
       }
-      if (this.activeHash !== req.hash) {
+      if (slot.hash !== req.hash) {
         stdin.write(`setoption name Hash value ${req.hash}\n`);
-        this.activeHash = req.hash;
+        slot.hash = req.hash;
       }
-      if (this.activeMultiPv !== req.multiPv) {
+      if (slot.multiPv !== req.multiPv) {
         stdin.write(`setoption name MultiPV value ${req.multiPv}\n`);
-        this.activeMultiPv = req.multiPv;
+        slot.multiPv = req.multiPv;
       }
       stdin.write(`position fen ${req.fen}\n`);
       if (req.depth > 0) {
@@ -505,35 +756,41 @@ export class UciEngineManager {
     engineId: string,
     fen: string,
     options: UciAnalyzeOptions,
-    onUpdate: (lines: EngineLine[]) => void
+    onUpdate: (lines: EngineLine[]) => void,
+    slotName: EngineSlot = "primary"
   ): void {
     const engine = this.getEngine(engineId);
     if (!engine || engine.type !== "native-uci" || !engine.path) {
       throw new Error("Engine nativa UCI não selecionada ou inválida.");
     }
 
-    const threads = Math.max(1, Math.min(32, options.threads || 2));
-    const hash = Math.max(16, Math.min(4096, options.hash || 128));
+    const hw = this.resolveEffectiveHardware(engine, options.threads || 2, options.hash || 128, 32, 4096);
+    const threads = hw.threads;
+    const hash = hw.hash;
     const multiPv = Math.max(1, Math.min(5, options.multiPv || 3));
     const depth = options.depth && options.depth > 0 ? options.depth : 0;
+    const customSig = JSON.stringify(engine.customUciOptions || {});
 
+    const slot = this.getSlot(slotName);
     const needsRestart =
-      !this.activeProc ||
-      this.activeEngineId !== engineId ||
-      this.activeProc.killed ||
-      this.activeProc.exitCode !== null;
+      !slot.proc ||
+      slot.engineId !== engineId ||
+      slot.customSig !== customSig ||
+      slot.proc.killed ||
+      slot.proc.exitCode !== null;
 
     if (needsRestart) {
-      // Stop any previous engine FIRST so stopAnalysis() never wipes our new activeFen/pendingSearch!
-      this.stopAnalysis(false);
-      this.lineCallback = onUpdate;
-      this.activeFen = fen;
-      this.activeLines.clear();
-      this.activeReady = false;
-      this.activeThreads = 0;
-      this.activeHash = 0;
-      this.activeMultiPv = 0;
-      this.pendingSearch = { fen, threads, hash, multiPv, depth };
+      // Stop any previous engine in THIS slot first without disturbing other slots!
+      this.stopAnalysis(false, slotName);
+      slot.callback = onUpdate;
+      slot.fen = fen;
+      slot.lines.clear();
+      slot.ready = false;
+      slot.threads = 0;
+      slot.hash = 0;
+      slot.multiPv = 0;
+      slot.customSig = customSig;
+      slot.pendingSearch = { fen, threads, hash, multiPv, depth };
 
       const proc = spawn(engine.path, [], {
         cwd: path.dirname(engine.path),
@@ -541,64 +798,65 @@ export class UciEngineManager {
       });
       proc.stdin.on("error", () => {});
       proc.on("error", () => {
-        if (this.activeProc === proc) {
-          this.activeProc = null;
-          this.activeEngineId = null;
-          this.activeReady = false;
+        if (slot.proc === proc) {
+          slot.proc = null;
+          slot.engineId = null;
+          slot.ready = false;
         }
       });
-      this.activeProc = proc;
-      this.activeEngineId = engineId;
+      slot.proc = proc;
+      slot.engineId = engineId;
 
       let buf = "";
       proc.stdout.on("data", (chunk: Buffer) => {
-        if (this.activeProc !== proc) return;
+        if (slot.proc !== proc) return;
         buf += chunk.toString("utf8");
         const lines = buf.split(/\r?\n/);
         buf = lines.pop() || "";
         for (const rawLine of lines) {
           const trimmed = rawLine.trim();
           if (trimmed === "uciok") {
-            // Apply initial options right after uciok, then wait for readyok (NNUE load complete)
-            const req = this.pendingSearch;
+            const req = slot.pendingSearch;
             const initThreads = req?.threads ?? threads;
             const initHash = req?.hash ?? hash;
             const initMultiPv = req?.multiPv ?? multiPv;
             try {
               if (proc.stdin.writable && !proc.stdin.destroyed) {
+                // Apply user-saved custom UCI options for this engine (e.g. SyzygyPath, Contempt, Skill_Level...)
+                this.writeCustomUciOptions(proc.stdin, engine, new Set(["threads", "hash", "multipv"]));
                 proc.stdin.write(`setoption name Threads value ${initThreads}\n`);
                 proc.stdin.write(`setoption name Hash value ${initHash}\n`);
                 proc.stdin.write(`setoption name MultiPV value ${initMultiPv}\n`);
-                this.activeThreads = initThreads;
-                this.activeHash = initHash;
-                this.activeMultiPv = initMultiPv;
+                slot.threads = initThreads;
+                slot.hash = initHash;
+                slot.multiPv = initMultiPv;
                 proc.stdin.write("isready\n");
               }
             } catch {}
             continue;
           }
           if (trimmed === "readyok") {
-            this.activeReady = true;
-            if (this.pendingSearch) {
-              this.dispatchLiveSearch(proc);
+            slot.ready = true;
+            if (slot.pendingSearch) {
+              this.dispatchLiveSearch(slotName, proc);
             }
             continue;
           }
-          if (!this.activeFen) continue;
-          const parsed = parseUciInfoLine(rawLine, this.activeFen, engine.name);
+          if (!slot.fen) continue;
+          const parsed = parseUciInfoLine(rawLine, slot.fen, engine.name);
           if (parsed) {
-            this.activeLines.set(parsed.id, parsed);
-            const sorted = Array.from(this.activeLines.values()).sort((a, b) => a.id - b.id);
-            this.lineCallback?.(sorted);
+            slot.lines.set(parsed.id, parsed);
+            const sorted = Array.from(slot.lines.values()).sort((a, b) => a.id - b.id);
+            slot.callback?.(sorted);
           }
         }
       });
 
       proc.on("exit", () => {
-        if (this.activeProc === proc) {
-          this.activeProc = null;
-          this.activeEngineId = null;
-          this.activeReady = false;
+        if (slot.proc === proc) {
+          slot.proc = null;
+          slot.engineId = null;
+          slot.ready = false;
         }
       });
 
@@ -608,29 +866,37 @@ export class UciEngineManager {
       return;
     }
 
-    // Engine already running: update callback & either dispatch immediately or queue until readyok
-    this.lineCallback = onUpdate;
-    this.pendingSearch = { fen, threads, hash, multiPv, depth };
-    if (this.activeReady && this.activeProc) {
-      this.dispatchLiveSearch(this.activeProc);
+    // Engine already running in this slot: update callback & dispatch immediately or queue until readyok
+    slot.callback = onUpdate;
+    slot.pendingSearch = { fen, threads, hash, multiPv, depth };
+    if (slot.ready && slot.proc) {
+      this.dispatchLiveSearch(slotName, slot.proc);
     } else {
-      this.activeFen = fen;
-      this.activeLines.clear();
+      slot.fen = fen;
+      slot.lines.clear();
     }
   }
 
-  public stopAnalysis(clearCallback = true): void {
-    if (clearCallback) this.lineCallback = null;
-    this.activeFen = null;
-    this.activeReady = false;
-    this.activeThreads = 0;
-    this.activeHash = 0;
-    this.activeMultiPv = 0;
-    this.pendingSearch = null;
-    this.activeLines.clear();
-    const proc = this.activeProc;
-    this.activeProc = null;
-    this.activeEngineId = null;
+  public stopAnalysis(clearCallback = true, slotName?: EngineSlot): void {
+    if (!slotName) {
+      for (const s of this.liveSlots.keys()) {
+        this.stopAnalysis(clearCallback, s);
+      }
+      return;
+    }
+    const slot = this.getSlot(slotName);
+    if (clearCallback) slot.callback = null;
+    slot.fen = null;
+    slot.ready = false;
+    slot.threads = 0;
+    slot.hash = 0;
+    slot.multiPv = 0;
+    slot.customSig = "";
+    slot.pendingSearch = null;
+    slot.lines.clear();
+    const proc = slot.proc;
+    slot.proc = null;
+    slot.engineId = null;
     if (proc) {
       try {
         proc.stdin.on("error", () => {});
@@ -702,8 +968,9 @@ export class UciEngineManager {
     };
     this.activeBatches.set(batchKey, batchState);
 
-    const threads = Math.max(1, Math.min(16, options.threads || 2));
-    const hash = Math.max(16, Math.min(2048, options.hash || 128));
+    const hw = this.resolveEffectiveHardware(engine, options.threads || 2, options.hash || 128, 16, 2048);
+    const threads = hw.threads;
+    const hash = hw.hash;
     const multiPv = Math.max(1, Math.min(5, options.multiPv || 2));
     const depth = options.depth || 14;
     const movetimeMs = options.movetimeMs || 0;
@@ -749,6 +1016,7 @@ export class UciEngineManager {
     let completed = 0;
     try {
       proc.stdin.write("uci\n");
+      this.writeCustomUciOptions(proc.stdin, engine, new Set(["threads", "hash", "multipv"]));
       proc.stdin.write(`setoption name Threads value ${threads}\n`);
       proc.stdin.write(`setoption name Hash value ${hash}\n`);
       proc.stdin.write(`setoption name MultiPV value ${multiPv}\n`);
@@ -866,10 +1134,11 @@ export class UciEngineManager {
       throw new Error("Engine nativa UCI não encontrada.");
     }
 
-    const threads = Math.max(1, Math.min(4, options.threads || 2));
-    const hash = Math.max(16, Math.min(512, options.hash || 128));
+    const hw = this.resolveEffectiveHardware(engine, options.threads || 2, options.hash || 128, 4, 512);
+    const threads = hw.threads;
+    const hash = hw.hash;
     const movetimeMs = Math.max(180, Math.min(5000, options.movetimeMs || 650));
-    const targetElo = Math.max(600, Math.min(3500, Math.round(options.elo || 1500)));
+    const targetElo = Math.max(500, Math.min(3500, Math.round(options.elo || 1500)));
 
     const proc = spawn(engine.path, [], {
       cwd: path.dirname(engine.path),
@@ -889,6 +1158,7 @@ export class UciEngineManager {
     let uciEloMin = 1320;
     let uciEloMax = 3190;
     let hasSkillLevel = false;
+    let skillOptionName = "Skill Level";
     let skillMin = 0;
     let skillMax = 20;
 
@@ -908,21 +1178,21 @@ export class UciEngineManager {
         if (!line) continue;
 
         if (line.startsWith("option name ")) {
-          const lower = line.toLowerCase();
-          if (lower.includes("option name uci_limitstrength")) {
-            hasLimitStrength = true;
-          } else if (lower.includes("option name uci_elo")) {
-            hasUciElo = true;
-            const minM = line.match(/\bmin\s+(\d+)/i);
-            const maxM = line.match(/\bmax\s+(\d+)/i);
-            if (minM) uciEloMin = parseInt(minM[1], 10);
-            if (maxM) uciEloMax = parseInt(maxM[1], 10);
-          } else if (lower.includes("option name skill level")) {
-            hasSkillLevel = true;
-            const minM = line.match(/\bmin\s+(-?\d+)/i);
-            const maxM = line.match(/\bmax\s+(\d+)/i);
-            if (minM) skillMin = parseInt(minM[1], 10);
-            if (maxM) skillMax = parseInt(maxM[1], 10);
+          const parsedOpt = parseUciOptionLine(line);
+          if (parsedOpt) {
+            const optLower = parsedOpt.name.toLowerCase();
+            if (optLower === "uci_limitstrength") {
+              hasLimitStrength = true;
+            } else if (optLower === "uci_elo") {
+              hasUciElo = true;
+              if (typeof parsedOpt.min === "number") uciEloMin = parsedOpt.min;
+              if (typeof parsedOpt.max === "number") uciEloMax = parsedOpt.max;
+            } else if (optLower === "skill level" || optLower === "skill_level") {
+              hasSkillLevel = true;
+              skillOptionName = parsedOpt.name; // Preserves exact casing & underscore ("Skill_Level" for Patricia!)
+              if (typeof parsedOpt.min === "number") skillMin = parsedOpt.min;
+              if (typeof parsedOpt.max === "number") skillMax = parsedOpt.max;
+            }
           }
         } else if (line === "uciok" && resolveUciOk) {
           const fn = resolveUciOk;
@@ -953,6 +1223,12 @@ export class UciEngineManager {
       });
       if (state.canceled) throw new Error("Jogada cancelada.");
 
+      // Apply non-strength custom UCI options (e.g. SyzygyPath, Move_Overhead, Contempt...)
+      this.writeCustomUciOptions(
+        proc.stdin,
+        engine,
+        new Set(["threads", "hash", "multipv", "uci_limitstrength", "uci_elo", "skill level", "skill_level"])
+      );
       proc.stdin.write(`setoption name Threads value ${threads}\n`);
       proc.stdin.write(`setoption name Hash value ${hash}\n`);
 
@@ -960,12 +1236,35 @@ export class UciEngineManager {
       let goCmd = `go movetime ${movetimeMs}`;
       let effectiveLabel = "Força Máxima";
 
+      const isPatriciaHumanScale =
+        hasSkillLevel &&
+        skillOptionName.toLowerCase() === "skill_level" &&
+        skillMin === 1 &&
+        skillMax === 21;
+
       if (options.maxStrength) {
         if (hasLimitStrength) proc.stdin.write("setoption name UCI_LimitStrength value false\n");
-        if (hasSkillLevel) proc.stdin.write(`setoption name Skill Level value ${skillMax}\n`);
+        if (hasSkillLevel) proc.stdin.write(`setoption name ${skillOptionName} value ${skillMax}\n`);
         proc.stdin.write("setoption name MultiPV value 1\n");
         goCmd = `go movetime ${Math.max(500, movetimeMs)}`;
         effectiveLabel = "Força Máxima";
+      } else if (isPatriciaHumanScale) {
+        // Patricia native human-like aggressive mode (`Skill_Level` 1..20 => 500..3000 Elo, 21 = full strength)
+        let bestIdx = 0;
+        let bestDiff = Infinity;
+        for (let i = 0; i < PATRICIA_SKILL_ELOS.length; i++) {
+          const diff = Math.abs(PATRICIA_SKILL_ELOS[i] - targetElo);
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            bestIdx = i;
+          }
+        }
+        const lvl = bestIdx + 1;
+        const mappedElo = PATRICIA_SKILL_ELOS[bestIdx];
+        proc.stdin.write(`setoption name ${skillOptionName} value ${lvl}\n`);
+        proc.stdin.write("setoption name MultiPV value 1\n");
+        goCmd = `go movetime ${Math.max(260, Math.min(900, movetimeMs))}`;
+        effectiveLabel = `${mappedElo} Elo (Skill ${lvl})`;
       } else if (hasLimitStrength && hasUciElo && targetElo >= uciEloMin) {
         const clamped = Math.min(uciEloMax, Math.max(uciEloMin, targetElo));
         proc.stdin.write("setoption name UCI_LimitStrength value true\n");
@@ -979,7 +1278,7 @@ export class UciEngineManager {
         if (hasSkillLevel) {
           const frac = Math.max(0, Math.min(1, (targetElo - 600) / 2200));
           const lvl = Math.round(skillMin + frac * (skillMax - skillMin));
-          proc.stdin.write(`setoption name Skill Level value ${lvl}\n`);
+          proc.stdin.write(`setoption name ${skillOptionName} value ${lvl}\n`);
         }
         if (targetElo < 1500) {
           useSubEloProb = true;

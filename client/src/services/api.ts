@@ -403,16 +403,35 @@ export const api = {
 
   // Engines
   listEngines: () =>
-    req<{ installed: EngineInfo[]; catalog: EngineCatalogItem[] }>("/api/engines"),
+    req<{ installed: EngineInfo[]; catalog: EngineCatalogItem[]; cpuCores?: number }>("/api/engines"),
   browseLocalEngine: () =>
     req<{ canceled: boolean; engine?: EngineInfo }>("/api/engines/browse", {
       method: "POST",
+    }),
+  browseOptionPath: (mode: "file" | "folder", title?: string) =>
+    req<{ canceled: boolean; path?: string }>("/api/engines/browse-option-path", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode, title }),
     }),
   addEnginePath: (path: string) =>
     req<{ engine: EngineInfo }>("/api/engines/add-path", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path }),
+    }),
+  probeEngineOptions: (id: string) =>
+    req<{ engine: EngineInfo }>(`/api/engines/${encodeURIComponent(id)}/probe`, {
+      method: "POST",
+    }),
+  updateEngineOptions: (
+    id: string,
+    customUciOptions: Record<string, string | number | boolean>
+  ) =>
+    req<{ engine: EngineInfo }>(`/api/engines/${encodeURIComponent(id)}/options`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customUciOptions }),
     }),
   downloadCatalogEngine: (catalogId: string) =>
     req<{ engine: EngineInfo }>(`/api/engines/download/${encodeURIComponent(catalogId)}`, {

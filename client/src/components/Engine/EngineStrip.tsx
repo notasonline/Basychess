@@ -1,7 +1,28 @@
 import React, { useEffect, useRef, useState } from "react";
-import { CornerDownRight, Cpu, Crown, Eye, EyeOff, HelpCircle, Pause, Play, Settings2 } from "lucide-react";
+import {
+  CornerDownRight,
+  Cpu,
+  Crown,
+  Eye,
+  EyeOff,
+  GitCompareArrows,
+  HelpCircle,
+  Pause,
+  Play,
+  Settings2,
+  X,
+} from "lucide-react";
 import { EngineInfo, EngineLine, Evaluation, stringifyEvaluation } from "@basychess/shared";
 import { useI18n } from "../../i18n";
+
+const SECONDARY_COLOR_PRESETS = [
+  "#f59e0b", // Amber/Orange
+  "#ec4899", // Magenta/Pink
+  "#10b981", // Emerald
+  "#a855f7", // Purple
+  "#ef4444", // Red
+  "#06b6d4", // Cyan
+];
 
 interface EngineStripProps {
   running: boolean;
@@ -10,6 +31,9 @@ interface EngineStripProps {
   activeEngineId: string;
   lines: EngineLine[];
   multiPv: number;
+  primaryArrowColor?: string;
+  showPrimaryArrows?: boolean;
+  onTogglePrimaryArrows?: () => void;
   showEvalIndicators: boolean;
   onToggleEvalIndicators: () => void;
   showTablebase: boolean;
@@ -20,6 +44,21 @@ interface EngineStripProps {
   onOpenManager: () => void;
   onPlayUciMove: (uci: string) => void;
   onInsertEngineLine?: (uciMoves: string[], evalLabel: string) => void;
+
+  // Simultaneous Secondary Comparison Engine
+  secondaryEnabled?: boolean;
+  secondaryRunning?: boolean;
+  secondaryEngineId?: string;
+  secondaryLines?: EngineLine[];
+  secondaryMultiPv?: number;
+  secondaryArrowColor?: string;
+  showSecondaryArrows?: boolean;
+  onToggleSecondaryEnabled?: () => void;
+  onToggleSecondaryRunning?: () => void;
+  onSelectSecondaryEngine?: (id: string) => void;
+  onChangeSecondaryMultiPv?: (v: number) => void;
+  onChangeSecondaryArrowColor?: (color: string) => void;
+  onToggleSecondaryArrows?: () => void;
 }
 
 type EvalTier = "equal" | "advantage" | "winning";
@@ -176,6 +215,9 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
   activeEngineId,
   lines,
   multiPv,
+  primaryArrowColor = "#1d74e8",
+  showPrimaryArrows = true,
+  onTogglePrimaryArrows,
   showEvalIndicators,
   onToggleEvalIndicators,
   showTablebase,
@@ -186,23 +228,42 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
   onOpenManager,
   onPlayUciMove,
   onInsertEngineLine,
+  secondaryEnabled = false,
+  secondaryRunning = false,
+  secondaryEngineId = "",
+  secondaryLines = [],
+  secondaryMultiPv = 2,
+  secondaryArrowColor = "#f59e0b",
+  showSecondaryArrows = true,
+  onToggleSecondaryEnabled,
+  onToggleSecondaryRunning,
+  onSelectSecondaryEngine,
+  onChangeSecondaryMultiPv,
+  onChangeSecondaryArrowColor,
+  onToggleSecondaryArrows,
 }) => {
   const { isEn, tr } = useI18n();
   const [showLegend, setShowLegend] = useState(false);
+  const [showSecColorPicker, setShowSecColorPicker] = useState(false);
   const legendRef = useRef<HTMLDivElement | null>(null);
+  const secColorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!showLegend) return;
+    if (!showLegend && !showSecColorPicker) return;
     const onDocDown = (e: MouseEvent) => {
-      if (legendRef.current && !legendRef.current.contains(e.target as Node)) {
+      if (showLegend && legendRef.current && !legendRef.current.contains(e.target as Node)) {
         setShowLegend(false);
+      }
+      if (showSecColorPicker && secColorRef.current && !secColorRef.current.contains(e.target as Node)) {
+        setShowSecColorPicker(false);
       }
     };
     window.addEventListener("mousedown", onDocDown);
     return () => window.removeEventListener("mousedown", onDocDown);
-  }, [showLegend]);
+  }, [showLegend, showSecColorPicker]);
 
   const topLine = lines[0];
+  const secTopLine = secondaryLines[0];
   const turn = getTurnFromFen(fen);
   const status = running && topLine ? classifyPositionStatus(topLine.evaluation, isEn) : null;
   const onlyMove =
@@ -210,11 +271,15 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
       ? detectOnlyMove(lines, turn, isEn)
       : { isOnlyMove: false, gapPawns: 0, reason: "" };
 
-  const npsText = topLine?.nps
-    ? topLine.nps >= 1_000_000
-      ? `${(topLine.nps / 1_000_000).toFixed(1)}M n/s`
-      : `${Math.round(topLine.nps / 1000)}k n/s`
-    : "";
+  const formatNps = (nps?: number) =>
+    nps
+      ? nps >= 1_000_000
+        ? `${(nps / 1_000_000).toFixed(1)}M n/s`
+        : `${Math.round(nps / 1000)}k n/s`
+      : "";
+
+  const npsText = formatNps(topLine?.nps);
+  const secNpsText = formatNps(secTopLine?.nps);
 
   return (
     <div className="engine-card">
@@ -236,6 +301,32 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
             {running ? <Pause size={13} /> : <Play size={13} />}
             {running ? tr("Engine Ativa", "Engine Active") : tr("Analisar", "Analyze")}
           </button>
+
+          {secondaryEnabled && onTogglePrimaryArrows && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              style={{ padding: "3px 5px", gap: 4 }}
+              onClick={onTogglePrimaryArrows}
+              title={
+                showPrimaryArrows
+                  ? tr("Ocultar setas da Engine Principal", "Hide Primary Engine arrows")
+                  : tr("Mostrar setas da Engine Principal", "Show Primary Engine arrows")
+              }
+            >
+              <span
+                style={{
+                  width: 9,
+                  height: 9,
+                  borderRadius: "50%",
+                  background: primaryArrowColor,
+                  opacity: showPrimaryArrows ? 1 : 0.35,
+                  display: "inline-block",
+                }}
+              />
+              {showPrimaryArrows ? <Eye size={11} /> : <EyeOff size={11} />}
+            </button>
+          )}
 
           <select
             value={activeEngineId}
@@ -365,6 +456,23 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
               </div>
             )}
           </div>
+
+          {onToggleSecondaryEnabled && (
+            <button
+              type="button"
+              className={`btn btn-sm ${secondaryEnabled ? "btn-active" : "btn-ghost"}`}
+              style={{ padding: "3px 7px", fontSize: 11 }}
+              onClick={onToggleSecondaryEnabled}
+              title={
+                secondaryEnabled
+                  ? tr("Fechar 2ª Engine de Comparação", "Close 2nd Comparison Engine")
+                  : tr("Comparar com uma 2ª Engine simultânea (com cor de seta diferente)", "Compare with a 2nd simultaneous engine (with distinct arrow color)")
+              }
+            >
+              <GitCompareArrows size={12} />
+              {tr("Comparar", "Compare")}
+            </button>
+          )}
 
           <button className="btn btn-sm" onClick={onOpenManager} title={tr("Baixar ou importar engines UCI", "Download or import UCI engines")}>
             <Settings2 size={13} /> Engines
@@ -497,6 +605,269 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
             <>
               Clique em <strong>Analisar</strong> para ativar a avaliação em tempo real e a barrinha lateral.
             </>
+          )}
+        </div>
+      )}
+
+      {/* Simultaneous 2nd Comparison Engine Panel */}
+      {secondaryEnabled && (
+        <div
+          style={{
+            marginTop: 6,
+            paddingTop: 7,
+            paddingLeft: 8,
+            borderTop: "1px solid var(--border-subtle)",
+            borderLeft: `3px solid ${secondaryArrowColor}`,
+            borderRadius: "0 6px 6px 0",
+            display: "flex",
+            flexDirection: "column",
+            gap: 5,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 5,
+              flexWrap: "wrap",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 5, flex: "1 1 180px", minWidth: 0, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className={`btn btn-sm ${secondaryRunning ? "btn-primary" : ""}`}
+                style={{
+                  padding: "3px 8px",
+                  fontSize: 11,
+                  ...(secondaryRunning
+                    ? { background: secondaryArrowColor, borderColor: secondaryArrowColor, color: "#0f172a" }
+                    : {}),
+                }}
+                onClick={onToggleSecondaryRunning}
+                title={
+                  secondaryRunning
+                    ? tr("Pausar 2ª engine", "Pause 2nd engine")
+                    : tr("Iniciar 2ª engine em paralelo", "Start 2nd engine in parallel")
+                }
+              >
+                {secondaryRunning ? <Pause size={12} /> : <Play size={12} />}
+                {secondaryRunning ? tr("2ª Ativa", "2nd Active") : tr("2ª Engine", "2nd Engine")}
+              </button>
+
+              <select
+                value={secondaryEngineId}
+                onChange={(e) => onSelectSecondaryEngine?.(e.target.value)}
+                style={{ flex: "1 1 100px", minWidth: 95, maxWidth: 195, padding: "3px 6px", fontSize: 11 }}
+                title={tr("Selecionar 2ª engine de comparação", "Select 2nd comparison engine")}
+              >
+                {engines.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={secondaryMultiPv}
+                onChange={(e) => onChangeSecondaryMultiPv?.(Number(e.target.value))}
+                style={{ padding: "3px 5px", fontSize: 11, flexShrink: 0 }}
+                title={tr("Linhas da 2ª engine (MultiPV)", "2nd engine lines (MultiPV)")}
+              >
+                {[1, 2, 3].map((n) => (
+                  <option key={n} value={n}>
+                    {n} {n === 1 ? tr("linha", "line") : tr("linhas", "lines")}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+              {secondaryRunning && secTopLine && (
+                <span className="mono" style={{ fontSize: 10.5, color: "var(--text-secondary)", marginRight: 2 }}>
+                  d{secTopLine.depth}
+                  {secNpsText ? ` · ${secNpsText}` : ""}
+                </span>
+              )}
+
+              {/* Arrow color swatch picker */}
+              <div ref={secColorRef} style={{ position: "relative" }}>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  style={{ padding: "3px 5px" }}
+                  onClick={() => setShowSecColorPicker((v) => !v)}
+                  title={tr("Cor das setas da 2ª engine", "2nd engine arrow color")}
+                >
+                  <span
+                    style={{
+                      width: 11,
+                      height: 11,
+                      borderRadius: "50%",
+                      background: secondaryArrowColor,
+                      border: "1px solid rgba(255,255,255,0.45)",
+                      display: "inline-block",
+                    }}
+                  />
+                </button>
+                {showSecColorPicker && (
+                  <div
+                    style={{
+                      position: "absolute",
+                      right: 0,
+                      top: "calc(100% + 4px)",
+                      zIndex: 60,
+                      background: "var(--bg-surface)",
+                      border: "1px solid var(--border-strong)",
+                      borderRadius: 8,
+                      padding: 8,
+                      boxShadow: "var(--shadow-lg)",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                    }}
+                  >
+                    {SECONDARY_COLOR_PRESETS.map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        onClick={() => {
+                          onChangeSecondaryArrowColor?.(hex);
+                          setShowSecColorPicker(false);
+                        }}
+                        style={{
+                          width: 18,
+                          height: 18,
+                          borderRadius: "50%",
+                          background: hex,
+                          border:
+                            secondaryArrowColor.toLowerCase() === hex.toLowerCase()
+                              ? "2px solid var(--text-primary)"
+                              : "1px solid rgba(255,255,255,0.3)",
+                          cursor: "pointer",
+                          padding: 0,
+                        }}
+                        title={hex}
+                      />
+                    ))}
+                    <input
+                      type="color"
+                      value={secondaryArrowColor}
+                      onChange={(e) => onChangeSecondaryArrowColor?.(e.target.value)}
+                      style={{ width: 22, height: 22, padding: 0, border: "none", background: "transparent", cursor: "pointer" }}
+                      title={tr("Escolher cor personalizada", "Pick custom color")}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {onToggleSecondaryArrows && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  style={{ padding: "3px 5px" }}
+                  onClick={onToggleSecondaryArrows}
+                  title={
+                    showSecondaryArrows
+                      ? tr("Ocultar setas da 2ª engine", "Hide 2nd engine arrows")
+                      : tr("Mostrar setas da 2ª engine", "Show 2nd engine arrows")
+                  }
+                >
+                  {showSecondaryArrows ? <Eye size={12} /> : <EyeOff size={12} />}
+                </button>
+              )}
+
+              {onToggleSecondaryEnabled && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  style={{ padding: "2px 4px" }}
+                  onClick={onToggleSecondaryEnabled}
+                  title={tr("Fechar 2ª engine", "Close 2nd engine")}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {secondaryRunning ? (
+            secondaryLines.length === 0 ? (
+              <div style={{ fontSize: 11, color: "var(--text-muted)", padding: "2px 4px" }}>
+                {tr("Calculando na 2ª engine...", "Calculating on 2nd engine...")}
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                {secondaryLines.slice(0, secondaryMultiPv).map((line, lineIdx) => {
+                  const whiteBetter = line.evaluation.value >= 0;
+                  const lineStatus = classifyPositionStatus(line.evaluation, isEn);
+                  return (
+                    <div key={`sec-${line.id}`} className="engine-line-row">
+                      {showEvalIndicators && (
+                        <span
+                          className={`engine-line-dot tier-${lineStatus.tier}`}
+                          title={secTopLine ? buildLineDotTooltip(line, secTopLine, lineIdx, turn, isEn) : lineStatus.detail}
+                        />
+                      )}
+                      <span
+                        className={`engine-eval-chip ${whiteBetter ? "white" : "black"}`}
+                        style={{ boxShadow: `inset 2px 0 0 ${secondaryArrowColor}` }}
+                      >
+                        {stringifyEvaluation(line.evaluation, true, 2)}
+                      </span>
+                      <div
+                        className="mono"
+                        style={{
+                          display: "flex",
+                          gap: 6,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                          flex: 1,
+                        }}
+                      >
+                        {line.moves.map((m, idx) => (
+                          <span
+                            key={`sec-${line.id}-${idx}`}
+                            onClick={idx === 0 ? () => onPlayUciMove(m.uci) : undefined}
+                            style={{
+                              cursor: idx === 0 ? "pointer" : "default",
+                              fontWeight: idx === 0 ? 700 : 400,
+                              color: idx === 0 ? secondaryArrowColor : "var(--text-primary)",
+                            }}
+                            title={idx === 0 ? tr("Clique para jogar este lance", "Click to play this move") : undefined}
+                          >
+                            {m.san}
+                          </span>
+                        ))}
+                      </div>
+                      {onInsertEngineLine && line.moves.length > 0 && (
+                        <button
+                          className="btn btn-sm btn-ghost"
+                          style={{ padding: "1px 5px", fontSize: 10.5, flexShrink: 0 }}
+                          onClick={() =>
+                            onInsertEngineLine(
+                              line.moves.slice(0, 6).map((m) => m.uci),
+                              `${line.engineName ? `${line.engineName} ` : ""}${stringifyEvaluation(line.evaluation, true, 2)} (d${line.depth})`
+                            )
+                          }
+                          title={tr("Inserir esta linha como variante na notação", "Insert this line as a variation in the notation")}
+                        >
+                          <CornerDownRight size={11} /> {tr("Inserir", "Insert")}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : (
+            <div style={{ fontSize: 11, color: "var(--text-muted)", paddingLeft: 2 }}>
+              {tr(
+                "Clique em 2ª Engine para rodar em paralelo e comparar setas no tabuleiro.",
+                "Click 2nd Engine to run in parallel and compare arrows on the board."
+              )}
+            </div>
           )}
         </div>
       )}
