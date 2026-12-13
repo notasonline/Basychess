@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, Cpu, Eraser, Filter, RotateCcw, Trash2 } from "lucide-react";
+import { useI18n } from "../../i18n";
 
 export type SetupTool =
   | "wK" | "wQ" | "wR" | "wB" | "wN" | "wP"
@@ -21,12 +22,20 @@ interface PositionSetupBarProps {
   onCancel: () => void;
 }
 
-export function validateSetupFen(fen: string): { valid: boolean; reason?: string } {
+export function validateSetupFen(fen: string, isEn = false): { valid: boolean; reason?: string } {
   const board = fen.split(" ")[0] || "";
   const wKings = (board.match(/K/g) || []).length;
   const bKings = (board.match(/k/g) || []).length;
-  if (wKings !== 1) return { valid: false, reason: "A posição precisa ter exatamente 1 Rei Branco." };
-  if (bKings !== 1) return { valid: false, reason: "A posição precisa ter exatamente 1 Rei Preto." };
+  if (wKings !== 1)
+    return {
+      valid: false,
+      reason: isEn ? "Position must have exactly 1 White King." : "A posição precisa ter exatamente 1 Rei Branco.",
+    };
+  if (bKings !== 1)
+    return {
+      valid: false,
+      reason: isEn ? "Position must have exactly 1 Black King." : "A posição precisa ter exatamente 1 Rei Preto.",
+    };
   return { valid: true };
 }
 
@@ -95,10 +104,11 @@ export const PositionSetupBar: React.FC<PositionSetupBarProps> = ({
   onAnalyzePosition,
   onCancel,
 }) => {
+  const { isEn, tr } = useI18n();
   const parts = fen.trim().split(/\s+/);
   const turn = parts[1] === "b" ? "b" : "w";
   const castling = parts[2] || "-";
-  const validation = validateSetupFen(fen);
+  const validation = validateSetupFen(fen, isEn);
 
   const setTurn = (t: "w" | "b") => {
     const p = [...parts];
@@ -129,22 +139,22 @@ export const PositionSetupBar: React.FC<PositionSetupBarProps> = ({
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
         <strong style={{ fontSize: 12.5, color: "var(--accent)" }}>
-          Editor de Posição (Tabuleiro Livre)
+          {tr("Editor de Posição (Tabuleiro Livre)", "Position Editor (Free Board)")}
         </strong>
         <div style={{ display: "flex", gap: 4 }}>
           <button
             className="btn btn-sm"
             onClick={() => onChangeFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")}
-            title="Restaurar posição inicial"
+            title={tr("Restaurar posição inicial", "Reset to starting position")}
           >
-            <RotateCcw size={12} /> Inicial
+            <RotateCcw size={12} /> {tr("Inicial", "Start")}
           </button>
           <button
             className="btn btn-sm"
             onClick={() => onChangeFen("8/8/8/8/8/8/8/8 w - - 0 1")}
-            title="Remover todas as peças do tabuleiro"
+            title={tr("Remover todas as peças do tabuleiro", "Clear all pieces from board")}
           >
-            <Trash2 size={12} /> Limpar
+            <Trash2 size={12} /> {tr("Limpar", "Clear")}
           </button>
         </div>
       </div>
@@ -158,7 +168,7 @@ export const PositionSetupBar: React.FC<PositionSetupBarProps> = ({
               className={`btn btn-icon ${selectedTool === tool ? "btn-active" : ""}`}
               style={{ width: 36, height: 36, padding: 3 }}
               onClick={() => onSelectTool(tool)}
-              title={`Colocar ${tool}`}
+              title={`${tr("Colocar", "Place")} ${tool}`}
             >
               <img src={`/pieces/${pieceSetId}/${tool}.svg`} alt={tool} style={{ width: "100%", height: "100%" }} />
             </button>
@@ -166,10 +176,10 @@ export const PositionSetupBar: React.FC<PositionSetupBarProps> = ({
           <button
             className={`btn btn-sm ${selectedTool === "erase" ? "btn-danger" : ""}`}
             onClick={() => onSelectTool("erase")}
-            title="Clique ou arraste nas casas para apagar peças"
+            title={tr("Clique ou arraste nas casas para apagar peças", "Click squares to erase pieces")}
             style={{ marginLeft: "auto" }}
           >
-            <Eraser size={13} /> Borracha
+            <Eraser size={13} /> {tr("Borracha", "Eraser")}
           </button>
         </div>
 
@@ -180,7 +190,7 @@ export const PositionSetupBar: React.FC<PositionSetupBarProps> = ({
               className={`btn btn-icon ${selectedTool === tool ? "btn-active" : ""}`}
               style={{ width: 36, height: 36, padding: 3 }}
               onClick={() => onSelectTool(tool)}
-              title={`Colocar ${tool}`}
+              title={`${tr("Colocar", "Place")} ${tool}`}
             >
               <img src={`/pieces/${pieceSetId}/${tool}.svg`} alt={tool} style={{ width: "100%", height: "100%" }} />
             </button>
@@ -192,20 +202,20 @@ export const PositionSetupBar: React.FC<PositionSetupBarProps> = ({
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
         <div className="chip-row">
           <button className={`pill-tag ${turn === "w" ? "active" : ""}`} onClick={() => setTurn("w")}>
-            Brancas jogam
+            {tr("Brancas jogam", "White to move")}
           </button>
           <button className={`pill-tag ${turn === "b" ? "active" : ""}`} onClick={() => setTurn("b")}>
-            Pretas jogam
+            {tr("Pretas jogam", "Black to move")}
           </button>
         </div>
 
         <div className="chip-row">
           {(
             [
-              ["K", "B O-O"],
-              ["Q", "B O-O-O"],
-              ["k", "P O-O"],
-              ["q", "P O-O-O"],
+              ["K", isEn ? "W O-O" : "B O-O"],
+              ["Q", isEn ? "W O-O-O" : "B O-O-O"],
+              ["k", isEn ? "B O-O" : "P O-O"],
+              ["q", isEn ? "B O-O-O" : "P O-O-O"],
             ] as const
           ).map(([flag, label]) => (
             <button
@@ -233,25 +243,25 @@ export const PositionSetupBar: React.FC<PositionSetupBarProps> = ({
             disabled={!validation.valid}
             onClick={onFinishPlay}
           >
-            <Check size={13} /> Concluir e Jogar
+            <Check size={13} /> {tr("Concluir e Jogar", "Finish & Play")}
           </button>
           <button
             className="btn btn-sm btn-blue"
             disabled={!validation.valid}
             onClick={onFilterByPosition}
           >
-            <Filter size={13} /> Filtrar Base
+            <Filter size={13} /> {tr("Filtrar Base", "Filter DB")}
           </button>
           <button
             className="btn btn-sm"
             disabled={!validation.valid}
             onClick={onAnalyzePosition}
           >
-            <Cpu size={13} /> Analisar Engine
+            <Cpu size={13} /> {tr("Analisar Engine", "Analyze Engine")}
           </button>
         </div>
         <button className="btn btn-sm btn-ghost" onClick={onCancel}>
-          Cancelar
+          {tr("Cancelar", "Cancel")}
         </button>
       </div>
     </div>

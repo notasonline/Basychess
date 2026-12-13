@@ -64,6 +64,8 @@ interface NotationPanelProps {
   onUpdateHeaders: (patch: Partial<GameHeaders>) => void;
   onSaveGame: (targetDbId?: string, saveAsNew?: boolean) => void;
   onNotify: (msg: string) => void;
+  fontSize?: number;
+  onChangeFontSize?: (size: number) => void;
 }
 
 function getMovePrefix(parentFen: string): { num: number; isWhite: boolean } {
@@ -116,7 +118,10 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
   onUpdateHeaders,
   onSaveGame,
   onNotify,
+  fontSize = 13,
+  onChangeFontSize,
 }) => {
+  const { lang, isEn, tr } = useI18n();
   const [showHeaders, setShowHeaders] = useState(false);
   const [saveTargetDb, setSaveTargetDb] = useState(activeDatabaseId);
   const [showSaveAs, setShowSaveAs] = useState(false);
@@ -149,7 +154,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
   useEffect(() => {
     if (!openCommentRequest) return;
     const node = findNodeById(root, openCommentRequest.nodeId) || currentNode;
-    let label = node.san || "Posição Inicial";
+    let label = node.san || tr("Posição Inicial", "Starting Position");
     if (node.parentId && node.san) {
       const parent = findNodeById(root, node.parentId);
       if (parent) {
@@ -281,7 +286,10 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
         }
         onClick={() => onSelectNode(m.id)}
         onContextMenu={(e) => openMoveContextMenu(e, m, fullLabel)}
-        title="Clique para ir até este lance · Botão direito para comentar, promover ou apagar"
+        title={tr(
+          "Clique para ir até este lance · Botão direito para comentar, promover ou apagar",
+          "Click to jump to this move · Right-click to comment, promote, or delete"
+        )}
       >
         {m.san}
         {nagSymbols && (
@@ -289,9 +297,9 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
             {nagSymbols}
           </span>
         )}
-        {cMeta && <img src={cMeta.icon} alt={cMeta.label} className="mini-badge" />}
+        {cMeta && <img src={cMeta.icon} alt={isEn ? cMeta.labelEn : cMeta.label} className="mini-badge" />}
         {(m.arrows.length > 0 || m.circles.length > 0) && (
-          <span title="Possui setas/círculos vinculados" style={{ fontSize: 10 }}>
+          <span title={tr("Possui setas/círculos vinculados", "Has linked arrows/circles")} style={{ fontSize: 10 }}>
             ↗
           </span>
         )}
@@ -490,7 +498,6 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
     return blocks;
   };
 
-  const { lang, tr } = useI18n();
   const [bookReady, setBookReady] = useState(false);
 
   useEffect(() => {
@@ -541,7 +548,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
             style={{ fontWeight: 600 }}
           >
             {showHeaders ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            Metadados ({headers.White} vs {headers.Black})
+            {tr("Metadados", "Metadata")} ({headers.White} vs {headers.Black})
           </button>
 
           <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
@@ -549,7 +556,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               className="btn btn-sm btn-ghost"
               disabled={!canUndo}
               onClick={onUndo}
-              title="Desfazer última edição na partida (Ctrl+Z)"
+              title={tr("Desfazer última edição na partida (Ctrl+Z)", "Undo last edit in game (Ctrl+Z)")}
             >
               <Undo2 size={13} />
             </button>
@@ -557,7 +564,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               className="btn btn-sm btn-ghost"
               disabled={!canRedo}
               onClick={onRedo}
-              title="Refazer edição (Ctrl+Y)"
+              title={tr("Refazer edição (Ctrl+Y)", "Redo edit (Ctrl+Y)")}
             >
               <Redo2 size={13} />
             </button>
@@ -565,10 +572,14 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
             <button
               className={`btn btn-sm ${dirty ? "btn-primary" : ""}`}
               onClick={() => onSaveGame(activeDatabaseId, false)}
-              title="Salvar alterações na base atual (Ctrl+S)"
+              title={tr("Salvar alterações na base atual (Ctrl+S)", "Save changes to current database (Ctrl+S)")}
             >
               <Save size={13} />
-              {activeGameId ? (dirty ? "Salvar*" : "Salvo") : "Salvar na Base"}
+              {activeGameId
+                ? dirty
+                  ? tr("Salvar*", "Save*")
+                  : tr("Salvo", "Saved")
+                : tr("Salvar na Base", "Save to DB")}
             </button>
             <button
               className="btn btn-sm"
@@ -576,9 +587,9 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                 setSaveTargetDb(activeDatabaseId);
                 setShowSaveAs((v) => !v);
               }}
-              title="Adicionar/Copiar esta partida para outra base de dados"
+              title={tr("Adicionar/Copiar esta partida para outra base de dados", "Add/Copy this game to another database")}
             >
-              <CopyPlus size={13} /> Adicionar à Base...
+              <CopyPlus size={13} /> {tr("Adicionar à Base...", "Add to DB...")}
             </button>
           </div>
         </div>
@@ -595,7 +606,9 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               border: "1px solid var(--border-subtle)",
             }}
           >
-            <span style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>Salvar cópia na base:</span>
+            <span style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
+              {tr("Salvar cópia na base:", "Save copy to database:")}
+            </span>
             <select
               value={saveTargetDb}
               onChange={(e) => setSaveTargetDb(e.target.value)}
@@ -603,7 +616,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
             >
               {databases.map((db) => (
                 <option key={db.id} value={db.id}>
-                  {db.name} ({db.gameCount.toLocaleString("pt-BR")})
+                  {db.name} ({db.gameCount.toLocaleString(isEn ? "en-US" : "pt-BR")})
                 </option>
               ))}
             </select>
@@ -614,7 +627,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                 setShowSaveAs(false);
               }}
             >
-              Confirmar
+              {tr("Confirmar", "Confirm")}
             </button>
           </div>
         )}
@@ -622,7 +635,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
         {showHeaders && (
           <div className="form-grid" style={{ paddingTop: 4 }}>
             <div className="field-group">
-              <label>Brancas</label>
+              <label>{tr("Brancas", "White")}</label>
               <input
                 type="text"
                 value={headers.White || ""}
@@ -630,7 +643,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               />
             </div>
             <div className="field-group">
-              <label>Elo Brancas</label>
+              <label>{tr("Elo Brancas", "White Elo")}</label>
               <input
                 type="text"
                 value={headers.WhiteElo || ""}
@@ -638,19 +651,19 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               />
             </div>
             <div className="field-group">
-              <label>Título Brancas</label>
+              <label>{tr("Título Brancas", "White Title")}</label>
               <select
                 value={headers.WhiteTitle || ""}
                 onChange={(e) => onUpdateHeaders({ WhiteTitle: e.target.value })}
               >
-                <option value="">Nenhum</option>
+                <option value="">{tr("Nenhum", "None")}</option>
                 {["GM", "IM", "FM", "CM", "WGM", "WIM", "WFM", "NM"].map((t) => (
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>
             </div>
             <div className="field-group">
-              <label>Pretas</label>
+              <label>{tr("Pretas", "Black")}</label>
               <input
                 type="text"
                 value={headers.Black || ""}
@@ -658,7 +671,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               />
             </div>
             <div className="field-group">
-              <label>Elo Pretas</label>
+              <label>{tr("Elo Pretas", "Black Elo")}</label>
               <input
                 type="text"
                 value={headers.BlackElo || ""}
@@ -666,19 +679,19 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               />
             </div>
             <div className="field-group">
-              <label>Título Pretas</label>
+              <label>{tr("Título Pretas", "Black Title")}</label>
               <select
                 value={headers.BlackTitle || ""}
                 onChange={(e) => onUpdateHeaders({ BlackTitle: e.target.value })}
               >
-                <option value="">Nenhum</option>
+                <option value="">{tr("Nenhum", "None")}</option>
                 {["GM", "IM", "FM", "CM", "WGM", "WIM", "WFM", "NM"].map((t) => (
                   <option key={t} value={t}>{t}</option>
                 ))}
               </select>
             </div>
             <div className="field-group">
-              <label>Evento</label>
+              <label>{tr("Evento", "Event")}</label>
               <input
                 type="text"
                 value={headers.Event || ""}
@@ -686,7 +699,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               />
             </div>
             <div className="field-group">
-              <label>Local (Site)</label>
+              <label>{tr("Local (Site)", "Site")}</label>
               <input
                 type="text"
                 value={headers.Site || ""}
@@ -694,7 +707,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               />
             </div>
             <div className="field-group">
-              <label>Data (AAAA.MM.DD)</label>
+              <label>{tr("Data (AAAA.MM.DD)", "Date (YYYY.MM.DD)")}</label>
               <input
                 type="text"
                 value={headers.Date || ""}
@@ -702,7 +715,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               />
             </div>
             <div className="field-group">
-              <label>Resultado</label>
+              <label>{tr("Resultado", "Result")}</label>
               <select
                 value={headers.Result || "*"}
                 onChange={(e) => onUpdateHeaders({ Result: e.target.value })}
@@ -722,7 +735,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               />
             </div>
             <div className="field-group">
-              <label>Abertura</label>
+              <label>{tr("Abertura", "Opening")}</label>
               <input
                 type="text"
                 value={headers.Opening || ""}
@@ -734,7 +747,11 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
       </div>
 
       {/* Interactive 2-Column Move Tree + Variation Picker */}
-      <div className="notation-box" ref={notationBoxRef}>
+      <div
+        className="notation-box"
+        ref={notationBoxRef}
+        style={{ "--notation-font-size": `${fontSize}px` } as React.CSSProperties}
+      >
         {liveOpening && (
           <div
             style={{
@@ -748,7 +765,10 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               border: "1px solid var(--border-subtle)",
               fontSize: 11,
             }}
-            title="Abertura identificada automaticamente pela base completa JeffML/eco.json (15.540 posições)"
+            title={tr(
+              "Abertura identificada automaticamente pela base completa JeffML/eco.json (15.540 posições)",
+              "Opening automatically identified from JeffML/eco.json (15,540 positions)"
+            )}
           >
             <BookOpen size={12} style={{ color: "var(--accent)", flexShrink: 0 }} />
             {liveOpening.eco && liveOpening.eco !== "—" && (
@@ -774,17 +794,60 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
+            gap: 6,
             marginBottom: 6,
             fontSize: 10.5,
             color: "var(--text-muted)",
           }}
         >
-          <span>Botão direito em qualquer lance para comentar ou editar · Ctrl+Z desfaz</span>
-          {evaluatingLiveMove && (
-            <span style={{ color: "#8b6df7", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 4 }}>
-              <Sparkles size={11} /> Classificando lance...
-            </span>
-          )}
+          <span>
+            {tr(
+              "Botão direito em qualquer lance para comentar ou editar · Ctrl+Z desfaz",
+              "Right-click any move to comment or edit · Ctrl+Z to undo"
+            )}
+          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+            {evaluatingLiveMove && (
+              <span style={{ color: "#8b6df7", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 4, marginRight: 4 }}>
+                <Sparkles size={11} /> {tr("Classificando lance...", "Classifying move...")}
+              </span>
+            )}
+            {onChangeFontSize && (
+              <div
+                style={{ display: "inline-flex", alignItems: "center", gap: 2 }}
+                title={tr("Tamanho do texto da notação e comentários", "Notation and comments text size")}
+              >
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  style={{ padding: "1px 5px", fontSize: 10.5, fontWeight: 700 }}
+                  disabled={fontSize <= 11}
+                  onClick={() => onChangeFontSize(Math.max(11, fontSize - 1))}
+                  title={tr("Diminuir letra", "Decrease font size")}
+                >
+                  A-
+                </button>
+                <span
+                  className="mono"
+                  style={{ fontSize: 10, minWidth: 24, textAlign: "center", cursor: "pointer" }}
+                  onDoubleClick={() => onChangeFontSize(13)}
+                  title={tr("Clique duplo para restaurar tamanho padrão (13px)", "Double-click to reset default font size (13px)")}
+                >
+                  {fontSize}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  style={{ padding: "1px 5px", fontSize: 10.5, fontWeight: 700 }}
+                  disabled={fontSize >= 20}
+                  onClick={() => onChangeFontSize(Math.min(20, fontSize + 1))}
+                  title={tr("Aumentar letra", "Increase font size")}
+                >
+                  A+
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Variation Picker when stepping forward at a branch */}
@@ -792,7 +855,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
           <div className="variation-picker-card">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
               <strong style={{ fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 5, color: "#a78bfa" }}>
-                <GitBranch size={13} /> Escolher continuação
+                <GitBranch size={13} /> {tr("Escolher continuação", "Choose continuation")}
               </strong>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={{ fontSize: 10, color: "var(--text-muted)" }}>↑↓ Enter · 1–9 · Esc</span>
@@ -800,7 +863,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                   className="btn btn-icon btn-ghost"
                   style={{ width: 22, height: 22, padding: 2 }}
                   onClick={() => onCloseVariationChoices?.()}
-                  title="Fechar (Esc)"
+                  title={tr("Fechar (Esc)", "Close (Esc)")}
                 >
                   <X size={12} />
                 </button>
@@ -861,7 +924,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                         flexShrink: 0,
                       }}
                     >
-                      {idx === 0 ? "Principal" : `Variante ${idx}`}
+                      {idx === 0 ? tr("Principal", "Mainline") : `${tr("Variante", "Variation")} ${idx}`}
                     </span>
                   </button>
                 );
@@ -877,20 +940,23 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
         )}
         {root.children.length === 0 ? (
           <div style={{ color: "var(--text-muted)", fontStyle: "italic", padding: "14px 4px" }}>
-            Jogue lances no tabuleiro, clique em um lance na Árvore de Aberturas ou selecione uma partida na Base de Dados.
+            {tr(
+              "Jogue lances no tabuleiro, clique em um lance na Árvore de Aberturas ou selecione uma partida na Base de Dados.",
+              "Play moves on the board, click a move in the Opening Tree, or open a game from the Database."
+            )}
           </div>
         ) : (
           <div className="notation-table">{renderMainlineTable()}</div>
         )}
       </div>
 
-      {/* Variation actions + Quick Chess Symbols (NAGs) + WintrChess Classifications */}
+      {/* Variation actions + Quick Chess Symbols (NAGs) + Move Classifications */}
       <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 9 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
           <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
-            Anotar Lance Atual:{" "}
+            {tr("Anotar Lance Atual:", "Annotate Current Move:")}{" "}
             <span className="mono" style={{ color: "var(--text-primary)" }}>
-              {currentNode.san || "Posição Inicial"}
+              {currentNode.san || tr("Posição Inicial", "Starting Position")}
             </span>
           </span>
 
@@ -901,39 +967,39 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                 onClick={() =>
                   setCommentDialog({
                     nodeId: currentNode.id,
-                    moveLabel: currentNode.san || "Posição Inicial",
+                    moveLabel: currentNode.san || tr("Posição Inicial", "Starting Position"),
                     draft: currentNode.comment || "",
                     nags: [...currentNode.nags],
                   })
                 }
-                title="Abrir caixa rápida para comentar este lance"
+                title={tr("Abrir caixa rápida para comentar este lance", "Open quick dialog to comment this move")}
               >
-                <MessageSquare size={12} /> Comentar
+                <MessageSquare size={12} /> {tr("Comentar", "Comment")}
               </button>
               {currentInVariation && (
                 <>
                   <button
                     className="btn btn-sm"
                     onClick={() => onPromoteVariation(currentNode.id)}
-                    title="Promover esta variante para a linha principal"
+                    title={tr("Promover esta variante para a linha principal", "Promote this variation to mainline")}
                   >
-                    <ArrowUpCircle size={13} /> Promover Variante
+                    <ArrowUpCircle size={13} /> {tr("Promover Variante", "Promote Variation")}
                   </button>
                   <button
                     className="btn btn-sm btn-danger"
                     onClick={() => onDeleteVariation(currentNode.id)}
-                    title="Apagar esta variante inteira"
+                    title={tr("Apagar esta variante inteira", "Delete this entire variation")}
                   >
-                    <Trash2 size={13} /> Apagar Variante
+                    <Trash2 size={13} /> {tr("Apagar Variante", "Delete Variation")}
                   </button>
                 </>
               )}
               <button
                 className="btn btn-sm btn-danger"
                 onClick={() => onDeleteNode(currentNode.id)}
-                title="Excluir a partir deste lance"
+                title={tr("Excluir a partir deste lance", "Delete from this move onward")}
               >
-                <Trash2 size={13} /> Apagar Lance
+                <Trash2 size={13} /> {tr("Apagar Lance", "Delete Move")}
               </button>
             </div>
           )}
@@ -943,7 +1009,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
           <>
             <div>
               <div style={{ fontSize: 10.5, color: "var(--text-muted)", marginBottom: 4, fontWeight: 600 }}>
-                SÍMBOLOS DE XADREZ (NAGs)
+                {tr("SÍMBOLOS DE XADREZ (NAGs)", "CHESS SYMBOLS (NAGs)")}
               </div>
               <div className="chip-row">
                 {moveNags.map((n) => {
@@ -953,7 +1019,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                       key={n.code}
                       className={`btn btn-sm ${active ? "btn-active" : ""}`}
                       onClick={() => onToggleNag(n.code)}
-                      title={`${n.symbol} — ${n.label} (${n.code})`}
+                      title={`${n.symbol} — ${isEn ? n.labelEn : n.label} (${n.code})`}
                       style={{ minWidth: 32, fontWeight: 800, color: !active ? n.color : undefined }}
                     >
                       {n.symbol}
@@ -968,7 +1034,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                       key={n.code}
                       className={`btn btn-sm ${active ? "btn-active" : ""}`}
                       onClick={() => onToggleNag(n.code)}
-                      title={`${n.symbol} — ${n.label} (${n.code})`}
+                      title={`${n.symbol} — ${isEn ? n.labelEn : n.label} (${n.code})`}
                       style={{ minWidth: 30, fontWeight: 700 }}
                     >
                       {n.symbol}
@@ -980,7 +1046,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
 
             <div>
               <div style={{ fontSize: 10.5, color: "var(--text-muted)", marginBottom: 4, fontWeight: 600 }}>
-                CLASSIFICAÇÃO DO LANCE
+                {tr("CLASSIFICAÇÃO DO LANCE", "MOVE CLASSIFICATION")}
               </div>
               <div className="chip-row">
                 {CLASSIFICATION_ORDER.map((c) => {
@@ -996,10 +1062,10 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                           : undefined
                       }
                       onClick={() => onSetClassification(active ? undefined : c)}
-                      title={meta.label}
+                      title={isEn ? meta.labelEn : meta.label}
                     >
                       <img src={meta.icon} alt="" style={{ width: 14, height: 14 }} />
-                      <span>{meta.shortLabel}</span>
+                      <span>{isEn ? meta.shortLabelEn : meta.shortLabel}</span>
                     </button>
                   );
                 })}
@@ -1012,11 +1078,11 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
         <div className="field-group">
           <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-              <MessageSquare size={12} /> Comentário da posição / lance
+              <MessageSquare size={12} /> {tr("Comentário da posição / lance", "Position / move comment")}
             </span>
             {(currentNode.arrows.length > 0 || currentNode.circles.length > 0) && (
               <span style={{ color: "var(--accent)", fontSize: 10.5 }}>
-                {currentNode.arrows.length} seta(s), {currentNode.circles.length} círculo(s) salvos no PGN
+                {currentNode.arrows.length} {tr("seta(s)", "arrow(s)")}, {currentNode.circles.length} {tr("círculo(s) salvos no PGN", "circle(s) saved in PGN")}
               </span>
             )}
           </label>
@@ -1024,7 +1090,10 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
             rows={2}
             value={currentNode.comment}
             onChange={(e) => onUpdateComment(e.target.value)}
-            placeholder="Escreva observações táticas ou use o botão direito em qualquer lance para abrir a caixa rápida de comentário..."
+            placeholder={tr(
+              "Escreva observações táticas ou use o botão direito em qualquer lance para abrir a caixa rápida de comentário...",
+              "Write tactical notes or right-click any move to open the quick comment dialog..."
+            )}
             style={{ width: "100%", resize: "vertical" }}
           />
         </div>
@@ -1038,7 +1107,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           <div style={{ padding: "4px 8px", fontSize: 11, fontWeight: 700, color: "var(--text-muted)" }}>
-            Lance: <span className="mono" style={{ color: "var(--text-primary)" }}>{ctxMenu.moveLabel}</span>
+            {tr("Lance:", "Move:")} <span className="mono" style={{ color: "var(--text-primary)" }}>{ctxMenu.moveLabel}</span>
           </div>
 
           <button
@@ -1054,7 +1123,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               setCtxMenu(null);
             }}
           >
-            <MessageSquare size={13} /> Comentar este lance...
+            <MessageSquare size={13} /> {tr("Comentar este lance...", "Comment this move...")}
           </button>
 
           {ctxMenu.inVariation && (
@@ -1065,7 +1134,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                 setCtxMenu(null);
               }}
             >
-              <ArrowUpCircle size={13} /> Promover variante (linha principal)
+              <ArrowUpCircle size={13} /> {tr("Promover variante (linha principal)", "Promote variation (mainline)")}
             </button>
           )}
 
@@ -1083,7 +1152,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                     onToggleNag(code, ctxMenu.node.id);
                     setCtxMenu(null);
                   }}
-                  title={def?.label}
+                  title={isEn ? def?.labelEn : def?.label}
                 >
                   {def?.symbol}
                 </button>
@@ -1100,18 +1169,18 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               setCtxMenu(null);
             }}
           >
-            <Eraser size={13} /> Limpar comentário / símbolos
+            <Eraser size={13} /> {tr("Limpar comentário / símbolos", "Clear comment / symbols")}
           </button>
 
           <button
             className="move-context-item"
             onClick={() => {
               void navigator.clipboard?.writeText(ctxMenu.node.fen);
-              onNotify("FEN desta posição copiada!");
+              onNotify(tr("FEN desta posição copiada!", "FEN copied to clipboard!"));
               setCtxMenu(null);
             }}
           >
-            <Copy size={13} /> Copiar FEN desta posição
+            <Copy size={13} /> {tr("Copiar FEN desta posição", "Copy FEN of this position")}
           </button>
 
           <div className="move-context-sep" />
@@ -1123,7 +1192,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               setCtxMenu(null);
             }}
           >
-            <Trash2 size={13} /> Apagar a partir deste lance
+            <Trash2 size={13} /> {tr("Apagar a partir deste lance", "Delete from this move onward")}
           </button>
 
           {ctxMenu.inVariation && (
@@ -1134,7 +1203,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                 setCtxMenu(null);
               }}
             >
-              <Trash2 size={13} /> Apagar variante inteira
+              <Trash2 size={13} /> {tr("Apagar variante inteira", "Delete entire variation")}
             </button>
           )}
         </div>
@@ -1163,7 +1232,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <strong style={{ fontSize: 13, display: "inline-flex", alignItems: "center", gap: 6 }}>
                 <MessageSquare size={14} style={{ color: "#8b6df7" }} />
-                Comentar lance{" "}
+                {tr("Comentar lance", "Comment move")}{" "}
                 <span className="mono" style={{ color: "var(--accent)" }}>
                   {commentDialog.moveLabel}
                 </span>
@@ -1172,7 +1241,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                 className="btn btn-icon btn-ghost"
                 style={{ width: 24, height: 24, padding: 2 }}
                 onClick={() => setCommentDialog(null)}
-                title="Cancelar (Esc)"
+                title={tr("Cancelar (Esc)", "Cancel (Esc)")}
               >
                 <X size={14} />
               </button>
@@ -1185,13 +1254,18 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
               onChange={(e) =>
                 setCommentDialog((prev) => (prev ? { ...prev, draft: e.target.value } : null))
               }
-              placeholder="Escreva o comentário deste lance... (Ctrl+Enter para manter, Esc para cancelar)"
+              placeholder={tr(
+                "Escreva o comentário deste lance... (Ctrl+Enter para manter, Esc para cancelar)",
+                "Write a comment for this move... (Ctrl+Enter to save, Esc to cancel)"
+              )}
               style={{ width: "100%", resize: "vertical", fontSize: 12.5, lineHeight: 1.5 }}
             />
 
             {/* Quick symbols right inside the comment dialog */}
             <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
-              <span style={{ fontSize: 10.5, color: "var(--text-muted)", marginRight: 2 }}>Símbolos:</span>
+              <span style={{ fontSize: 10.5, color: "var(--text-muted)", marginRight: 2 }}>
+                {tr("Símbolos:", "Symbols:")}
+              </span>
               {["$1", "$3", "$5", "$6", "$2", "$4", "$18", "$10", "$13"].map((code) => {
                 const def = NAG_BY_CODE[code];
                 const active = commentDialog.nags.includes(code);
@@ -1213,7 +1287,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                           : null
                       );
                     }}
-                    title={def?.label}
+                    title={isEn ? def?.labelEn : def?.label}
                   >
                     {def?.symbol}
                   </button>
@@ -1229,7 +1303,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                 }
                 disabled={!commentDialog.draft}
               >
-                <Eraser size={12} /> Limpar
+                <Eraser size={12} /> {tr("Limpar", "Clear")}
               </button>
 
               <div style={{ display: "flex", gap: 6 }}>
@@ -1237,7 +1311,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                   className="btn btn-sm"
                   onClick={() => setCommentDialog(null)}
                 >
-                  Cancelar
+                  {tr("Cancelar", "Cancel")}
                 </button>
                 <button
                   className="btn btn-sm btn-primary"
@@ -1246,7 +1320,7 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
                     setCommentDialog(null);
                   }}
                 >
-                  <Check size={13} /> Manter
+                  <Check size={13} /> {tr("Manter", "Save")}
                 </button>
               </div>
             </div>

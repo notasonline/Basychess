@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Crown } from "lucide-react";
 import type { TablebaseResponse } from "@basychess/shared";
 import { api } from "../../services/api";
+import { useI18n } from "../../i18n";
 
 interface TablebaseCardProps {
   fen: string;
@@ -17,24 +18,34 @@ export function countFenPieces(fen: string): number {
   return count;
 }
 
-function categoryLabel(cat: string, turnIsWhite: boolean): { text: string; color: string } {
+function categoryLabel(cat: string, turnIsWhite: boolean, isEn: boolean): { text: string; color: string } {
   switch (cat) {
     case "win":
     case "maybe-win":
       return {
-        text: turnIsWhite ? "Vitória das Brancas" : "Vitória das Pretas",
+        text: turnIsWhite
+          ? isEn ? "White Wins" : "Vitória das Brancas"
+          : isEn ? "Black Wins" : "Vitória das Pretas",
         color: "#4ade80",
       };
     case "cursed-win":
-      return { text: "Vitória (Regra dos 50 lances → Empate)", color: "#fbbf24" };
+      return {
+        text: isEn ? "Win (50-move rule → Draw)" : "Vitória (Regra dos 50 lances → Empate)",
+        color: "#fbbf24",
+      };
     case "draw":
-      return { text: "Empate Teórico Exato", color: "#94a3b8" };
+      return { text: isEn ? "Theoretical Draw" : "Empate Teórico Exato", color: "#94a3b8" };
     case "blessed-loss":
-      return { text: "Derrota salva pela Regra dos 50 lances", color: "#fbbf24" };
+      return {
+        text: isEn ? "Loss saved by 50-move rule" : "Derrota salva pela Regra dos 50 lances",
+        color: "#fbbf24",
+      };
     case "loss":
     case "maybe-loss":
       return {
-        text: turnIsWhite ? "Vitória das Pretas" : "Vitória das Brancas",
+        text: turnIsWhite
+          ? isEn ? "Black Wins" : "Vitória das Pretas"
+          : isEn ? "White Wins" : "Vitória das Brancas",
         color: "#f87171",
       };
     default:
@@ -42,28 +53,29 @@ function categoryLabel(cat: string, turnIsWhite: boolean): { text: string; color
   }
 }
 
-function moveOutcomeTag(cat: string): { label: string; color: string } {
+function moveOutcomeTag(cat: string, isEn: boolean): { label: string; color: string } {
   // In Lichess tablebase API, each move's `category` is from the OPPONENT's perspective after the move!
   // So opponent `loss` = WINNING move for side to move; opponent `win` = LOSING move!
   switch (cat) {
     case "loss":
     case "maybe-loss":
-      return { label: "Ganha", color: "#4ade80" };
+      return { label: isEn ? "Wins" : "Ganha", color: "#4ade80" };
     case "blessed-loss":
-      return { label: "Ganha (50m)", color: "#a3e635" };
+      return { label: isEn ? "Wins (50m)" : "Ganha (50m)", color: "#a3e635" };
     case "draw":
-      return { label: "Empata", color: "#94a3b8" };
+      return { label: isEn ? "Draws" : "Empata", color: "#94a3b8" };
     case "cursed-win":
-      return { label: "Empata (50m)", color: "#fbbf24" };
+      return { label: isEn ? "Draws (50m)" : "Empata (50m)", color: "#fbbf24" };
     case "win":
     case "maybe-win":
-      return { label: "Perde", color: "#f87171" };
+      return { label: isEn ? "Loses" : "Perde", color: "#f87171" };
     default:
       return { label: cat, color: "var(--text-muted)" };
   }
 }
 
 export const TablebaseCard: React.FC<TablebaseCardProps> = ({ fen, onPlayUciMove }) => {
+  const { isEn, tr } = useI18n();
   const pieceCount = countFenPieces(fen);
   const [data, setData] = useState<TablebaseResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -85,7 +97,7 @@ export const TablebaseCard: React.FC<TablebaseCardProps> = ({ fen, onPlayUciMove
           if (!cancelled) setData(res);
         })
         .catch((e: any) => {
-          if (!cancelled) setErr(e.message || "Tablebase indisponível.");
+          if (!cancelled) setErr(e.message || tr("Tablebase indisponível.", "Tablebase unavailable."));
         })
         .finally(() => {
           if (!cancelled) setLoading(false);
@@ -100,7 +112,7 @@ export const TablebaseCard: React.FC<TablebaseCardProps> = ({ fen, onPlayUciMove
   if (pieceCount < 2 || pieceCount > 7) return null;
 
   const turnIsWhite = fen.split(/\s+/)[1] !== "b";
-  const verdict = data ? categoryLabel(data.category, turnIsWhite) : null;
+  const verdict = data ? categoryLabel(data.category, turnIsWhite, isEn) : null;
 
   return (
     <div
@@ -114,10 +126,10 @@ export const TablebaseCard: React.FC<TablebaseCardProps> = ({ fen, onPlayUciMove
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <span style={{ fontSize: 11.5, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 5, color: "var(--accent)" }}>
-          <Crown size={13} /> Syzygy Tablebase ({pieceCount} peças)
+          <Crown size={13} /> Syzygy Tablebase ({pieceCount} {tr("peças", "pieces")})
         </span>
         {loading ? (
-          <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Consultando...</span>
+          <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{tr("Consultando...", "Querying...")}</span>
         ) : verdict ? (
           <span className="mono" style={{ fontSize: 11.5, fontWeight: 700, color: verdict.color }}>
             {verdict.text}
@@ -132,13 +144,13 @@ export const TablebaseCard: React.FC<TablebaseCardProps> = ({ fen, onPlayUciMove
       {data && data.moves.length > 0 && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
           {data.moves.slice(0, 8).map((m) => {
-            const tag = moveOutcomeTag(m.category);
+            const tag = moveOutcomeTag(m.category, isEn);
             return (
               <button
                 key={m.uci}
                 className="btn btn-sm"
                 onClick={() => onPlayUciMove(m.uci)}
-                title={`Jogar ${m.san} (${tag.label}${m.dtz !== null ? `, DTZ ${Math.abs(m.dtz)}` : ""})`}
+                title={`${tr("Jogar", "Play")} ${m.san} (${tag.label}${m.dtz !== null ? `, DTZ ${Math.abs(m.dtz)}` : ""})`}
                 style={{ padding: "3px 8px", fontSize: 11.5 }}
               >
                 <strong className="mono">{m.san}</strong>

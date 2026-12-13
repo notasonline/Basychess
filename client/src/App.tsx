@@ -4,6 +4,7 @@ import {
   BarChart3,
   BookMarked,
   BookOpen,
+  Check,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
@@ -20,6 +21,7 @@ import {
   Grid,
   GripHorizontal,
   Keyboard,
+  Languages,
   Link2,
   Link2Off,
   ListTree,
@@ -196,10 +198,10 @@ function createFreeGameTab(fen = STARTING_FEN, databaseId = ""): GameTabState {
   };
 }
 
-function getTabLabel(tab: GameTabState): string {
-  if (tab.setupMode) return "Montar Posição";
+function getTabLabel(tab: GameTabState, isEn = false): string {
+  if (tab.setupMode) return isEn ? "Position Setup" : "Montar Posição";
   if (tab.isFreeBoard && !tab.gameId && tab.headers.White === "Brancas" && tab.headers.Black === "Pretas") {
-    return "Tabuleiro Livre";
+    return isEn ? "Free Board" : "Tabuleiro Livre";
   }
   const w = tab.headers.White || "?";
   const b = tab.headers.Black || "?";
@@ -215,6 +217,7 @@ export const App: React.FC = () => {
   const [hideRightPanel, setHideRightPanel] = useState(false);
   const [showViewMenu, setShowViewMenu] = useState(false);
   const [showImportMenu, setShowImportMenu] = useState(false);
+  const [showLangMenu, setShowLangMenu] = useState(false);
   const [resizingSplit, setResizingSplit] = useState(false);
   const [draggingControls, setDraggingControls] = useState(false);
   const [dropTarget, setDropTarget] = useState<"below-board" | "right-bottom" | null>(null);
@@ -241,6 +244,8 @@ export const App: React.FC = () => {
     () => gameTabs.find((t) => t.tabId === activeGameTabId) || gameTabs[0],
     [gameTabs, activeGameTabId]
   );
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
 
   const updateActiveTab = useCallback(
     (updater: (tab: GameTabState) => GameTabState) => {
@@ -338,6 +343,7 @@ export const App: React.FC = () => {
 
   // Sync UI language with Electron native OS menu
   const appLang: "pt" | "en" = settings.language === "en" ? "en" : "pt";
+  const isEn = appLang === "en";
   const tr = useCallback((pt: string, en: string) => (appLang === "en" ? en : pt), [appLang]);
 
   useEffect(() => {
@@ -2141,22 +2147,27 @@ export const App: React.FC = () => {
 
   const goFirst = useCallback(() => {
     setVariationChoiceNodeId(null);
+    const tabNow = activeTabRef.current;
+    if (tabNow.currentNodeId !== tabNow.moveTree.id) {
+      playMoveSound("move", settings.enableSounds);
+    }
     updateActiveTab((t) => ({ ...t, currentNodeId: t.moveTree.id, draftArrows: [], draftCircles: [] }));
-  }, [updateActiveTab]);
+  }, [settings.enableSounds, updateActiveTab]);
 
   const goPrev = useCallback(() => {
     setVariationChoiceNodeId(null);
-    updateActiveTab((t) => {
-      const cur = findNodeById(t.moveTree, t.currentNodeId);
-      if (!cur || !cur.parentId) return t;
-      return {
-        ...t,
-        currentNodeId: cur.parentId,
-        draftArrows: [],
-        draftCircles: [],
-      };
-    });
-  }, [updateActiveTab]);
+    const tabNow = activeTabRef.current;
+    const cur = findNodeById(tabNow.moveTree, tabNow.currentNodeId);
+    if (!cur || !cur.parentId) return;
+    const parentId = cur.parentId;
+    playMoveSound(cur.san || "move", settings.enableSounds);
+    updateActiveTab((t) => ({
+      ...t,
+      currentNodeId: parentId,
+      draftArrows: [],
+      draftCircles: [],
+    }));
+  }, [settings.enableSounds, updateActiveTab]);
 
   // Automatically close variation picker when moving to a different position or tab
   useEffect(() => {
@@ -2173,7 +2184,7 @@ export const App: React.FC = () => {
 
   const handleChooseVariation = useCallback(
     (childId: string) => {
-      const target = findNodeById(activeTab.moveTree, childId);
+      const target = findNodeById(activeTabRef.current.moveTree, childId);
       setVariationChoiceNodeId(null);
       if (!target) return;
       updateActiveTab((t) => ({
@@ -2184,66 +2195,59 @@ export const App: React.FC = () => {
       }));
       playMoveSound(target.san, settings.enableSounds);
     },
-    [activeTab.moveTree, settings.enableSounds, updateActiveTab]
+    [settings.enableSounds, updateActiveTab]
   );
 
   const goNext = useCallback(() => {
-    let soundSan: string | null = null;
-    let shouldOpenPickerForId: string | null = null;
-    let shouldClosePicker = false;
     const panelVisible = zenMode || !hideRightPanel;
+    const tabNow = activeTabRef.current;
+    const cur = findNodeById(tabNow.moveTree, tabNow.currentNodeId);
+    if (!cur || cur.children.length === 0) return;
 
-    updateActiveTab((t) => {
-      const cur = findNodeById(t.moveTree, t.currentNodeId);
-      if (!cur || cur.children.length === 0) return t;
-      if (cur.children.length > 1 && panelVisible && variationChoiceNodeId !== cur.id) {
-        shouldOpenPickerForId = cur.id;
-        return t;
-      }
-      shouldClosePicker = true;
-      const next = cur.children[0];
-      soundSan = next.san || null;
-      return {
-        ...t,
-        currentNodeId: next.id,
-        draftArrows: [],
-        draftCircles: [],
-      };
-    });
-
-    if (shouldOpenPickerForId) {
+    if (cur.children.length > 1 && panelVisible && variationChoiceNodeId !== cur.id) {
       if (!zenMode && rightTab !== "notation") {
         setRightTab("notation");
       }
-      setVariationChoiceNodeId(shouldOpenPickerForId);
+      setVariationChoiceNodeId(cur.id);
       return;
     }
-    if (shouldClosePicker) {
-      setVariationChoiceNodeId(null);
-    }
-    if (soundSan) {
-      playMoveSound(soundSan, settings.enableSounds);
-    }
+
+    const next = cur.children[0];
+    setVariationChoiceNodeId(null);
+    updateActiveTab((t) => ({
+      ...t,
+      currentNodeId: next.id,
+      draftArrows: [],
+      draftCircles: [],
+    }));
+    playMoveSound(next.san || "move", settings.enableSounds);
   }, [variationChoiceNodeId, hideRightPanel, zenMode, rightTab, settings.enableSounds, updateActiveTab]);
 
   const goLast = useCallback(() => {
     setVariationChoiceNodeId(null);
-    updateActiveTab((t) => {
-      let curr = findNodeById(t.moveTree, t.currentNodeId) || t.moveTree;
-      while (curr.children.length > 0) curr = curr.children[0];
-      return { ...t, currentNodeId: curr.id, draftArrows: [], draftCircles: [] };
-    });
-  }, [updateActiveTab]);
+    const tabNow = activeTabRef.current;
+    let curr = findNodeById(tabNow.moveTree, tabNow.currentNodeId) || tabNow.moveTree;
+    const startId = curr.id;
+    while (curr.children.length > 0) curr = curr.children[0];
+    if (curr.id !== startId) {
+      playMoveSound(curr.san || "move", settings.enableSounds);
+    }
+    const lastId = curr.id;
+    updateActiveTab((t) => ({ ...t, currentNodeId: lastId, draftArrows: [], draftCircles: [] }));
+  }, [settings.enableSounds, updateActiveTab]);
 
   const jumpToPly = useCallback(
     (ply: number) => {
-      const chain = getMainLineNodes(activeTab.moveTree);
+      const chain = getMainLineNodes(activeTabRef.current.moveTree);
       const target = chain[ply];
       if (target) {
+        if (target.id !== activeTabRef.current.currentNodeId) {
+          playMoveSound(target.san || "move", settings.enableSounds);
+        }
         updateActiveTab((t) => ({ ...t, currentNodeId: target.id, draftArrows: [], draftCircles: [] }));
       }
     },
-    [activeTab.moveTree, updateActiveTab]
+    [settings.enableSounds, updateActiveTab]
   );
 
   // Keyboard shortcuts effect is mounted right below handleSaveGame so all actions are initialized!
@@ -3013,16 +3017,22 @@ export const App: React.FC = () => {
           }}
           title={
             controlsDockedRight
-              ? "Segure esta barra e arraste de volta para baixo do tabuleiro (ou clique no botão à direita)"
-              : "Segure esta barra e arraste para o painel lateral direito para ver os dois ao mesmo tempo"
+              ? tr(
+                  "Segure esta barra e arraste de volta para baixo do tabuleiro (ou clique no botão à direita)",
+                  "Drag this bar back below the board (or click the button on the right)"
+                )
+              : tr(
+                  "Segure esta barra e arraste para o painel lateral direito para ver os dois ao mesmo tempo",
+                  "Drag this bar to the right side panel to view both at the same time"
+                )
           }
         >
           <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
             <GripHorizontal size={13} style={{ color: "#8b6df7" }} />
             <span>
               {controlsDockedRight
-                ? "Controles do Tabuleiro (arraste p/ baixo do tabuleiro)"
-                : "Controles do Tabuleiro (arraste p/ painel direito)"}
+                ? tr("Controles do Tabuleiro (arraste p/ baixo do tabuleiro)", "Board Controls (drag below board)")
+                : tr("Controles do Tabuleiro (arraste p/ painel direito)", "Board Controls (drag to right panel)")}
             </span>
           </span>
           <button
@@ -3034,12 +3044,12 @@ export const App: React.FC = () => {
             }}
             title={
               controlsDockedRight
-                ? "Mover de volta abaixo do tabuleiro"
-                : "Encaixar abaixo do painel lateral direito"
+                ? tr("Mover de volta abaixo do tabuleiro", "Move back below the board")
+                : tr("Encaixar abaixo do painel lateral direito", "Dock below the right side panel")
             }
           >
             {controlsDockedRight ? <PanelBottom size={11} /> : <PanelRight size={11} />}
-            {controlsDockedRight ? "Abaixo do tabuleiro" : "À direita"}
+            {controlsDockedRight ? tr("Abaixo do tabuleiro", "Below board") : tr("À direita", "Dock right")}
           </button>
         </div>
       )}
@@ -3115,7 +3125,7 @@ export const App: React.FC = () => {
                     e.preventDefault();
                     goFirst();
                   }}
-                  title="Início (Home)"
+                  title={tr("Início (Home)", "Start (Home)")}
                 >
                   <ChevronFirst size={16} />
                 </button>
@@ -3126,7 +3136,7 @@ export const App: React.FC = () => {
                     e.preventDefault();
                     goPrev();
                   }}
-                  title="Voltar lance (← ou Roda do Mouse)"
+                  title={tr("Voltar lance (← ou Roda do Mouse)", "Previous move (← or Mouse Wheel)")}
                 >
                   <ChevronLeft size={16} />
                 </button>
@@ -3137,7 +3147,7 @@ export const App: React.FC = () => {
                     e.preventDefault();
                     goNext();
                   }}
-                  title="Avançar lance (→ ou Roda do Mouse)"
+                  title={tr("Avançar lance (→ ou Roda do Mouse)", "Next move (→ or Mouse Wheel)")}
                 >
                   <ChevronRight size={16} />
                 </button>
@@ -3148,7 +3158,7 @@ export const App: React.FC = () => {
                     e.preventDefault();
                     goLast();
                   }}
-                  title="Final (End)"
+                  title={tr("Final (End)", "End (End)")}
                 >
                   <ChevronLast size={16} />
                 </button>
@@ -3159,7 +3169,7 @@ export const App: React.FC = () => {
                     e.preventDefault();
                     updateActiveTab((t) => ({ ...t, flipped: !t.flipped }));
                   }}
-                  title="Inverter tabuleiro (F)"
+                  title={tr("Inverter tabuleiro (F)", "Flip board (F)")}
                 >
                   <RefreshCw size={14} />
                 </button>
@@ -3170,7 +3180,7 @@ export const App: React.FC = () => {
                   <button
                     className={`btn btn-sm ${playState.active ? "btn-active" : ""}`}
                     onClick={togglePlayVsEngine}
-                    title="Jogar contra a engine escolhida no nível de ELO desejado (ou Força Máxima)"
+                    title={tr("Jogar contra a engine escolhida no nível de ELO desejado (ou Força Máxima)", "Play against selected engine at chosen ELO (or Max Strength)")}
                   >
                     <Swords size={12} /> vs Engine
                   </button>
@@ -3185,29 +3195,29 @@ export const App: React.FC = () => {
                       if (nextMode === "exact") {
                         setHideRightPanel(false);
                         setRightTab("database");
-                        notify("Filtro por posição exata do tabuleiro ativado!");
+                        notify(tr("Filtro por posição exata do tabuleiro ativado!", "Exact board position filter enabled!"));
                       }
                     }}
-                    title="Filtrar a base de dados pela posição atual no tabuleiro"
+                    title={tr("Filtrar a base de dados pela posição atual no tabuleiro", "Filter database by current board position")}
                   >
                     <Filter size={13} />
                     {filter.boardFilterMode && filter.boardFilterMode !== "none"
-                      ? "Posição Filtrada"
-                      : "Filtrar Posição"}
+                      ? tr("Posição Filtrada", "Position Filtered")
+                      : tr("Filtrar Posição", "Filter Position")}
                   </button>
                   {settings.showBoardExtras && (
                     <>
-                      <button className="btn btn-sm" onClick={handleCopyPgn} title="Copiar PGN completo anotado (Ctrl+C)">
+                      <button className="btn btn-sm" onClick={handleCopyPgn} title={tr("Copiar PGN completo anotado (Ctrl+C)", "Copy full annotated PGN (Ctrl+C)")}>
                         <Copy size={12} /> PGN
                       </button>
-                      <button className="btn btn-sm" onClick={() => void handlePastePgnButton()} title="Colar PGN anotado ou FEN da área de transferência (Ctrl+V)">
-                        Colar PGN
+                      <button className="btn btn-sm" onClick={() => void handlePastePgnButton()} title={tr("Colar PGN anotado ou FEN da área de transferência (Ctrl+V)", "Paste annotated PGN or FEN from clipboard (Ctrl+V)")}>
+                        {tr("Colar PGN", "Paste PGN")}
                       </button>
-                      <button className="btn btn-sm" onClick={handleCopyFen} title="Copiar FEN atual">
+                      <button className="btn btn-sm" onClick={handleCopyFen} title={tr("Copiar FEN atual", "Copy current FEN")}>
                         <Copy size={12} /> FEN
                       </button>
-                      <button className="btn btn-sm" onClick={handlePasteFen} title="Colar posição FEN">
-                        Colar FEN
+                      <button className="btn btn-sm" onClick={handlePasteFen} title={tr("Colar posição FEN", "Paste FEN position")}>
+                        {tr("Colar FEN", "Paste FEN")}
                       </button>
                     </>
                   )}
@@ -3223,7 +3233,7 @@ export const App: React.FC = () => {
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                   <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                    Botão direito: seta / círculo
+                    {tr("Botão direito: seta / círculo", "Right-click: arrow / circle")}
                   </span>
                   {(
                     [
@@ -3238,7 +3248,7 @@ export const App: React.FC = () => {
                       className={`color-dot-btn ${settings.defaultArrowColor === code ? "active" : ""}`}
                       style={{ background: hex }}
                       onClick={() => updateSettings({ defaultArrowColor: code })}
-                      title={`Cor das setas/círculos: ${code}`}
+                      title={`${tr("Cor das setas/círculos", "Arrow/circle color")}: ${code}`}
                     />
                   ))}
                 </div>
@@ -3249,18 +3259,23 @@ export const App: React.FC = () => {
                     onClick={() =>
                       updateSettings({ bindDrawingsToComments: !settings.bindDrawingsToComments })
                     }
-                    title="Define se setas e círculos desenhados ficam salvos no comentário PGN deste lance ou são apenas rascunho visual"
+                    title={tr(
+                      "Define se setas e círculos desenhados ficam salvos no comentário PGN deste lance ou são apenas rascunho visual",
+                      "Controls whether drawn arrows and circles are saved in the PGN comment or kept as temporary visual drafts"
+                    )}
                   >
                     {settings.bindDrawingsToComments ? <Link2 size={12} /> : <Link2Off size={12} />}
-                    {settings.bindDrawingsToComments ? "Vinculado ao PGN" : "Rascunho Visual"}
+                    {settings.bindDrawingsToComments
+                      ? tr("Vinculado ao PGN", "Linked to PGN")
+                      : tr("Rascunho Visual", "Visual Draft")}
                   </button>
                   <button
                     className="btn btn-sm"
                     onClick={clearAllDrawingsHere}
                     disabled={visibleArrows.length === 0 && visibleCircles.length === 0}
-                    title="Apagar todas as setas e círculos desta posição"
+                    title={tr("Apagar todas as setas e círculos desta posição", "Clear all arrows and circles on this position")}
                   >
-                    <Eraser size={12} /> Limpar
+                    <Eraser size={12} /> {tr("Limpar", "Clear")}
                   </button>
                 </div>
               </div>
@@ -3278,6 +3293,7 @@ export const App: React.FC = () => {
       onClick={() => {
         if (showViewMenu) setShowViewMenu(false);
         if (showImportMenu) setShowImportMenu(false);
+        if (showLangMenu) setShowLangMenu(false);
       }}
     >
       {/* Top Command Bar (hidden in Zen Mode) */}
@@ -3294,12 +3310,12 @@ export const App: React.FC = () => {
             <button
               className="btn btn-sm topbar-db-btn"
               onClick={() => setShowDbManagerModal(true)}
-              title={`Gerenciar bases de dados — Atual: ${activeDbObj ? activeDbObj.name : "Todas"}`}
+              title={`${tr("Gerenciar bases de dados — Atual", "Manage databases — Active")}: ${activeDbObj ? activeDbObj.name : tr("Todas", "All")}`}
               style={{ background: "var(--bg-elevated)" }}
             >
               <Database size={13} style={{ color: "#8b6df7", flexShrink: 0 }} />
               <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
-                {activeDbObj ? activeDbObj.name : "Todas as Bases"}
+                {activeDbObj ? activeDbObj.name : tr("Todas as Bases", "All Databases")}
               </span>
             </button>
           </div>
@@ -3357,6 +3373,7 @@ export const App: React.FC = () => {
                 onClick={() => {
                   setShowImportMenu((v) => !v);
                   setShowViewMenu(false);
+                  setShowLangMenu(false);
                 }}
                 title={tr("Importar arquivos PGN/MegaBase, exportar ou conectar Chess.com/Lichess", "Import PGN/MegaBase files, download public DBs, or connect Chess.com/Lichess")}
               >
@@ -3423,18 +3440,53 @@ export const App: React.FC = () => {
               <Keyboard size={13} /> {tr("Atalhos", "Shortcuts")}
             </button>
 
-            <button
-              className="btn btn-sm mono"
-              style={{ fontWeight: 700, minWidth: 44 }}
-              onClick={() => {
-                const nextLang = appLang === "pt" ? "en" : "pt";
-                void updateSettings({ language: nextLang });
-                notify(nextLang === "en" ? "Language switched to English" : "Idioma alterado para Português (BR)");
-              }}
-              title={tr("Alternar idioma entre Português e Inglês", "Switch language between English and Portuguese")}
-            >
-              {appLang === "pt" ? "PT" : "EN"}
-            </button>
+            {/* Language Selector Dropdown (Idioma / Language) */}
+            <div className="popover-anchor" onClick={(e) => e.stopPropagation()}>
+              <button
+                className={`btn btn-sm ${showLangMenu ? "btn-active" : ""}`}
+                onClick={() => {
+                  setShowLangMenu((v) => !v);
+                  setShowViewMenu(false);
+                  setShowImportMenu(false);
+                }}
+                title={tr("Selecionar idioma da interface e das aberturas", "Select UI and opening dictionary language")}
+              >
+                <Languages size={13} /> {tr("Idioma ▾", "Language ▾")}
+              </button>
+
+              {showLangMenu && (
+                <div className="view-popover" style={{ width: 195 }}>
+                  <button
+                    className={`btn btn-sm ${appLang === "pt" ? "btn-active" : "btn-ghost"}`}
+                    style={{ justifyContent: "space-between" }}
+                    onClick={() => {
+                      setShowLangMenu(false);
+                      if (appLang !== "pt") {
+                        void updateSettings({ language: "pt" });
+                        notify("Idioma alterado para Português (Brasil)");
+                      }
+                    }}
+                  >
+                    <span>Português (Brasil)</span>
+                    {appLang === "pt" && <Check size={13} />}
+                  </button>
+                  <button
+                    className={`btn btn-sm ${appLang === "en" ? "btn-active" : "btn-ghost"}`}
+                    style={{ justifyContent: "space-between" }}
+                    onClick={() => {
+                      setShowLangMenu(false);
+                      if (appLang !== "en") {
+                        void updateSettings({ language: "en" });
+                        notify("Language switched to English");
+                      }
+                    }}
+                  >
+                    <span>English</span>
+                    {appLang === "en" && <Check size={13} />}
+                  </button>
+                </div>
+              )}
+            </div>
 
             {/* View / Focus / Distraction Options Popover */}
             <div className="popover-anchor" onClick={(e) => e.stopPropagation()}>
@@ -3443,6 +3495,7 @@ export const App: React.FC = () => {
                 onClick={() => {
                   setShowViewMenu((v) => !v);
                   setShowImportMenu(false);
+                  setShowLangMenu(false);
                 }}
                 title={tr("Aumentar tabuleiro e minimizar distrações", "Resize board and minimize distractions")}
               >
@@ -3452,11 +3505,13 @@ export const App: React.FC = () => {
               {showViewMenu && (
                 <div className="view-popover">
                   <div style={{ fontWeight: 700, fontSize: 12, color: "var(--text-secondary)" }}>
-                    Tamanho do Tabuleiro e Foco
+                    {tr("Tamanho do Tabuleiro e Foco", "Board Size and Focus")}
                   </div>
 
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                    <span style={{ fontSize: 12 }}>Largura: {settings.boardWidthPx || 500}px</span>
+                    <span style={{ fontSize: 12 }}>
+                      {tr("Largura", "Width")}: {settings.boardWidthPx || 500}px
+                    </span>
                     <div style={{ display: "flex", gap: 4 }}>
                       <button
                         className="btn btn-sm"
@@ -3470,7 +3525,7 @@ export const App: React.FC = () => {
                         className="btn btn-sm"
                         onClick={() => updateSettings({ boardWidthPx: 500 })}
                       >
-                        Padrão
+                        {tr("Padrão", "Default")}
                       </button>
                       <button
                         className="btn btn-sm"
@@ -3488,7 +3543,9 @@ export const App: React.FC = () => {
                     onClick={() => setHideRightPanel((v) => !v)}
                   >
                     {hideRightPanel ? <PanelRightOpen size={13} /> : <PanelRightClose size={13} />}
-                    {hideRightPanel ? "Mostrar Painel Lateral" : "Recolher Painel (Tabuleiro Grande)"}
+                    {hideRightPanel
+                      ? tr("Mostrar Painel Lateral", "Show Side Panel")
+                      : tr("Recolher Painel (Tabuleiro Grande)", "Collapse Panel (Large Board)")}
                   </button>
 
                   <button
@@ -3498,20 +3555,22 @@ export const App: React.FC = () => {
                       setZenMode(true);
                     }}
                   >
-                    <Maximize2 size={13} /> Modo Foco / Zen (Atalho Z)
+                    <Maximize2 size={13} /> {tr("Modo Foco / Zen (Atalho Z)", "Focus / Zen Mode (Key Z)")}
                   </button>
 
                   <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
                     <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)" }}>
-                      MINIMIZAR DISTRAÇÕES
+                      {tr("MINIMIZAR DISTRAÇÕES E PREFERÊNCIAS", "DISTRACTIONS AND PREFERENCES")}
                     </div>
                     {(
                       [
-                        ["showEvalBar", "Barrinha de Avaliação"],
-                        ["showPlayerBars", "Nomes e Elo dos Jogadores"],
-                        ["showBoardExtras", "Controles Extras (Setas / FEN)"],
-                        ["showGameTabs", "Barra de Abas de Partidas"],
-                        ["showCoordinates", "Coordenadas do Tabuleiro"],
+                        ["enableSounds", tr("Sons das Peças (Jogadas e Navegação)", "Piece Sounds (Moves and Navigation)")],
+                        ["showTablebase", tr("Syzygy Tablebase (Finais ≤ 7 peças)", "Syzygy Tablebase (Endgames ≤ 7 pieces)")],
+                        ["showEvalBar", tr("Barrinha de Avaliação", "Evaluation Bar")],
+                        ["showPlayerBars", tr("Nomes e Elo dos Jogadores", "Player Names and Elo")],
+                        ["showBoardExtras", tr("Controles Extras (Setas / FEN)", "Extra Controls (Arrows / FEN)")],
+                        ["showGameTabs", tr("Barra de Abas de Partidas", "Game Tabs Bar")],
+                        ["showCoordinates", tr("Coordenadas do Tabuleiro", "Board Coordinates")],
                       ] as Array<[keyof AppSettings, string]>
                     ).map(([key, label]) => (
                       <label key={key} className="view-toggle-row">
@@ -3524,7 +3583,7 @@ export const App: React.FC = () => {
                       </label>
                     ))}
                     <label className="view-toggle-row">
-                      <span>Controles abaixo do Painel Direito</span>
+                      <span>{tr("Controles abaixo do Painel Direito", "Controls below Right Panel")}</span>
                       <input
                         type="checkbox"
                         checked={settings.boardControlsDock === "right-bottom"}
@@ -3541,7 +3600,7 @@ export const App: React.FC = () => {
             <button
               className="btn btn-icon"
               onClick={() => setZenMode(true)}
-              title="Modo Foco sem distrações (Z)"
+              title={tr("Modo Foco sem distrações (Z)", "Distraction-free Focus Mode (Z)")}
             >
               <Maximize2 size={14} />
             </button>
@@ -3551,7 +3610,11 @@ export const App: React.FC = () => {
               onClick={() =>
                 updateSettings({ uiTheme: settings.uiTheme === "dark" ? "light" : "dark" })
               }
-              title={settings.uiTheme === "dark" ? "Mudar para Modo Claro" : "Mudar para Modo Escuro"}
+              title={
+                settings.uiTheme === "dark"
+                  ? tr("Mudar para Modo Claro", "Switch to Light Mode")
+                  : tr("Mudar para Modo Escuro", "Switch to Dark Mode")
+              }
             >
               {settings.uiTheme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
             </button>
@@ -3569,10 +3632,10 @@ export const App: React.FC = () => {
                 key={tab.tabId}
                 className={`game-tab ${isActive ? "active" : ""}`}
                 onClick={() => setActiveGameTabId(tab.tabId)}
-                title={getTabLabel(tab)}
+                title={getTabLabel(tab, isEn)}
               >
                 <span className="game-tab-title">
-                  {getTabLabel(tab)}
+                  {getTabLabel(tab, isEn)}
                   {tab.dirty ? " *" : ""}
                 </span>
                 <button
@@ -3581,7 +3644,7 @@ export const App: React.FC = () => {
                     e.stopPropagation();
                     closeGameTab(tab.tabId);
                   }}
-                  title="Fechar aba"
+                  title={tr("Fechar aba", "Close tab")}
                 >
                   <X size={12} />
                 </button>
@@ -3591,9 +3654,9 @@ export const App: React.FC = () => {
           <button
             className="game-tab-add"
             onClick={() => openFreeBoardTab()}
-            title="Nova aba (Tabuleiro Livre)"
+            title={tr("Nova aba (Tabuleiro Livre)", "New tab (Free Board)")}
           >
-            <Plus size={12} /> Nova Aba
+            <Plus size={12} /> {tr("Nova Aba", "New Tab")}
           </button>
         </div>
       )}
@@ -3842,7 +3905,7 @@ export const App: React.FC = () => {
               <div
                 className={`dock-drop-zone ${dropTarget === "below-board" ? "active-over" : ""}`}
               >
-                <PanelBottom size={15} /> Solte aqui para voltar o painel abaixo do tabuleiro
+                <PanelBottom size={15} /> {tr("Solte aqui para voltar o painel abaixo do tabuleiro", "Drop here to move panel below the board")}
               </div>
             ) : null
           )}
@@ -3885,24 +3948,24 @@ export const App: React.FC = () => {
                     <strong style={{ fontSize: 13, display: "inline-flex", alignItems: "center", gap: 6 }}>
                       {isZenTrainerContext ? (
                         <>
-                          <GraduationCap size={15} style={{ color: "#8b6df7" }} /> Modo Foco — Treino de Aberturas
+                          <GraduationCap size={15} style={{ color: "#8b6df7" }} /> {tr("Modo Foco — Treino de Aberturas", "Focus Mode — Opening Trainer")}
                         </>
                       ) : isZenPlayContext ? (
                         <>
-                          <Swords size={15} style={{ color: "#8b6df7" }} /> Modo Foco — Partida contra Engine
+                          <Swords size={15} style={{ color: "#8b6df7" }} /> {tr("Modo Foco — Partida contra Engine", "Focus Mode — Play vs Engine")}
                         </>
                       ) : (
                         <>
-                          <ListTree size={15} style={{ color: "#8b6df7" }} /> Modo Foco — Análise
+                          <ListTree size={15} style={{ color: "#8b6df7" }} /> {tr("Modo Foco — Análise", "Focus Mode — Analysis")}
                         </>
                       )}
                     </strong>
                     <button
                       className="btn btn-sm btn-primary"
                       onClick={() => setZenMode(false)}
-                      title="Sair do Modo Foco (Esc ou Z)"
+                      title={tr("Sair do Modo Foco (Esc ou Z)", "Exit Focus Mode (Esc or Z)")}
                     >
-                      <Minimize2 size={13} /> Sair do Modo Foco (Esc)
+                      <Minimize2 size={13} /> {tr("Sair do Modo Foco (Esc)", "Exit Focus Mode (Esc)")}
                     </button>
                   </div>
                 ) : (
@@ -3996,6 +4059,12 @@ export const App: React.FC = () => {
                             showEngineEvalIndicators: settings.showEngineEvalIndicators === false,
                           })
                         }
+                        showTablebase={Boolean(settings.showTablebase)}
+                        onToggleTablebase={() =>
+                          updateSettings({
+                            showTablebase: !settings.showTablebase,
+                          })
+                        }
                         onToggleRunning={() => setEngineRunning((v) => !v)}
                         onSelectEngine={(id) => updateSettings({ activeEngineId: id })}
                         onChangeMultiPv={(v) => updateSettings({ engineMultiPv: v })}
@@ -4005,7 +4074,7 @@ export const App: React.FC = () => {
                       />
                     )}
 
-                    {!activeTab.setupMode && !isZenPlayContext && (
+                    {settings.showTablebase && !activeTab.setupMode && !isZenPlayContext && (
                       <TablebaseCard fen={activeBoardFen} onPlayUciMove={playUciMove} />
                     )}
 
@@ -4030,14 +4099,18 @@ export const App: React.FC = () => {
                       onCloseVariationChoices={() => setVariationChoiceNodeId(null)}
                       onUndo={handleUndo}
                       onRedo={handleRedo}
-                      onSelectNode={(id) =>
+                      onSelectNode={(id) => {
+                        const target = findNodeById(activeTabRef.current.moveTree, id);
+                        if (target && id !== activeTabRef.current.currentNodeId) {
+                          playMoveSound(target.san || "move", settings.enableSounds);
+                        }
                         updateActiveTab((t) => ({
                           ...t,
                           currentNodeId: id,
                           draftArrows: [],
                           draftCircles: [],
-                        }))
-                      }
+                        }));
+                      }}
                       onPromoteVariation={(id) =>
                         updateActiveTab((t) => ({
                           ...t,
@@ -4111,13 +4184,15 @@ export const App: React.FC = () => {
                       }
                       onSaveGame={(dbId, asNew) => void handleSaveGame(dbId, asNew)}
                       onNotify={notify}
+                      fontSize={settings.notationFontSize || 13}
+                      onChangeFontSize={(sz) => void updateSettings({ notationFontSize: sz })}
                     />
                   </>
                 )}
 
                 {effectiveRightTab === "explorer" && (
                   <>
-                    {!activeTab.setupMode && (
+                    {settings.showTablebase && !activeTab.setupMode && (
                       <TablebaseCard fen={activeBoardFen} onPlayUciMove={playUciMove} />
                     )}
                     <OpeningExplorerPanel
@@ -4234,7 +4309,7 @@ export const App: React.FC = () => {
                 {effectiveRightTab === "players" && (
                   <PlayersPanel
                     activeDatabaseId={activeDatabaseId}
-                    activeDatabaseLabel={activeDbObj ? activeDbObj.name : "Todas as Bases"}
+                    activeDatabaseLabel={activeDbObj ? activeDbObj.name : tr("Todas as Bases", "All Databases")}
                     onSelectPlayer={(name) => {
                       setFilter({
                         ...DEFAULT_FILTER,
@@ -4349,7 +4424,7 @@ export const App: React.FC = () => {
                     loadingCourses={loadingRepertoires}
                     activeSession={trainerSession}
                     activeTabHasMoves={activeTab.moveTree.children.length > 0}
-                    activeTabLabel={getTabLabel(activeTab)}
+                    activeTabLabel={getTabLabel(activeTab, isEn)}
                     onRefreshCourses={refreshRepertoires}
                     onStartCourse={handleStartCourse}
                     onStartQuickCurrentTab={handleStartQuickCurrentTab}
@@ -4374,7 +4449,7 @@ export const App: React.FC = () => {
                   <div
                     className={`dock-drop-zone ${dropTarget === "right-bottom" ? "active-over" : ""}`}
                   >
-                    <PanelRight size={15} /> Solte aqui para encaixar abaixo do painel lateral direito
+                    <PanelRight size={15} /> {tr("Solte aqui para encaixar abaixo do painel lateral direito", "Drop here to dock below the right side panel")}
                   </div>
                 </div>
               ) : null}

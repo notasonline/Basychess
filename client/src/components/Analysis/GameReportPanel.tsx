@@ -20,6 +20,7 @@ import {
   stringifyEvaluation,
 } from "@basychess/shared";
 import { NumericInput } from "../Common/NumericInput";
+import { useI18n } from "../../i18n";
 
 interface GameReportPanelProps {
   report: GameReport | null;
@@ -160,6 +161,7 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
   onJumpToPly,
   onSaveReportToGame,
 }) => {
+  const { isEn, tr } = useI18n();
   const [showConfig, setShowConfig] = useState(false);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const graphWrapRef = useRef<HTMLDivElement>(null);
@@ -185,11 +187,11 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {analyzing ? (
               <button className="btn btn-danger" onClick={onCancelReport}>
-                <Square size={13} /> Cancelar ({pct}%)
+                <Square size={13} /> {tr("Cancelar", "Cancel")} ({pct}%)
               </button>
             ) : (
               <button className="btn btn-primary" onClick={onRunReport}>
-                <Play size={13} /> {report ? "Reanalisar Partida" : "Gerar Relatório Completo"}
+                <Play size={13} /> {report ? tr("Reanalisar Partida", "Re-analyze Game") : tr("Gerar Relatório Completo", "Generate Full Report")}
               </button>
             )}
 
@@ -197,13 +199,13 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
               className={`btn btn-sm ${showConfig ? "btn-active" : ""}`}
               onClick={() => setShowConfig((v) => !v)}
             >
-              <Settings size={13} /> Configurar Análise
+              <Settings size={13} /> {tr("Configurar Análise", "Analysis Settings")}
             </button>
           </div>
 
           {report && !analyzing && (
             <button className="btn btn-sm btn-blue" onClick={onSaveReportToGame}>
-              <Save size={13} /> Salvar Relatório na Partida
+              <Save size={13} /> {tr("Salvar Relatório na Partida", "Save Report to Game")}
             </button>
           )}
         </div>
@@ -211,7 +213,7 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
         {analyzing && (
           <div>
             <div style={{ fontSize: 11.5, color: "var(--text-secondary)", marginBottom: 4 }}>
-              Analisando lance {progress.done} de {progress.total} ({pct}%)...
+              {tr("Analisando lance", "Analyzing move")} {progress.done} {tr("de", "of")} {progress.total} ({pct}%)...
             </div>
             <div className="progress-bar-track">
               <div className="progress-bar-fill" style={{ width: `${pct}%` }} />
@@ -219,7 +221,7 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
           </div>
         )}
 
-        {/* Configurable WintrChess Report Settings */}
+        {/* Configurable Report Settings */}
         {showConfig && (
           <div
             style={{
@@ -235,7 +237,7 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
           >
             <div className="form-grid">
               <div className="field-group">
-                <label>Engine do Relatório</label>
+                <label>{tr("Engine do Relatório", "Report Engine")}</label>
                 <select
                   value={reportSettings.engineId}
                   onChange={(e) => onUpdateReportSettings({ engineId: e.target.value })}
@@ -246,29 +248,29 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                 </select>
               </div>
               <div className="field-group">
-                <label>Modo de Busca</label>
+                <label>{tr("Modo de Busca", "Search Mode")}</label>
                 <select
                   value={reportSettings.mode}
                   onChange={(e) => onUpdateReportSettings({ mode: e.target.value as "depth" | "movetime" })}
                 >
-                  <option value="depth">Por Profundidade (Depth)</option>
-                  <option value="movetime">Por Tempo/Lance (ms)</option>
+                  <option value="depth">{tr("Por Profundidade (Depth)", "By Depth")}</option>
+                  <option value="movetime">{tr("Por Tempo/Lance (ms)", "By Time/Move (ms)")}</option>
                 </select>
               </div>
               {reportSettings.mode === "depth" ? (
                 <div className="field-group">
-                  <label>Profundidade ({reportSettings.depth})</label>
+                  <label>{tr("Profundidade", "Depth")} ({reportSettings.depth})</label>
                   <NumericInput
                     min={6}
                     max={30}
                     value={reportSettings.depth}
                     onChange={(depth) => onUpdateReportSettings({ depth })}
-                    title="Profundidade de busca (6 a 30)"
+                    title={tr("Profundidade de busca (6 a 30)", "Search depth (6 to 30)")}
                   />
                 </div>
               ) : (
                 <div className="field-group">
-                  <label>Tempo por lance (ms)</label>
+                  <label>{tr("Tempo por lance (ms)", "Time per move (ms)")}</label>
                   <NumericInput
                     min={100}
                     max={10000}
@@ -279,16 +281,16 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                 </div>
               )}
               <div className="field-group">
-                <label>MultiPV (2+ p/ Crítico/Brilhante)</label>
+                <label>{tr("MultiPV (2+ p/ Crítico/Brilhante)", "MultiPV (2+ for Great/Brilliant)")}</label>
                 <select
                   value={reportSettings.multiPv}
                   onChange={(e) => onUpdateReportSettings({ multiPv: Number(e.target.value) })}
                 >
-                  <option value={1}>1 linha (mais rápido)</option>
-                  <option value={2}>2 linhas (recomendado)</option>
-                  <option value={3}>3 linhas (alta precisão)</option>
-                  <option value={4}>4 linhas (aprofundado)</option>
-                  <option value={5}>5 linhas (máximo MultiPV)</option>
+                  <option value={1}>{tr("1 linha (mais rápido)", "1 line (fastest)")}</option>
+                  <option value={2}>{tr("2 linhas (recomendado)", "2 lines (recommended)")}</option>
+                  <option value={3}>{tr("3 linhas (alta precisão)", "3 lines (high accuracy)")}</option>
+                  <option value={4}>{tr("4 linhas (aprofundado)", "4 lines (deep)")}</option>
+                  <option value={5}>{tr("5 linhas (máximo MultiPV)", "5 lines (max MultiPV)")}</option>
                 </select>
               </div>
             </div>
@@ -301,7 +303,7 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                   onChange={(e) => onUpdateReportSettings({ includeBrilliant: e.target.checked })}
                   style={{ display: "none" }}
                 />
-                Detectar Brilhantes (!!)
+                {tr("Detectar Brilhantes (!!)", "Detect Brilliant (!!)")}
               </label>
               <label className={`pill-tag ${reportSettings.includeCritical ? "active" : ""}`}>
                 <input
@@ -310,7 +312,7 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                   onChange={(e) => onUpdateReportSettings({ includeCritical: e.target.checked })}
                   style={{ display: "none" }}
                 />
-                Detectar Grandes Lances (!)
+                {tr("Detectar Grandes Lances (!)", "Detect Great Moves (!)")}
               </label>
               <label className={`pill-tag ${reportSettings.includeTheory ? "active" : ""}`}>
                 <input
@@ -319,7 +321,7 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                   onChange={(e) => onUpdateReportSettings({ includeTheory: e.target.checked })}
                   style={{ display: "none" }}
                 />
-                Classificar Livro / Teoria
+                {tr("Classificar Livro / Teoria", "Classify Book / Theory")}
               </label>
               <label className={`pill-tag ${reportSettings.annotatePgnNags ? "active" : ""}`}>
                 <input
@@ -328,7 +330,7 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                   onChange={(e) => onUpdateReportSettings({ annotatePgnNags: e.target.checked })}
                   style={{ display: "none" }}
                 />
-                Gravar NAGs no PGN
+                {tr("Gravar NAGs no PGN", "Write NAGs to PGN")}
               </label>
               <label className={`pill-tag ${reportSettings.annotatePgnComments ? "active" : ""}`}>
                 <input
@@ -337,19 +339,19 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                   onChange={(e) => onUpdateReportSettings({ annotatePgnComments: e.target.checked })}
                   style={{ display: "none" }}
                 />
-                Adicionar Comentário nos Erros
+                {tr("Adicionar Comentário nos Erros", "Add Comments on Mistakes")}
               </label>
             </div>
 
             <div>
               <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--text-muted)", marginBottom: 4 }}>
-                LIMIARES DE PERDA DE PONTOS ESPERADOS (AJUSTE FINO)
+                {tr("LIMIARES DE PERDA DE PONTOS ESPERADOS (AJUSTE FINO)", "EXPECTED POINTS LOSS THRESHOLDS (FINE TUNING)")}
               </div>
               <div className="form-grid">
                 {(
                   [
-                    ["inaccuracy", "Imprecisão (?!)", 0.12],
-                    ["mistake", "Erro (?)", 0.22],
+                    ["inaccuracy", tr("Imprecisão (?!)", "Inaccuracy (?!)"), 0.12],
+                    ["mistake", tr("Erro (?)", "Mistake (?)"), 0.22],
                   ] as const
                 ).map(([key, label]) => (
                   <div key={key} className="field-group">
@@ -388,11 +390,13 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
         >
           <Sparkles size={28} style={{ color: "var(--accent)", marginBottom: 8 }} />
           <div style={{ fontWeight: 700, fontSize: 14, color: "var(--text-primary)", marginBottom: 4 }}>
-            Relatório Completo de Partida
+            {tr("Relatório Completo de Partida", "Full Game Report")}
           </div>
           <p style={{ margin: 0, maxWidth: 440, marginInline: "auto", fontSize: 12 }}>
-            Classifica cada lance em Brilhante, Crítico, Melhor, Excelente, Bom, Teoria, Imprecisão,
-            Erro e Blunder — calcula a precisão (%) de ambos jogadores, rating estimado e gráfico interativo.
+            {tr(
+              "Classifica cada lance em Brilhante, Crítico, Melhor, Excelente, Bom, Teoria, Imprecisão, Erro e Blunder — calcula a precisão (%) de ambos jogadores, rating estimado e gráfico interativo.",
+              "Classifies every move into Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, and Blunder — computes accuracy (%) for both players, estimated Elo, and an interactive chart."
+            )}
           </p>
         </div>
       ) : (
@@ -401,10 +405,10 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             <div className="card-panel" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div>
-                <div style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>BRANCAS</div>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>{tr("BRANCAS", "WHITE")}</div>
                 <div style={{ fontWeight: 700, fontSize: 13 }}>{headers.White}</div>
                 <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
-                  Elo estimado: <strong className="mono">{report.estimatedElo.white}</strong>
+                  {tr("Elo estimado:", "Estimated Elo:")} <strong className="mono">{report.estimatedElo.white}</strong>
                 </div>
               </div>
               <div
@@ -424,10 +428,10 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
 
             <div className="card-panel" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div>
-                <div style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>PRETAS</div>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>{tr("PRETAS", "BLACK")}</div>
                 <div style={{ fontWeight: 700, fontSize: 13 }}>{headers.Black}</div>
                 <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
-                  Elo estimado: <strong className="mono">{report.estimatedElo.black}</strong>
+                  {tr("Elo estimado:", "Estimated Elo:")} <strong className="mono">{report.estimatedElo.black}</strong>
                 </div>
               </div>
               <div
@@ -464,17 +468,17 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                 <img src={selectedMeta.icon} alt="" style={{ width: 32, height: 32 }} />
                 <div>
                   <div style={{ fontWeight: 800, fontSize: 13.5, color: selectedMeta.color }}>
-                    {selectedMoveInfo.san} — {selectedMeta.label}
+                    {selectedMoveInfo.san} — {isEn ? selectedMeta.labelEn : selectedMeta.label}
                   </div>
                   <div style={{ fontSize: 11.5, color: "var(--text-primary)" }}>
                     {selectedMoveInfo.bestMoveSan && selectedMoveInfo.bestMoveSan !== selectedMoveInfo.san
-                      ? `Melhor lance era ${selectedMoveInfo.bestMoveSan}`
-                      : "Lance ideal na posição"}
+                      ? `${tr("Melhor lance era", "Best move was")} ${selectedMoveInfo.bestMoveSan}`
+                      : tr("Lance ideal na posição", "Ideal move in this position")}
                     {selectedMoveInfo.evalAfter
-                      ? ` · Avaliação: ${stringifyEvaluation(selectedMoveInfo.evalAfter)}`
+                      ? ` · ${tr("Avaliação", "Eval")}: ${stringifyEvaluation(selectedMoveInfo.evalAfter)}`
                       : ""}
                     {selectedMoveInfo.accuracy !== undefined
-                      ? ` · Precisão: ${selectedMoveInfo.accuracy.toFixed(1)}%`
+                      ? ` · ${tr("Precisão", "Accuracy")}: ${selectedMoveInfo.accuracy.toFixed(1)}%`
                       : ""}
                   </div>
                 </div>
@@ -486,7 +490,7 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
           <div className="card-panel" style={{ overflow: "visible" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
               <span style={{ fontSize: 11.5, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 5 }}>
-                <BarChart3 size={13} /> Gráfico de Avaliação (passe o mouse ou clique em um lance)
+                <BarChart3 size={13} /> {tr("Gráfico de Avaliação (passe o mouse ou clique em um lance)", "Evaluation Graph (hover or click any move)")}
               </span>
               <span className="mono" style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
                 {report.engineName} · depth {report.depth}
@@ -724,9 +728,9 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Classificação</th>
-                  <th style={{ textAlign: "center" }}>Brancas</th>
-                  <th style={{ textAlign: "center" }}>Pretas</th>
+                  <th>{tr("Classificação", "Classification")}</th>
+                  <th style={{ textAlign: "center" }}>{tr("Brancas", "White")}</th>
+                  <th style={{ textAlign: "center" }}>{tr("Pretas", "Black")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -738,7 +742,7 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                     <tr key={c} style={{ cursor: "default" }}>
                       <td style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
                         <img src={meta.icon} alt="" style={{ width: 18, height: 18 }} />
-                        <span style={{ color: meta.color }}>{meta.label}</span>
+                        <span style={{ color: meta.color }}>{isEn ? meta.labelEn : meta.label}</span>
                       </td>
                       <td className="mono" style={{ textAlign: "center", fontWeight: wCount > 0 ? 700 : 400 }}>
                         {wCount}

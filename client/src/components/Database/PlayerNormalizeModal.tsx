@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { PlayerDuplicateGroup, PlayerRenameResult } from "@basychess/shared";
 import { api } from "../../services/api";
+import { useI18n } from "../../i18n";
 
 export interface SelectedPlayerSeed {
   name: string;
@@ -56,6 +57,7 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
   onRenamed,
   onNotify,
 }) => {
+  const { isEn, tr } = useI18n();
   const [tab, setTab] = useState<"manual" | "auto">(initialMode);
 
   // Manual rename/merge state
@@ -238,7 +240,7 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
         <div className="modal-header">
           <h3>
             <GitMerge size={17} style={{ color: "var(--accent)" }} />
-            Padronizar Nomes de Jogadores
+            {tr("Padronizar Nomes de Jogadores", "Normalize Player Names")}
           </h3>
           <button
             className="btn btn-icon btn-ghost"
@@ -256,17 +258,17 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                 className={`btn btn-sm ${tab === "manual" ? "btn-active" : ""}`}
                 onClick={() => setTab("manual")}
               >
-                <Pencil size={13} /> Renomear / Mesclar Manual
+                <Pencil size={13} /> {tr("Renomear / Mesclar Manual", "Manual Rename / Merge")}
               </button>
               <button
                 className={`btn btn-sm ${tab === "auto" ? "btn-active" : ""}`}
                 onClick={() => setTab("auto")}
               >
-                <Sparkles size={13} /> Detectar Duplicados Automáticos
+                <Sparkles size={13} /> {tr("Detectar Duplicados Automáticos", "Auto-Detect Duplicates")}
               </button>
             </div>
             <span className="pill-tag" style={{ cursor: "default", fontSize: 11 }}>
-              Escopo: {databaseLabel}
+              {tr("Escopo:", "Scope:")} {databaseLabel}
             </span>
           </div>
 
@@ -274,12 +276,15 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
             <>
               <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
-                  1. NOMES DE ORIGEM QUE SERÃO UNIFICADOS ({sourceItems.length})
+                  {tr("1. NOMES DE ORIGEM QUE SERÃO UNIFICADOS", "1. SOURCE NAMES TO BE MERGED")} ({sourceItems.length})
                 </div>
 
                 {sourceItems.length === 0 ? (
                   <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    Pesquise abaixo para adicionar um ou mais nomes de jogadores que deseja renomear ou mesclar.
+                    {tr(
+                      "Pesquise abaixo para adicionar um ou mais nomes de jogadores que deseja renomear ou mesclar.",
+                      "Search below to add one or more player names you want to rename or merge."
+                    )}
                   </div>
                 ) : (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -292,7 +297,7 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                         <strong>{item.name}</strong>
                         {item.games !== undefined && (
                           <span style={{ opacity: 0.75, fontSize: 10.5 }}>
-                            ({item.games.toLocaleString("pt-BR")})
+                            ({item.games.toLocaleString(isEn ? "en-US" : "pt-BR")})
                           </span>
                         )}
                         <button
@@ -308,7 +313,7 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                             cursor: "pointer",
                             display: "inline-flex",
                           }}
-                          title="Remover da lista"
+                          title={tr("Remover da lista", "Remove from list")}
                         >
                           <X size={12} />
                         </button>
@@ -323,7 +328,7 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                     <Search size={13} style={{ color: "var(--text-muted)" }} />
                     <input
                       type="text"
-                      placeholder="Adicionar outro nome/grafia da base para mesclar junto..."
+                      placeholder={tr("Adicionar outro nome/grafia da base para mesclar junto...", "Add another spelling from database to merge...")}
                       value={addSearch}
                       onChange={(e) => setAddSearch(e.target.value)}
                       style={{ flex: 1 }}
@@ -353,7 +358,7 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                             setAddSearch("");
                           }}
                         >
-                          + {s.name} ({s.games?.toLocaleString("pt-BR")})
+                          + {s.name} ({s.games?.toLocaleString(isEn ? "en-US" : "pt-BR")})
                         </button>
                       ))}
                     </div>
@@ -364,15 +369,15 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
               <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
                   <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
-                    2. NOVO NOME PADRONIZADO (CANÔNICO)
+                    {tr("2. NOVO NOME PADRONIZADO (CANÔNICO)", "2. NEW CANONICAL PLAYER NAME")}
                   </span>
                   <button
                     className="btn btn-sm"
                     disabled={!newName.trim()}
                     onClick={() => setNewName((v) => swapCommaFormat(v))}
-                    title='Alternar entre "Nome Sobrenome" e "Sobrenome, Nome" (padrão FIDE)'
+                    title={tr('Alternar entre "Nome Sobrenome" e "Sobrenome, Nome" (padrão FIDE)', 'Swap between "First Last" and "Last, First" (FIDE format)')}
                   >
-                    <Wand2 size={12} /> Alternar "Sobrenome, Nome"
+                    <Wand2 size={12} /> {tr('Alternar "Sobrenome, Nome"', 'Swap "Last, First"')}
                   </button>
                 </div>
 
@@ -380,7 +385,7 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                   type="text"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  placeholder='Ex: Carlsen, Magnus ou Tal, Mikhail'
+                  placeholder='Ex: Carlsen, Magnus · Tal, Mikhail'
                   style={{ fontSize: 13.5, fontWeight: 600 }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !busyManual) void handleApplyManual();
@@ -389,7 +394,9 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
 
                 {sourceItems.length > 1 && (
                   <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
-                    <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Usar um dos existentes:</span>
+                    <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                      {tr("Usar um dos existentes:", "Use existing spelling:")}
+                    </span>
                     {sourceItems.map((s) => (
                       <button
                         key={s.name}
@@ -403,13 +410,16 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                 )}
 
                 <div style={{ fontSize: 11.5, color: "var(--text-muted)", lineHeight: 1.45 }}>
-                  Todas as partidas de Brancas e Pretas com os nomes listados acima serão atualizadas instantaneamente no motor C++20 (<code>names.bc4</code> + <code>index.bc4</code>). Se o novo nome já existir na base, as estatísticas serão unificadas automaticamente.
+                  {tr(
+                    "Todas as partidas de Brancas e Pretas com os nomes listados acima serão atualizadas instantaneamente no motor C++20 (names.bc4 + index.bc4). Se o novo nome já existir na base, as estatísticas serão unificadas automaticamente.",
+                    "All White and Black games matching the names above will be updated instantly in the C++20 core (names.bc4 + index.bc4). If the target name already exists, stats are merged automatically."
+                  )}
                 </div>
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                 <button className="btn" disabled={busyManual} onClick={onClose}>
-                  Cancelar
+                  {tr("Cancelar", "Cancel")}
                 </button>
                 <button
                   className="btn btn-primary"
@@ -417,7 +427,9 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                   onClick={() => void handleApplyManual()}
                 >
                   {busyManual ? <Loader2 size={14} className="spin" /> : <Check size={14} />}
-                  {sourceItems.length > 1 ? "Mesclar e Padronizar" : "Atualizar Nome na Base"}
+                  {sourceItems.length > 1
+                    ? tr("Mesclar e Padronizar", "Merge & Normalize")
+                    : tr("Atualizar Nome na Base", "Update Name in DB")}
                 </button>
               </div>
             </>
@@ -426,7 +438,10 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <input
                   type="text"
-                  placeholder="Filtrar sugestões por sobrenome/nome (ou deixe vazio para ver todos)..."
+                  placeholder={tr(
+                    "Filtrar sugestões por sobrenome/nome (ou deixe vazio para ver todos)...",
+                    "Filter suggestions by name (or leave empty to show all)..."
+                  )}
                   value={dupQuery}
                   onChange={(e) => setDupQuery(e.target.value)}
                   style={{ flex: 1, minWidth: 200 }}
@@ -436,10 +451,10 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                     className="btn btn-sm btn-primary"
                     disabled={batchMerging || loadingDups}
                     onClick={() => void handleMergeAllExact()}
-                    title='Mescla todos os grupos do tipo "Formato / Pontuação" (ex: "Magnus Carlsen" ↔ "Carlsen, Magnus")'
+                    title={tr('Mescla todos os grupos do tipo "Formato / Pontuação"', 'Merge all exact format/punctuation duplicate groups')}
                   >
                     {batchMerging ? <Loader2 size={13} className="spin" /> : <GitMerge size={13} />}
-                    Mesclar {exactCount} Exatos
+                    {tr("Mesclar", "Merge")} {exactCount} {tr("Exatos", "Exact")}
                   </button>
                 )}
               </div>
@@ -457,11 +472,14 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                 {loadingDups ? (
                   <div style={{ padding: 28, textAlign: "center", color: "var(--text-muted)", fontSize: 12.5 }}>
                     <Loader2 size={18} style={{ verticalAlign: "middle", marginRight: 6 }} />
-                    Analisando grafias duplicadas na base C++20...
+                    {tr("Analisando grafias duplicadas na base C++20...", "Scanning duplicate player spellings in C++20 core...")}
                   </div>
                 ) : dupGroups.length === 0 ? (
                   <div style={{ padding: 28, textAlign: "center", color: "var(--text-muted)", fontSize: 12.5 }}>
-                    Nenhum duplicado automático encontrado{dupQuery.trim() ? ` para "${dupQuery}"` : ""}. Você ainda pode usar a aba <strong>Renomear / Mesclar Manual</strong> para unificar qualquer grafia específica.
+                    {tr(
+                      `Nenhum duplicado automático encontrado${dupQuery.trim() ? ` para "${dupQuery}"` : ""}. Você ainda pode usar a aba Renomear / Mesclar Manual para unificar qualquer grafia específica.`,
+                      `No automatic duplicates found${dupQuery.trim() ? ` for "${dupQuery}"` : ""}. You can still use the Manual Rename / Merge tab to unify any spelling.`
+                    )}
                   </div>
                 ) : (
                   dupGroups.map((grp, idx) => (
@@ -487,7 +505,7 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                             {grp.reason}
                           </span>
                           <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                            {grp.totalGames.toLocaleString("pt-BR")} partidas no total
+                            {grp.totalGames.toLocaleString(isEn ? "en-US" : "pt-BR")} {tr("partidas no total", "total games")}
                           </span>
                         </div>
                       </div>
@@ -498,10 +516,10 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                             key={v.name}
                             className={`pill-tag ${(dupTargets[idx] || grp.suggestedName) === v.name ? "active" : ""}`}
                             onClick={() => setDupTargets((prev) => ({ ...prev, [idx]: v.name }))}
-                            title="Clique para usar esta grafia como nome final"
+                            title={tr("Clique para usar esta grafia como nome final", "Click to use this spelling as final name")}
                           >
                             {v.name}{" "}
-                            <span style={{ opacity: 0.72 }}>({v.games.toLocaleString("pt-BR")})</span>
+                            <span style={{ opacity: 0.72 }}>({v.games.toLocaleString(isEn ? "en-US" : "pt-BR")})</span>
                           </button>
                         ))}
                       </div>
@@ -526,7 +544,7 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                           ) : (
                             <GitMerge size={12} />
                           )}
-                          Mesclar
+                          {tr("Mesclar", "Merge")}
                         </button>
                       </div>
                     </div>

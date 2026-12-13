@@ -14,7 +14,9 @@ export const CLASSIFICATION_META: Record<
   Classification,
   {
     label: string;
+    labelEn: string;
     shortLabel: string;
+    shortLabelEn: string;
     symbol: string;
     nag?: string;
     color: string;
@@ -25,7 +27,9 @@ export const CLASSIFICATION_META: Record<
 > = {
   brilliant: {
     label: "Brilhante",
+    labelEn: "Brilliant",
     shortLabel: "Brilhante",
+    shortLabelEn: "Brilliant",
     symbol: "!!",
     nag: "$3",
     color: "#26c2a3",
@@ -35,7 +39,9 @@ export const CLASSIFICATION_META: Record<
   },
   critical: {
     label: "Grande Lance",
+    labelEn: "Great Move",
     shortLabel: "Crítico",
+    shortLabelEn: "Great",
     symbol: "!",
     nag: "$1",
     color: "#5b8bb4",
@@ -45,7 +51,9 @@ export const CLASSIFICATION_META: Record<
   },
   best: {
     label: "Melhor Lance",
+    labelEn: "Best Move",
     shortLabel: "Melhor",
+    shortLabelEn: "Best",
     symbol: "★",
     color: "#81b64c",
     bg: "rgba(129, 182, 76, 0.16)",
@@ -54,7 +62,9 @@ export const CLASSIFICATION_META: Record<
   },
   excellent: {
     label: "Excelente",
+    labelEn: "Excellent",
     shortLabel: "Excelente",
+    shortLabelEn: "Excellent",
     symbol: "✓",
     color: "#96bc4b",
     bg: "rgba(150, 188, 75, 0.15)",
@@ -63,7 +73,9 @@ export const CLASSIFICATION_META: Record<
   },
   okay: {
     label: "Bom",
+    labelEn: "Good",
     shortLabel: "Bom",
+    shortLabelEn: "Good",
     symbol: "○",
     color: "#a3b58c",
     bg: "rgba(163, 181, 140, 0.15)",
@@ -72,7 +84,9 @@ export const CLASSIFICATION_META: Record<
   },
   theory: {
     label: "Livro / Teoria",
+    labelEn: "Book / Theory",
     shortLabel: "Teoria",
+    shortLabelEn: "Book",
     symbol: "📖",
     color: "#c89d66",
     bg: "rgba(200, 157, 102, 0.18)",
@@ -81,7 +95,9 @@ export const CLASSIFICATION_META: Record<
   },
   forced: {
     label: "Forçado",
+    labelEn: "Forced",
     shortLabel: "Forçado",
+    shortLabelEn: "Forced",
     symbol: "□",
     nag: "$7",
     color: "#8e99a8",
@@ -91,7 +107,9 @@ export const CLASSIFICATION_META: Record<
   },
   risky: {
     label: "Interessante / Arriscado",
+    labelEn: "Interesting / Risky",
     shortLabel: "Arriscado",
+    shortLabelEn: "Risky",
     symbol: "!?",
     nag: "$5",
     color: "#a474d6",
@@ -101,7 +119,9 @@ export const CLASSIFICATION_META: Record<
   },
   inaccuracy: {
     label: "Imprecisão",
+    labelEn: "Inaccuracy",
     shortLabel: "Imprecisão",
+    shortLabelEn: "Inaccuracy",
     symbol: "?!",
     nag: "$6",
     color: "#f0c15c",
@@ -111,7 +131,9 @@ export const CLASSIFICATION_META: Record<
   },
   mistake: {
     label: "Erro",
+    labelEn: "Mistake",
     shortLabel: "Erro",
+    shortLabelEn: "Mistake",
     symbol: "?",
     nag: "$2",
     color: "#e6912c",
@@ -121,7 +143,9 @@ export const CLASSIFICATION_META: Record<
   },
   blunder: {
     label: "Erro Grave (Blunder)",
+    labelEn: "Blunder",
     shortLabel: "Blunder",
+    shortLabelEn: "Blunder",
     symbol: "??",
     nag: "$4",
     color: "#ca3431",
@@ -149,37 +173,38 @@ export interface NagDefinition {
   code: string;
   symbol: string;
   label: string;
+  labelEn: string;
   category: "move" | "eval" | "positional";
   color?: string;
 }
 
 export const CHESS_NAGS: NagDefinition[] = [
   // Move quality NAGs
-  { code: "$1", symbol: "!", label: "Bom lance", category: "move", color: "#5b8bb4" },
-  { code: "$2", symbol: "?", label: "Erro", category: "move", color: "#e6912c" },
-  { code: "$3", symbol: "!!", label: "Lance brilhante", category: "move", color: "#26c2a3" },
-  { code: "$4", symbol: "??", label: "Erro grave (Blunder)", category: "move", color: "#ca3431" },
-  { code: "$5", symbol: "!?", label: "Lance interessante", category: "move", color: "#a474d6" },
-  { code: "$6", symbol: "?!", label: "Lance duvidoso", category: "move", color: "#f0c15c" },
-  { code: "$7", symbol: "□", label: "Lance forçado / único", category: "move", color: "#94a3b8" },
+  { code: "$1", symbol: "!", label: "Bom lance", labelEn: "Good move", category: "move", color: "#5b8bb4" },
+  { code: "$2", symbol: "?", label: "Erro", labelEn: "Mistake", category: "move", color: "#e6912c" },
+  { code: "$3", symbol: "!!", label: "Lance brilhante", labelEn: "Brilliant move", category: "move", color: "#26c2a3" },
+  { code: "$4", symbol: "??", label: "Erro grave (Blunder)", labelEn: "Blunder", category: "move", color: "#ca3431" },
+  { code: "$5", symbol: "!?", label: "Lance interessante", labelEn: "Interesting move", category: "move", color: "#a474d6" },
+  { code: "$6", symbol: "?!", label: "Lance duvidoso", labelEn: "Dubious move", category: "move", color: "#f0c15c" },
+  { code: "$7", symbol: "□", label: "Lance forçado / único", labelEn: "Forced / only move", category: "move", color: "#94a3b8" },
   // Positional Evaluation NAGs
-  { code: "$10", symbol: "=", label: "Posição igualada", category: "eval" },
-  { code: "$13", symbol: "∞", label: "Posição incerta", category: "eval" },
-  { code: "$14", symbol: "⩲", label: "Leve vantagem Brancas", category: "eval" },
-  { code: "$15", symbol: "⩱", label: "Leve vantagem Pretas", category: "eval" },
-  { code: "$16", symbol: "±", label: "Vantagem clara Brancas", category: "eval" },
-  { code: "$17", symbol: "∓", label: "Vantagem clara Pretas", category: "eval" },
-  { code: "$18", symbol: "+−", label: "Vantagem decisiva Brancas", category: "eval" },
-  { code: "$19", symbol: "−+", label: "Vantagem decisiva Pretas", category: "eval" },
+  { code: "$10", symbol: "=", label: "Posição igualada", labelEn: "Equal position", category: "eval" },
+  { code: "$13", symbol: "∞", label: "Posição incerta", labelEn: "Unclear position", category: "eval" },
+  { code: "$14", symbol: "⩲", label: "Leve vantagem Brancas", labelEn: "Slight advantage White", category: "eval" },
+  { code: "$15", symbol: "⩱", label: "Leve vantagem Pretas", labelEn: "Slight advantage Black", category: "eval" },
+  { code: "$16", symbol: "±", label: "Vantagem clara Brancas", labelEn: "Clear advantage White", category: "eval" },
+  { code: "$17", symbol: "∓", label: "Vantagem clara Pretas", labelEn: "Clear advantage Black", category: "eval" },
+  { code: "$18", symbol: "+−", label: "Vantagem decisiva Brancas", labelEn: "Decisive advantage White", category: "eval" },
+  { code: "$19", symbol: "−+", label: "Vantagem decisiva Pretas", labelEn: "Decisive advantage Black", category: "eval" },
   // Tactical / Strategic motifs
-  { code: "$22", symbol: "⨀", label: "Zugzwang", category: "positional" },
-  { code: "$32", symbol: "⟳", label: "Vantagem de desenvolvimento", category: "positional" },
-  { code: "$36", symbol: "↑", label: "Iniciativa", category: "positional" },
-  { code: "$40", symbol: "→", label: "Ataque", category: "positional" },
-  { code: "$44", symbol: "⯹", label: "Compensação pelo material", category: "positional" },
-  { code: "$132", symbol: "⇆", label: "Contrajogo", category: "positional" },
-  { code: "$140", symbol: "∆", label: "Com a ideia", category: "positional" },
-  { code: "$146", symbol: "N", label: "Novidade teórica", category: "positional" },
+  { code: "$22", symbol: "⨀", label: "Zugzwang", labelEn: "Zugzwang", category: "positional" },
+  { code: "$32", symbol: "⟳", label: "Vantagem de desenvolvimento", labelEn: "Development advantage", category: "positional" },
+  { code: "$36", symbol: "↑", label: "Iniciativa", labelEn: "Initiative", category: "positional" },
+  { code: "$40", symbol: "→", label: "Ataque", labelEn: "Attack", category: "positional" },
+  { code: "$44", symbol: "⯹", label: "Compensação pelo material", labelEn: "Compensation for material", category: "positional" },
+  { code: "$132", symbol: "⇆", label: "Contrajogo", labelEn: "Counterplay", category: "positional" },
+  { code: "$140", symbol: "∆", label: "Com a ideia", labelEn: "With the idea", category: "positional" },
+  { code: "$146", symbol: "N", label: "Novidade teórica", labelEn: "Theoretical novelty", category: "positional" },
 ];
 
 export const NAG_BY_CODE: Record<string, NagDefinition> = Object.fromEntries(
@@ -499,6 +524,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   showBestMoveArrow: false,
   showEvalBar: true,
   showEngineEvalIndicators: true,
+  showTablebase: false,
+  notationFontSize: 13,
   showPlayerBars: true,
   showBoardExtras: true,
   showGameTabs: true,

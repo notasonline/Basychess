@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Download, FileText, FolderOpen, Globe, Square, Upload, X } from "lucide-react";
 import type { DatabaseInfo, GameFilter } from "@basychess/shared";
 import { api } from "../../services/api";
+import { useI18n } from "../../i18n";
 
 export interface ImportJobProgress {
   jobId: string;
@@ -43,6 +44,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
   onImported,
   onNotify,
 }) => {
+  const { isEn, tr } = useI18n();
   const defaultDb = activeDatabaseId !== "__all__" ? activeDatabaseId : databases[0]?.id || "";
   const [tab, setTab] = useState<"file" | "paste" | "export">("file");
   const [targetDbId, setTargetDbId] = useState(defaultDb);
@@ -202,7 +204,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h3>
-            <FileText size={17} /> Importar e Exportar Bases
+            <FileText size={17} /> {tr("Importar e Exportar Bases", "Import and Export Databases")}
           </h3>
           <button className="btn btn-icon btn-ghost" disabled={busy} onClick={onClose}>
             <X size={16} />
@@ -212,13 +214,13 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
         <div className="modal-body">
           <div className="chip-row">
             <button className={`btn btn-sm ${tab === "file" ? "btn-active" : ""}`} disabled={busy} onClick={() => setTab("file")}>
-              <Upload size={13} /> Importar Arquivo (Suporta Bases Gigantes!)
+              <Upload size={13} /> {tr("Importar Arquivo (Suporta Bases Gigantes!)", "Import File (Supports Huge DBs!)")}
             </button>
             <button className={`btn btn-sm ${tab === "paste" ? "btn-active" : ""}`} disabled={busy} onClick={() => setTab("paste")}>
-              <FileText size={13} /> Colar Partida Única (PGN / FEN)
+              <FileText size={13} /> {tr("Colar Partida Única (PGN / FEN)", "Paste Single Game (PGN / FEN)")}
             </button>
             <button className={`btn btn-sm ${tab === "export" ? "btn-active" : ""}`} disabled={busy} onClick={() => setTab("export")}>
-              <Download size={13} /> Exportar Base
+              <Download size={13} /> {tr("Exportar Base", "Export Database")}
             </button>
           </div>
 
@@ -232,11 +234,11 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                     disabled={busy || databases.length === 0}
                     onChange={() => setCreateNew(false)}
                   />
-                  Adicionar a uma base existente
+                  {tr("Adicionar a uma base existente", "Add to existing database")}
                 </label>
                 <label style={{ display: "inline-flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
                   <input type="radio" checked={createNew} disabled={busy} onChange={() => setCreateNew(true)} />
-                  Criar nova base de dados
+                  {tr("Criar nova base de dados", "Create new database")}
                 </label>
               </div>
 
@@ -244,7 +246,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                 <select value={targetDbId} disabled={busy} onChange={(e) => setTargetDbId(e.target.value)}>
                   {databases.map((db) => (
                     <option key={db.id} value={db.id}>
-                      {db.name} ({db.gameCount.toLocaleString("pt-BR")} partidas)
+                      {db.name} ({db.gameCount.toLocaleString(isEn ? "en-US" : "pt-BR")} {tr("partidas", "games")})
                     </option>
                   ))}
                 </select>
@@ -252,7 +254,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                 <input
                   type="text"
                   disabled={busy}
-                  placeholder="Nome da nova base..."
+                  placeholder={tr("Nome da nova base...", "New database name...")}
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                 />
@@ -266,22 +268,22 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                     checked={skipDuplicates}
                     onChange={(e) => setSkipDuplicates(e.target.checked)}
                   />
-                  Ignorar partidas duplicadas
+                  {tr("Ignorar partidas duplicadas", "Skip duplicate games")}
                 </label>
 
                 {tab === "file" && (
                   <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-secondary)" }}>
-                    Índice de posições:
+                    {tr("Índice de posições:", "Position index:")}
                     <select
                       disabled={busy}
                       value={maxIndexPlies}
                       onChange={(e) => setMaxIndexPlies(Number(e.target.value))}
                       style={{ padding: "3px 6px", fontSize: 11.5 }}
                     >
-                      <option value={20}>Árvore Pré-Agregada + BLOB 2 bytes (10 lances — Recomendado p/ 5 GB)</option>
-                      <option value={16}>Árvore Pré-Agregada Rápida (8 lances — MegaBases)</option>
-                      <option value={30}>Árvore Profunda (15 lances)</option>
-                      <option value={0}>Ultra-Rápido — Só Cabeçalhos (sem Árvore)</option>
+                      <option value={20}>{tr("Árvore Pré-Agregada + BLOB 2 bytes (10 lances — Recomendado p/ 5 GB)", "Pre-Aggregated Tree + 2-byte BLOB (10 moves — Recommended for 5 GB)")}</option>
+                      <option value={16}>{tr("Árvore Pré-Agregada Rápida (8 lances — MegaBases)", "Fast Pre-Aggregated Tree (8 moves — MegaBases)")}</option>
+                      <option value={30}>{tr("Árvore Profunda (15 lances)", "Deep Tree (15 moves)")}</option>
+                      <option value={0}>{tr("Ultra-Rápido — Só Cabeçalhos (sem Árvore)", "Ultra-Fast — Headers Only (no Tree)")}</option>
                     </select>
                   </label>
                 )}
@@ -298,35 +300,35 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                   }}
                 >
                   <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-secondary)" }}>
-                    PRÉ-FILTROS OPCIONAIS NA IMPORTAÇÃO (acelera muito em bases de 5 GB!)
+                    {tr("PRÉ-FILTROS OPCIONAIS NA IMPORTAÇÃO (acelera muito em bases de 5 GB!)", "OPTIONAL IMPORT PRE-FILTERS (speeds up multi-GB imports!)")}
                   </div>
                   <div className="form-grid">
                     <div className="field-group">
-                      <label>Elo Mínimo (ex: 2200)</label>
+                      <label>{tr("Elo Mínimo (ex: 2200)", "Min Elo (e.g. 2200)")}</label>
                       <input
                         type="number"
                         disabled={busy}
-                        placeholder="Todos"
+                        placeholder={tr("Todos", "All")}
                         value={preMinElo}
                         onChange={(e) => setPreMinElo(e.target.value)}
                       />
                     </div>
                     <div className="field-group">
-                      <label>Ano Mínimo (ex: 2015)</label>
+                      <label>{tr("Ano Mínimo (ex: 2015)", "Min Year (e.g. 2015)")}</label>
                       <input
                         type="number"
                         disabled={busy}
-                        placeholder="Todos"
+                        placeholder={tr("Todos", "All")}
                         value={preMinYear}
                         onChange={(e) => setPreMinYear(e.target.value)}
                       />
                     </div>
                     <div className="field-group">
-                      <label>Máx. de Partidas (ex: 100000)</label>
+                      <label>{tr("Máx. de Partidas (ex: 100000)", "Max Games (e.g. 100000)")}</label>
                       <input
                         type="number"
                         disabled={busy}
-                        placeholder="Todas"
+                        placeholder={tr("Todas", "All")}
                         value={preMaxGames}
                         onChange={(e) => setPreMaxGames(e.target.value)}
                       />
@@ -340,16 +342,17 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
           {tab === "file" && (
             <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                Leitura em <strong>streaming direto do disco</strong> (sem limite de tamanho): aceita{" "}
-                <strong>.pgn</strong>, <strong>.pgn.gz</strong>, <strong>.zip</strong>,{" "}
-                <strong>.json</strong>, <strong>.fen</strong> e <strong>.epd</strong>.
+                {tr(
+                  "Leitura em streaming direto do disco (sem limite de tamanho): aceita .pgn, .pgn.gz, .zip, .json, .fen e .epd.",
+                  "Direct disk streaming (no size limit): supports .pgn, .pgn.gz, .zip, .json, .fen, and .epd."
+                )}
               </div>
 
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <button className="btn btn-blue" disabled={busy} onClick={handleBrowseNative}>
-                  <FolderOpen size={14} /> Selecionar Arquivo no PC (Recomendado p/ Bases Grandes)
+                  <FolderOpen size={14} /> {tr("Selecionar Arquivo no PC (Recomendado p/ Bases Grandes)", "Select File on Disk (Recommended for Large DBs)")}
                 </button>
-                <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>ou</span>
+                <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{tr("ou", "or")}</span>
                 <input
                   type="file"
                   disabled={busy}
@@ -368,18 +371,21 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
               {nativeFile && (
                 <div style={{ fontSize: 12, color: "var(--accent)", display: "flex", flexDirection: "column", gap: 3 }}>
                   <div>
-                    Arquivo direto do disco: <strong>{nativeFile.fileName}</strong> ({formatSize(nativeFile.sizeBytes)})
+                    {tr("Arquivo direto do disco:", "Direct disk file:")} <strong>{nativeFile.fileName}</strong> ({formatSize(nativeFile.sizeBytes)})
                   </div>
                   {isMegaFile && (
                     <div style={{ fontSize: 11.5, color: "var(--blue)" }}>
-                      ⚡ Modo MegaBase Zero-Cópia ativado: indexa direto no arquivo original sem duplicar {formatSize(nativeFile.sizeBytes)} no disco!
+                      ⚡ {tr(
+                        `Modo MegaBase Zero-Cópia ativado: indexa direto no arquivo original sem duplicar ${formatSize(nativeFile.sizeBytes)} no disco!`,
+                        `Zero-Copy MegaBase Mode active: indexes directly without duplicating ${formatSize(nativeFile.sizeBytes)} on disk!`
+                      )}
                     </div>
                   )}
                 </div>
               )}
               {selectedFile && (
                 <div style={{ fontSize: 12, color: "var(--accent)" }}>
-                  Selecionado: <strong>{selectedFile.name}</strong> ({formatSize(selectedFile.size)})
+                  {tr("Selecionado:", "Selected:")} <strong>{selectedFile.name}</strong> ({formatSize(selectedFile.size)})
                 </div>
               )}
 
@@ -398,19 +404,19 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, flexWrap: "wrap", gap: 6 }}>
                     <strong>
                       {currentJobProg?.stage === "indexing"
-                        ? "Indexando árvore de aberturas no motor C++20 (quase pronto)..."
-                        : `Importando em streaming... ${currentJobProg ? `${currentJobProg.percent}%` : ""}`}
+                        ? tr("Indexando árvore de aberturas no motor C++20 (quase pronto)...", "Indexing opening tree in C++20 core (almost done)...")
+                        : `${tr("Importando em streaming...", "Streaming import...")} ${currentJobProg ? `${currentJobProg.percent}%` : ""}`}
                     </strong>
                     {currentJobProg && (
                       <span className="mono" style={{ color: "var(--accent)" }}>
                         {currentJobProg.totalBytes && currentJobProg.bytesRead
                           ? `${formatSize(currentJobProg.bytesRead)} / ${formatSize(currentJobProg.totalBytes)} · `
                           : ""}
-                        {currentJobProg.imported.toLocaleString("pt-BR")} importadas
+                        {currentJobProg.imported.toLocaleString(isEn ? "en-US" : "pt-BR")} {tr("importadas", "imported")}
                         {currentJobProg.scanned && currentJobProg.scanned > currentJobProg.imported
-                          ? ` (de ${currentJobProg.scanned.toLocaleString("pt-BR")} lidas)`
+                          ? ` (${tr("de", "of")} ${currentJobProg.scanned.toLocaleString(isEn ? "en-US" : "pt-BR")} ${tr("lidas", "scanned")})`
                           : ""}
-                        {currentJobProg.gamesPerSec ? ` · ${currentJobProg.gamesPerSec.toLocaleString("pt-BR")}/s` : ""}
+                        {currentJobProg.gamesPerSec ? ` · ${currentJobProg.gamesPerSec.toLocaleString(isEn ? "en-US" : "pt-BR")}/s` : ""}
                       </span>
                     )}
                   </div>
@@ -422,7 +428,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                   </div>
                   <div style={{ display: "flex", justifyContent: "flex-end" }}>
                     <button className="btn btn-sm btn-danger" onClick={handleCancelJob}>
-                      <Square size={12} /> Parar Importação (mantém o que já foi importado)
+                      <Square size={12} /> {tr("Parar Importação (mantém o que já foi importado)", "Stop Import (keeps already imported games)")}
                     </button>
                   </div>
                 </div>
@@ -450,7 +456,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                     checked={openImmediately}
                     onChange={(e) => setOpenImmediately(e.target.checked)}
                   />
-                  Abrir no tabuleiro após importar
+                  {tr("Abrir no tabuleiro após importar", "Open on board after importing")}
                 </label>
               </div>
               <textarea
@@ -458,10 +464,10 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                 className="mono"
                 placeholder={
                   pasteFormat === "pgn"
-                    ? "Cole aqui o PGN completo (uma ou várias partidas)..."
+                    ? tr("Cole aqui o PGN completo (uma ou várias partidas)...", "Paste full PGN here (one or multiple games)...")
                     : pasteFormat === "fen"
-                    ? "Cole uma ou mais posições FEN (uma por linha)..."
-                    : "Cole o JSON BasyChess..."
+                    ? tr("Cole uma ou mais posições FEN (uma por linha)...", "Paste one or more FEN positions (one per line)...")
+                    : tr("Cole o JSON BasyChess...", "Paste BasyChess JSON...")
                 }
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
@@ -472,21 +478,23 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
           {tab === "export" && (
             <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                Exporta todas as partidas da base/filtro atualmente ativos preservando comentários,
-                variações, símbolos NAG e marcações de setas/círculos.
+                {tr(
+                  "Exporta todas as partidas da base/filtro atualmente ativos preservando comentários, variações, símbolos NAG e marcações de setas/círculos.",
+                  "Exports all games matching the active database/filter preserving comments, variations, NAG symbols, and arrow/circle annotations."
+                )}
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                 <button className="btn btn-primary" disabled={busy} onClick={() => handleExport("pgn")}>
-                  <Download size={14} /> Exportar PGN (Formato Principal)
+                  <Download size={14} /> {tr("Exportar PGN (Formato Principal)", "Export PGN (Primary Format)")}
                 </button>
                 <button className="btn" disabled={busy} onClick={() => handleExport("json")}>
-                  <Download size={14} /> Exportar JSON Estruturado
+                  <Download size={14} /> {tr("Exportar JSON Estruturado", "Export Structured JSON")}
                 </button>
                 <button className="btn" disabled={busy} onClick={() => handleExport("csv")}>
-                  <Download size={14} /> Exportar Planilha CSV
+                  <Download size={14} /> {tr("Exportar Planilha CSV", "Export CSV Spreadsheet")}
                 </button>
                 <button className="btn" disabled={busy} onClick={() => handleExport("fen")}>
-                  <Download size={14} /> Exportar Posições Finais (FEN)
+                  <Download size={14} /> {tr("Exportar Posições Finais (FEN)", "Export Final Positions (FEN)")}
                 </button>
               </div>
             </div>
@@ -494,19 +502,19 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
         </div>
 
         <div className="modal-footer">
-          <button className="btn" disabled={busy} onClick={onClose}>Fechar</button>
+          <button className="btn" disabled={busy} onClick={onClose}>{tr("Fechar", "Close")}</button>
           {tab === "file" && (
             <button
               className="btn btn-primary"
               disabled={(!nativeFile && !selectedFile) || busy}
               onClick={handleFileImport}
             >
-              {busy ? "Importando..." : "Iniciar Importação"}
+              {busy ? tr("Importando...", "Importing...") : tr("Iniciar Importação", "Start Import")}
             </button>
           )}
           {tab === "paste" && (
             <button className="btn btn-primary" disabled={!pasteText.trim() || busy} onClick={handlePasteImport}>
-              {busy ? "Importando..." : "Adicionar à Base"}
+              {busy ? tr("Importando...", "Importing...") : tr("Adicionar à Base", "Add to Database")}
             </button>
           )}
         </div>
@@ -532,6 +540,7 @@ export const OnlineImportModal: React.FC<OnlineImportModalProps> = ({
   onImported,
   onNotify,
 }) => {
+  const { tr } = useI18n();
   const [platform, setPlatform] = useState<"chesscom" | "lichess">("chesscom");
   const [username, setUsername] = useState("");
   const [datePreset, setDatePreset] = useState<"all" | "7d" | "30d" | "90d" | "year" | "custom">("30d");
@@ -617,7 +626,7 @@ export const OnlineImportModal: React.FC<OnlineImportModalProps> = ({
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h3>
-            <Globe size={17} /> Importar Partidas do Chess.com / Lichess
+            <Globe size={17} /> {tr("Importar Partidas do Chess.com / Lichess", "Import Games from Chess.com / Lichess")}
           </h3>
           <button className="btn btn-icon btn-ghost" onClick={onClose}>
             <X size={16} />
@@ -642,7 +651,7 @@ export const OnlineImportModal: React.FC<OnlineImportModalProps> = ({
 
           <div className="form-grid">
             <div className="field-group">
-              <label>Usuário ({platform === "chesscom" ? "Chess.com" : "Lichess"})</label>
+              <label>{tr("Usuário", "Username")} ({platform === "chesscom" ? "Chess.com" : "Lichess"})</label>
               <input
                 type="text"
                 placeholder={platform === "chesscom" ? "Ex: Hikaru, MagnusCarlsen..." : "Ex: DrNykterstein..."}
@@ -651,7 +660,7 @@ export const OnlineImportModal: React.FC<OnlineImportModalProps> = ({
               />
             </div>
             <div className="field-group">
-              <label>Máximo de Partidas</label>
+              <label>{tr("Máximo de Partidas", "Max Games")}</label>
               <input
                 type="number"
                 min={1}
@@ -661,27 +670,27 @@ export const OnlineImportModal: React.FC<OnlineImportModalProps> = ({
               />
             </div>
             <div className="field-group">
-              <label>Cor</label>
+              <label>{tr("Cor", "Color")}</label>
               <select value={color} onChange={(e) => setColor(e.target.value as any)}>
-                <option value="all">Ambas (Brancas e Pretas)</option>
-                <option value="white">Apenas Brancas</option>
-                <option value="black">Apenas Pretas</option>
+                <option value="all">{tr("Ambas (Brancas e Pretas)", "Both (White & Black)")}</option>
+                <option value="white">{tr("Apenas Brancas", "White Only")}</option>
+                <option value="black">{tr("Apenas Pretas", "Black Only")}</option>
               </select>
             </div>
           </div>
 
           {/* Date Filter */}
           <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <strong style={{ fontSize: 12 }}>Período / Datas</strong>
+            <strong style={{ fontSize: 12 }}>{tr("Período / Datas", "Date Range")}</strong>
             <div className="chip-row">
               {(
                 [
-                  ["all", "Todas as Partidas"],
-                  ["7d", "Últimos 7 dias"],
-                  ["30d", "Últimos 30 dias"],
-                  ["90d", "Últimos 3 meses"],
-                  ["year", "Este Ano"],
-                  ["custom", "Personalizado (De/Até)"],
+                  ["all", tr("Todas as Partidas", "All Games")],
+                  ["7d", tr("Últimos 7 dias", "Last 7 days")],
+                  ["30d", tr("Últimos 30 dias", "Last 30 days")],
+                  ["90d", tr("Últimos 3 meses", "Last 3 months")],
+                  ["year", tr("Este Ano", "This Year")],
+                  ["custom", tr("Personalizado (De/Até)", "Custom (From/To)")],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -697,11 +706,11 @@ export const OnlineImportModal: React.FC<OnlineImportModalProps> = ({
             {datePreset === "custom" && (
               <div className="form-grid">
                 <div className="field-group">
-                  <label>Data Inicial</label>
+                  <label>{tr("Data Inicial", "Start Date")}</label>
                   <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
                 </div>
                 <div className="field-group">
-                  <label>Data Final</label>
+                  <label>{tr("Data Final", "End Date")}</label>
                   <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
                 </div>
               </div>
@@ -710,7 +719,7 @@ export const OnlineImportModal: React.FC<OnlineImportModalProps> = ({
 
           {/* Time Controls & Rated */}
           <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <strong style={{ fontSize: 12 }}>Ritmo de Jogo</strong>
+            <strong style={{ fontSize: 12 }}>{tr("Ritmo de Jogo", "Time Control")}</strong>
             <div className="chip-row">
               {tcOptions.map((tc) => (
                 <button
@@ -728,11 +737,11 @@ export const OnlineImportModal: React.FC<OnlineImportModalProps> = ({
                 checked={ratedOnly}
                 onChange={(e) => setRatedOnly(e.target.checked)}
               />
-              Somente partidas ranqueadas (Rated)
+              {tr("Somente partidas ranqueadas (Rated)", "Rated games only")}
             </label>
             {platform === "lichess" && (
               <div className="field-group">
-                <label>Token API Lichess (opcional — para downloads mais rápidos ou partidas privadas)</label>
+                <label>{tr("Token API Lichess (opcional — para downloads mais rápidos ou partidas privadas)", "Lichess API Token (optional — faster downloads or private games)")}</label>
                 <input
                   type="password"
                   placeholder="lip_..."
@@ -745,21 +754,21 @@ export const OnlineImportModal: React.FC<OnlineImportModalProps> = ({
 
           {/* Target Database */}
           <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <strong style={{ fontSize: 12 }}>Base de Dados de Destino</strong>
+            <strong style={{ fontSize: 12 }}>{tr("Base de Dados de Destino", "Destination Database")}</strong>
             <div style={{ display: "flex", gap: 12 }}>
               <label style={{ display: "inline-flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
                 <input type="radio" checked={createNew} onChange={() => setCreateNew(true)} />
-                Criar nova base
+                {tr("Criar nova base", "Create new database")}
               </label>
               <label style={{ display: "inline-flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
                 <input type="radio" checked={!createNew} onChange={() => setCreateNew(false)} />
-                Adicionar a base existente
+                {tr("Adicionar a base existente", "Add to existing database")}
               </label>
             </div>
             {createNew ? (
               <input
                 type="text"
-                placeholder={`Nome padrão: ${platform === "chesscom" ? "Chess.com" : "Lichess"} - ${username || "usuario"}`}
+                placeholder={`${tr("Nome padrão:", "Default name:")} ${platform === "chesscom" ? "Chess.com" : "Lichess"} - ${username || tr("usuario", "user")}`}
                 value={newDbName}
                 onChange={(e) => setNewDbName(e.target.value)}
               />
@@ -767,7 +776,7 @@ export const OnlineImportModal: React.FC<OnlineImportModalProps> = ({
               <select value={targetDbId} onChange={(e) => setTargetDbId(e.target.value)}>
                 {databases.map((db) => (
                   <option key={db.id} value={db.id}>
-                    {db.name} ({db.gameCount} partidas)
+                    {db.name} ({db.gameCount} {tr("partidas", "games")})
                   </option>
                 ))}
               </select>
@@ -776,9 +785,9 @@ export const OnlineImportModal: React.FC<OnlineImportModalProps> = ({
         </div>
 
         <div className="modal-footer">
-          <button className="btn" onClick={onClose}>Cancelar</button>
+          <button className="btn" onClick={onClose}>{tr("Cancelar", "Cancel")}</button>
           <button className="btn btn-primary" disabled={busy || !username.trim()} onClick={handleImport}>
-            <Download size={14} /> {busy ? "Baixando partidas..." : "Importar Partidas"}
+            <Download size={14} /> {busy ? tr("Baixando partidas...", "Downloading games...") : tr("Importar Partidas", "Import Games")}
           </button>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import React from "react";
 import { Moon, Palette, Sun, Volume2, X } from "lucide-react";
 import { AppSettings, BOARD_THEMES, DrawingColor, PIECE_SETS } from "@basychess/shared";
+import { useI18n } from "../../i18n";
 
 interface DesignSettingsModalProps {
   settings: AppSettings;
@@ -13,12 +14,13 @@ export const DesignSettingsModal: React.FC<DesignSettingsModalProps> = ({
   onUpdate,
   onClose,
 }) => {
+  const { tr } = useI18n();
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card" style={{ maxWidth: 800 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h3>
-            <Palette size={17} /> Aparência, Tabuleiros e Peças (Lichess / Chess.com)
+            <Palette size={17} /> {tr("Aparência, Tabuleiros e Peças (Lichess / Chess.com)", "Appearance, Boards and Pieces (Lichess / Chess.com)")}
           </h3>
           <button className="btn btn-icon btn-ghost" onClick={onClose}>
             <X size={16} />
@@ -29,9 +31,12 @@ export const DesignSettingsModal: React.FC<DesignSettingsModalProps> = ({
           {/* Dark / Light Mode */}
           <div className="card-panel" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div>
-              <strong>Tema da Interface</strong>
+              <strong>{tr("Tema da Interface", "Interface Theme")}</strong>
               <div style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
-                Alterne entre Modo Escuro profissional e Modo Claro de alta legibilidade.
+                {tr(
+                  "Alterne entre Modo Escuro profissional e Modo Claro de alta legibilidade.",
+                  "Switch between professional Dark Mode and high-contrast Light Mode."
+                )}
               </div>
             </div>
             <div style={{ display: "flex", gap: 6 }}>
@@ -39,20 +44,20 @@ export const DesignSettingsModal: React.FC<DesignSettingsModalProps> = ({
                 className={`btn ${settings.uiTheme === "dark" ? "btn-primary" : ""}`}
                 onClick={() => onUpdate({ uiTheme: "dark" })}
               >
-                <Moon size={14} /> Escuro
+                <Moon size={14} /> {tr("Escuro", "Dark")}
               </button>
               <button
                 className={`btn ${settings.uiTheme === "light" ? "btn-primary" : ""}`}
                 onClick={() => onUpdate({ uiTheme: "light" })}
               >
-                <Sun size={14} /> Claro
+                <Sun size={14} /> {tr("Claro", "Light")}
               </button>
             </div>
           </div>
 
           {/* Board Themes Grid */}
           <div className="card-panel">
-            <strong style={{ display: "block", marginBottom: 8 }}>Estilo do Tabuleiro</strong>
+            <strong style={{ display: "block", marginBottom: 8 }}>{tr("Estilo do Tabuleiro", "Board Style")}</strong>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(165px, 1fr))", gap: 8 }}>
               {BOARD_THEMES.map((t) => {
                 const active = settings.boardThemeId === t.id;
@@ -103,7 +108,7 @@ export const DesignSettingsModal: React.FC<DesignSettingsModalProps> = ({
           {/* Piece Sets Grid (GitHub lichess-org/lila SVG sets) */}
           <div className="card-panel">
             <strong style={{ display: "block", marginBottom: 8 }}>
-              Conjunto de Peças Modernas (SVG do GitHub / Lichess)
+              {tr("Conjunto de Peças Modernas (SVG do GitHub / Lichess)", "Modern Piece Sets (GitHub / Lichess SVGs)")}
             </strong>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 8 }}>
               {PIECE_SETS.map((ps) => {
@@ -146,21 +151,22 @@ export const DesignSettingsModal: React.FC<DesignSettingsModalProps> = ({
 
           {/* Board Behavior & Drawings */}
           <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <strong>Preferências do Tabuleiro e Marcações</strong>
+            <strong>{tr("Preferências do Tabuleiro e Marcações", "Board Preferences and Markings")}</strong>
             <div className="chip-row">
               {(
                 [
-                  ["showCoordinates", "Mostrar Coordenadas (a-h / 1-8)"],
-                  ["showLegalMoves", "Destacar Casas Legais"],
-                  ["showLastMove", "Destacar Último Lance"],
-                  ["showClassificationBadges", "Exibir Selos de Classificação no Tabuleiro"],
-                  ["showBestMoveArrow", "Seta do Melhor Lance (somente Engine ao vivo)"],
-                  ["showEvalBar", "Exibir Barrinha de Avaliação"],
-                  ["showPlayerBars", "Exibir Barras de Jogadores / Elo"],
-                  ["showBoardExtras", "Exibir Controles Extras (Setas/FEN)"],
-                  ["showGameTabs", "Exibir Barra de Abas de Partidas"],
-                  ["enableSounds", "Sons das Peças"],
-                  ["bindDrawingsToComments", "Vincular Setas/Círculos ao Comentário PGN"],
+                  ["showCoordinates", tr("Mostrar Coordenadas (a-h / 1-8)", "Show Coordinates (a-h / 1-8)")],
+                  ["showLegalMoves", tr("Destacar Casas Legais", "Highlight Legal Squares")],
+                  ["showLastMove", tr("Destacar Último Lance", "Highlight Last Move")],
+                  ["showClassificationBadges", tr("Exibir Selos de Classificação no Tabuleiro", "Show Classification Badges on Board")],
+                  ["showBestMoveArrow", tr("Seta do Melhor Lance (somente Engine ao vivo)", "Best Move Arrow (live engine only)")],
+                  ["showEvalBar", tr("Exibir Barrinha de Avaliação", "Show Evaluation Bar")],
+                  ["showTablebase", tr("Ativar Syzygy Tablebase (≤ 7 peças)", "Enable Syzygy Tablebase (≤ 7 pieces)")],
+                  ["showPlayerBars", tr("Exibir Barras de Jogadores / Elo", "Show Player / Elo Bars")],
+                  ["showBoardExtras", tr("Exibir Controles Extras (Setas/FEN)", "Show Extra Controls (Arrows/FEN)")],
+                  ["showGameTabs", tr("Exibir Barra de Abas de Partidas", "Show Game Tabs Bar")],
+                  ["enableSounds", tr("Sons das Peças (Jogadas e Navegação)", "Piece Sounds (Moves and Navigation)")],
+                  ["bindDrawingsToComments", tr("Vincular Setas/Círculos ao Comentário PGN", "Bind Arrows/Circles to PGN Comment")],
                 ] as Array<[keyof AppSettings, string]>
               ).map(([key, label]) => (
                 <label key={key} className={`pill-tag ${settings[key] ? "active" : ""}`}>
@@ -177,13 +183,15 @@ export const DesignSettingsModal: React.FC<DesignSettingsModalProps> = ({
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 4, flexWrap: "wrap" }}>
-              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>Cor padrão das setas/círculos manuais:</span>
+              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                {tr("Cor padrão das setas/círculos manuais:", "Default manual arrow/circle color:")}
+              </span>
               {(
                 [
-                  ["G", "#15803d", "Verde Esmeralda"],
-                  ["R", "#dc2626", "Vermelho"],
-                  ["Y", "#e59400", "Dourado"],
-                  ["B", "#1d74e8", "Azul Cobalto"],
+                  ["G", "#15803d", tr("Verde Esmeralda", "Emerald Green")],
+                  ["R", "#dc2626", tr("Vermelho", "Red")],
+                  ["Y", "#e59400", tr("Dourado", "Gold")],
+                  ["B", "#1d74e8", tr("Azul Cobalto", "Cobalt Blue")],
                 ] as Array<[DrawingColor, string, string]>
               ).map(([code, hex, label]) => (
                 <button
@@ -198,15 +206,17 @@ export const DesignSettingsModal: React.FC<DesignSettingsModalProps> = ({
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2, flexWrap: "wrap" }}>
-              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>Cor das setas da Engine ao vivo:</span>
+              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                {tr("Cor das setas da Engine ao vivo:", "Live engine arrow color:")}
+              </span>
               {(
                 [
-                  ["#1d74e8", "Azul Cobalto"],
-                  ["#15803d", "Verde Esmeralda"],
-                  ["#0891b2", "Ciano"],
-                  ["#7c3aed", "Roxo"],
-                  ["#d97706", "Dourado"],
-                  ["#dc2626", "Vermelho"],
+                  ["#1d74e8", tr("Azul Cobalto", "Cobalt Blue")],
+                  ["#15803d", tr("Verde Esmeralda", "Emerald Green")],
+                  ["#0891b2", tr("Ciano", "Cyan")],
+                  ["#7c3aed", tr("Roxo", "Purple")],
+                  ["#d97706", tr("Dourado", "Gold")],
+                  ["#dc2626", tr("Vermelho", "Red")],
                 ] as Array<[string, string]>
               ).map(([hex, label]) => (
                 <button
@@ -221,13 +231,15 @@ export const DesignSettingsModal: React.FC<DesignSettingsModalProps> = ({
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2, flexWrap: "wrap" }}>
-              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>Suavidade da animação das peças:</span>
+              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                {tr("Suavidade da animação das peças:", "Piece animation smoothness:")}
+              </span>
               {(
                 [
-                  [0, "Desligada"],
-                  [110, "Rápida (110ms)"],
-                  [150, "Suave Lichess (150ms)"],
-                  [220, "Clássica (220ms)"],
+                  [0, tr("Desligada", "Off")],
+                  [110, tr("Rápida (110ms)", "Fast (110ms)")],
+                  [150, tr("Suave Lichess (150ms)", "Smooth Lichess (150ms)")],
+                  [220, tr("Clássica (220ms)", "Classic (220ms)")],
                 ] as Array<[number, string]>
               ).map(([ms, label]) => (
                 <button
@@ -244,7 +256,7 @@ export const DesignSettingsModal: React.FC<DesignSettingsModalProps> = ({
 
         <div className="modal-footer">
           <button className="btn btn-primary" onClick={onClose}>
-            Pronto
+            {tr("Pronto", "Done")}
           </button>
         </div>
       </div>

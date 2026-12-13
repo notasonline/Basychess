@@ -24,6 +24,15 @@ interface StudiesPanelProps {
   onNotify: (msg: string) => void;
 }
 
+async function readFileSmartEncoding(file: File): Promise<string> {
+  const buf = await file.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buf);
+  } catch {
+    return new TextDecoder("windows-1252").decode(buf);
+  }
+}
+
 export const StudiesPanel: React.FC<StudiesPanelProps> = ({
   activeStudyChapterId,
   onOpenChapter,
@@ -45,7 +54,7 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
     try {
       setStudies(await api.listStudies());
     } catch (err: any) {
-      onNotify(`Erro ao carregar estudos: ${err.message}`);
+      onNotify(`${tr("Erro ao carregar estudos", "Error loading studies")}: ${err.message}`);
     } finally {
       setLoading(false);
     }
@@ -61,7 +70,7 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
       const detail = await api.getStudy(id);
       setOpenStudy(detail);
     } catch (err: any) {
-      onNotify(`Erro ao abrir estudo: ${err.message}`);
+      onNotify(`${tr("Erro ao abrir estudo", "Error opening study")}: ${err.message}`);
     } finally {
       setBusy(false);
     }
@@ -70,7 +79,7 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
   const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
+    const text = await readFileSmartEncoding(file);
     const baseName = file.name.replace(/\.(pgn|txt)$/i, "");
     if (!studyName.trim()) setStudyName(baseName);
     setPgnDraft(text);
@@ -80,20 +89,25 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
 
   const handleImportPgn = async () => {
     if (!pgnDraft.trim()) {
-      onNotify("Cole ou selecione um arquivo PGN de estudo/livro.");
+      onNotify(tr("Cole ou selecione um arquivo PGN de estudo/livro.", "Paste or select a study/book PGN file."));
       return;
     }
     setBusy(true);
     try {
-      const created = await api.importStudyPgn(studyName.trim() || "Livro / Estudo PGN", pgnDraft);
+      const created = await api.importStudyPgn(studyName.trim() || tr("Livro / Estudo PGN", "PGN Book / Study"), pgnDraft);
       setStudyName("");
       setPgnDraft("");
       setImportMode("none");
       await loadStudies();
       setOpenStudy(created);
-      onNotify(`Estudo "${created.name}" importado com ${created.chapterCount} capítulo(s)!`);
+      onNotify(
+        tr(
+          `Estudo "${created.name}" importado com ${created.chapterCount} capítulo(s)!`,
+          `Study "${created.name}" imported with ${created.chapterCount} chapter(s)!`
+        )
+      );
     } catch (err: any) {
-      onNotify(`Erro ao importar estudo: ${err.message}`);
+      onNotify(`${tr("Erro ao importar estudo", "Error importing study")}: ${err.message}`);
     } finally {
       setBusy(false);
     }
@@ -101,7 +115,7 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
 
   const handleImportLichess = async () => {
     if (!lichessUrl.trim()) {
-      onNotify("Informe a URL ou ID de um estudo público do Lichess.");
+      onNotify(tr("Informe a URL ou ID de um estudo público do Lichess.", "Enter the URL or ID of a public Lichess study."));
       return;
     }
     setBusy(true);
@@ -112,9 +126,14 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
       setImportMode("none");
       await loadStudies();
       setOpenStudy(created);
-      onNotify(`Estudo "${created.name}" baixado do Lichess (${created.chapterCount} capítulos)!`);
+      onNotify(
+        tr(
+          `Estudo "${created.name}" baixado do Lichess (${created.chapterCount} capítulos)!`,
+          `Study "${created.name}" downloaded from Lichess (${created.chapterCount} chapters)!`
+        )
+      );
     } catch (err: any) {
-      onNotify(err.message || "Falha ao importar estudo do Lichess.");
+      onNotify(err.message || tr("Falha ao importar estudo do Lichess.", "Failed to import Lichess study."));
     } finally {
       setBusy(false);
     }
@@ -134,16 +153,24 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
         )
       );
     } catch (err: any) {
-      onNotify(`Erro ao atualizar capítulo: ${err.message}`);
+      onNotify(`${tr("Erro ao atualizar capítulo", "Error updating chapter")}: ${err.message}`);
     }
   };
 
   const handleDeleteStudy = async (s: StudyBookSummary) => {
-    if (!window.confirm(`Excluir o estudo "${s.name}" (${s.chapterCount} capítulos)?`)) return;
+    if (
+      !window.confirm(
+        tr(
+          `Excluir o estudo "${s.name}" (${s.chapterCount} capítulos)?`,
+          `Delete study "${s.name}" (${s.chapterCount} chapters)?`
+        )
+      )
+    )
+      return;
     await api.deleteStudy(s.id);
     if (openStudy?.id === s.id) setOpenStudy(null);
     await loadStudies();
-    onNotify(`Estudo "${s.name}" excluído.`);
+    onNotify(tr(`Estudo "${s.name}" excluído.`, `Study "${s.name}" deleted.`));
   };
 
   // Chapter reader view
@@ -159,8 +186,8 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
         <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-              <button className="btn btn-sm btn-ghost" onClick={() => setOpenStudy(null)} title="Voltar para biblioteca de estudos">
-                <ArrowLeft size={13} /> Biblioteca
+              <button className="btn btn-sm btn-ghost" onClick={() => setOpenStudy(null)} title={tr("Voltar para biblioteca de estudos", "Back to study library")}>
+                <ArrowLeft size={13} /> {tr("Biblioteca", "Library")}
               </button>
               <strong style={{ fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {openStudy.name}
@@ -175,9 +202,9 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
                   const prevCh = openStudy.chapters[activeIdx - 1];
                   if (prevCh) onOpenChapter(openStudy, prevCh, false);
                 }}
-                title="Abrir capítulo anterior"
+                title={tr("Abrir capítulo anterior", "Open previous chapter")}
               >
-                <ChevronLeft size={13} /> Anterior
+                <ChevronLeft size={13} /> {tr("Anterior", "Prev")}
               </button>
               <button
                 className="btn btn-sm btn-primary"
@@ -187,9 +214,9 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
                   const nextCh = openStudy.chapters[nextIdx];
                   if (nextCh) onOpenChapter(openStudy, nextCh, false);
                 }}
-                title="Abrir próximo capítulo"
+                title={tr("Abrir próximo capítulo", "Open next chapter")}
               >
-                Próximo <ChevronRight size={13} />
+                {tr("Próximo", "Next")} <ChevronRight size={13} />
               </button>
             </div>
           </div>
@@ -200,7 +227,7 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
               <div style={{ width: `${pct}%`, height: "100%", background: "var(--accent)", transition: "width 0.2s ease" }} />
             </div>
             <span className="mono" style={{ flexShrink: 0 }}>
-              {openStudy.completedCount}/{openStudy.chapterCount} lidos ({pct}%)
+              {openStudy.completedCount}/{openStudy.chapterCount} {tr("lidos", "read")} ({pct}%)
             </span>
           </div>
         </div>
@@ -229,7 +256,7 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
                     type="button"
                     className="btn btn-sm btn-ghost"
                     style={{ padding: 2, color: ch.completed ? "#22c55e" : "var(--text-muted)" }}
-                    title={ch.completed ? "Desmarcar capítulo concluído" : "Marcar capítulo como concluído"}
+                    title={ch.completed ? tr("Desmarcar capítulo concluído", "Unmark completed chapter") : tr("Marcar capítulo como concluído", "Mark chapter as completed")}
                     onClick={(e) => {
                       e.stopPropagation();
                       void handleToggleCompleted(openStudy, ch);
@@ -272,11 +299,11 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
 
                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, fontSize: 11, color: "var(--text-muted)" }}>
                   {ch.hasComments && (
-                    <span title="Capítulo com comentários/anotações">
+                    <span title={tr("Capítulo com comentários/anotações", "Chapter with comments/annotations")}>
                       <MessageSquare size={12} style={{ color: "var(--blue)" }} />
                     </span>
                   )}
-                  <span className="mono">{Math.ceil(ch.plyCount / 2)} l.</span>
+                  <span className="mono">{Math.ceil(ch.plyCount / 2)} {tr("l.", "m.")}</span>
                 </div>
               </div>
             );
@@ -331,23 +358,23 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
         <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 7, borderColor: "var(--accent)" }}>
           <input
             type="text"
-            placeholder="Nome do estudo ou livro (ex: Finais de Torre — Dvoretsky)"
+            placeholder={tr("Nome do estudo ou livro (ex: Finais de Torre — Dvoretsky)", "Study or book name (e.g. Rook Endings — Dvoretsky)")}
             value={studyName}
             onChange={(e) => setStudyName(e.target.value)}
           />
           <textarea
             rows={5}
-            placeholder="Cole aqui o PGN completo com capítulos, comentários e variantes..."
+            placeholder={tr("Cole aqui o PGN completo com capítulos, comentários e variantes...", "Paste the full PGN with chapters, comments, and variations...")}
             value={pgnDraft}
             onChange={(e) => setPgnDraft(e.target.value)}
             style={{ fontFamily: "JetBrains Mono, monospace", fontSize: 11.5 }}
           />
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
             <button className="btn btn-sm btn-ghost" onClick={() => setImportMode("none")}>
-              Cancelar
+              {tr("Cancelar", "Cancel")}
             </button>
             <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => void handleImportPgn()}>
-              <Plus size={12} /> {busy ? "Importando..." : "Salvar Estudo"}
+              <Plus size={12} /> {busy ? tr("Importando...", "Importing...") : tr("Salvar Estudo", "Save Study")}
             </button>
           </div>
         </div>
@@ -356,7 +383,10 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
       {importMode === "lichess" && (
         <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 7, borderColor: "var(--blue)" }}>
           <div style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
-            Cole o link de qualquer estudo público do Lichess (ex.: <code>https://lichess.org/study/aBcDeFgH</code>). Todos os capítulos, comentários e variantes serão importados na ordem original.
+            {tr(
+              "Cole o link de qualquer estudo público do Lichess (ex.: https://lichess.org/study/aBcDeFgH). Todos os capítulos, comentários e variantes serão importados na ordem original.",
+              "Paste the link of any public Lichess study (e.g., https://lichess.org/study/aBcDeFgH). All chapters, comments, and variations will be imported in original order."
+            )}
           </div>
           <input
             type="text"
@@ -369,16 +399,16 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
           />
           <input
             type="text"
-            placeholder="Nome personalizado (opcional)"
+            placeholder={tr("Nome personalizado (opcional)", "Custom name (optional)")}
             value={studyName}
             onChange={(e) => setStudyName(e.target.value)}
           />
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
             <button className="btn btn-sm btn-ghost" onClick={() => setImportMode("none")}>
-              Cancelar
+              {tr("Cancelar", "Cancel")}
             </button>
             <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => void handleImportLichess()}>
-              <Globe size={12} /> {busy ? "Baixando..." : "Importar do Lichess"}
+              <Globe size={12} /> {busy ? tr("Baixando...", "Downloading...") : tr("Importar do Lichess", "Import from Lichess")}
             </button>
           </div>
         </div>
@@ -386,14 +416,19 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
 
       {loading ? (
         <div className="card-panel" style={{ textAlign: "center", padding: 24, color: "var(--text-muted)" }}>
-          Carregando estudos...
+          {tr("Carregando estudos...", "Loading studies...")}
         </div>
       ) : studies.length === 0 ? (
         <div className="card-panel" style={{ textAlign: "center", padding: "28px 16px", color: "var(--text-secondary)" }}>
           <BookMarked size={26} style={{ opacity: 0.45, marginBottom: 6 }} />
-          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>Nenhum estudo ou livro importado ainda</div>
+          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4 }}>
+            {tr("Nenhum estudo ou livro importado ainda", "No study or book imported yet")}
+          </div>
           <div style={{ fontSize: 11.5, maxWidth: 420, margin: "0 auto", lineHeight: 1.5 }}>
-            Importe livros de xadrez em PGN ou cole o link de um estudo público do Lichess. Os capítulos ficam organizados na ordem original, separados das suas MegaBases de partidas.
+            {tr(
+              "Importe livros de xadrez em PGN ou cole o link de um estudo público do Lichess. Os capítulos ficam organizados na ordem original, separados das suas MegaBases de partidas.",
+              "Import chess books in PGN or paste a public Lichess study link. Chapters stay ordered and cleanly separated from your game databases."
+            )}
           </div>
         </div>
       ) : (
@@ -417,7 +452,7 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                       <strong style={{ fontSize: 13 }}>{s.name}</strong>
                       <span className="pill-tag" style={{ fontSize: 10, padding: "1px 6px" }}>
-                        {s.source === "lichess" ? "Lichess Study" : "Livro PGN"}
+                        {s.source === "lichess" ? "Lichess Study" : tr("Livro PGN", "PGN Book")}
                       </span>
                     </div>
                     {s.description && (
@@ -434,7 +469,7 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
                         target="_blank"
                         rel="noreferrer"
                         className="btn btn-sm btn-ghost"
-                        title="Abrir no Lichess"
+                        title={tr("Abrir no Lichess", "Open on Lichess")}
                       >
                         <ExternalLink size={12} />
                       </a>
@@ -442,7 +477,7 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
                     <button
                       className="btn btn-sm btn-ghost"
                       style={{ color: "var(--danger)" }}
-                      title="Excluir estudo"
+                      title={tr("Excluir estudo", "Delete study")}
                       onClick={() => void handleDeleteStudy(s)}
                     >
                       <Trash2 size={12} />
@@ -455,7 +490,7 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
                     <div style={{ width: `${pct}%`, height: "100%", background: "var(--accent)" }} />
                   </div>
                   <span className="mono">
-                    {s.completedCount}/{s.chapterCount} capítulos ({pct}%)
+                    {s.completedCount}/{s.chapterCount} {tr("capítulos", "chapters")} ({pct}%)
                   </span>
                 </div>
               </div>

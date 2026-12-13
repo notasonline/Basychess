@@ -600,6 +600,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   onFilterPlayerGames,
   onApplyDossierFilter,
 }) => {
+  const { isEn, tr } = useI18n();
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -692,14 +693,14 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
           <h3 style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <User size={17} />
             {profile?.title && <span className={`title-badge ${profile.title}`}>{profile.title}</span>}
-            Dossiê do Jogador: {playerName}
+            {tr("Dossiê do Jogador:", "Player Dossier:")} {playerName}
           </h3>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <button
               className="btn btn-sm btn-primary"
-              onClick={() => triggerFilter({ player: playerName }, `Todas as partidas de ${playerName}`)}
+              onClick={() => triggerFilter({ player: playerName }, `${tr("Todas as partidas de", "All games of")} ${playerName}`)}
             >
-              <Filter size={13} /> Ver Todas as Partidas na Base
+              <Filter size={13} /> {tr("Ver Todas as Partidas na Base", "View All Games in DB")}
             </button>
             <button className="btn btn-icon btn-ghost" onClick={onClose}>
               <X size={16} />
@@ -722,12 +723,12 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
           >
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
               <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)", display: "inline-flex", alignItems: "center", gap: 5 }}>
-                <Calendar size={13} style={{ color: "var(--accent)" }} /> Período:
+                <Calendar size={13} style={{ color: "var(--accent)" }} /> {tr("Período:", "Period:")}
               </span>
               {[
-                { label: "Carreira toda", yr: 0 },
-                { label: `Últimos 5 anos (${currentYear - 5}+)`, yr: currentYear - 5 },
-                { label: `Últimos 2 anos (${currentYear - 2}+)`, yr: currentYear - 2 },
+                { label: tr("Carreira toda", "Full career"), yr: 0 },
+                { label: `${tr("Últimos 5 anos", "Last 5 years")} (${currentYear - 5}+)`, yr: currentYear - 5 },
+                { label: `${tr("Últimos 2 anos", "Last 2 years")} (${currentYear - 2}+)`, yr: currentYear - 2 },
               ].map((opt) => (
                 <button
                   key={opt.label}
@@ -742,10 +743,10 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                 </button>
               ))}
               <div style={{ display: "inline-flex", alignItems: "center", gap: 4, marginLeft: 4 }}>
-                <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Desde:</span>
+                <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{tr("Desde:", "From:")}</span>
                 <input
                   type="number"
-                  placeholder="Ano"
+                  placeholder={tr("Ano", "Year")}
                   value={customYearDraft}
                   onChange={(e) => setCustomYearDraft(e.target.value)}
                   onKeyDown={(e) => {
@@ -768,37 +769,37 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                 type="button"
                 className={`btn btn-sm ${viewMode === "family" ? "btn-active" : ""}`}
                 onClick={() => setViewMode("family")}
-                title="Agrupar aberturas por família (ex: Defesa Siciliana) com variantes expansíveis"
+                title={tr("Agrupar aberturas por família (ex: Defesa Siciliana) com variantes expansíveis", "Group openings by family with expandable variations")}
               >
-                <Layers size={12} /> Por Família
+                <Layers size={12} /> {tr("Por Família", "By Family")}
               </button>
               <button
                 type="button"
                 className={`btn btn-sm ${viewMode === "eco" ? "btn-active" : ""}`}
                 onClick={() => setViewMode("eco")}
-                title="Listar cada código ECO individualmente"
+                title={tr("Listar cada código ECO individualmente", "List each ECO code individually")}
               >
-                <List size={12} /> Por Código ECO
+                <List size={12} /> {tr("Por Código ECO", "By ECO Code")}
               </button>
             </div>
           </div>
 
           {loading ? (
             <div className="card-panel" style={{ textAlign: "center", padding: 32, color: "var(--text-muted)" }}>
-              Analisando todas as partidas de <strong>{playerName}</strong> no motor C++20...
+              {tr("Analisando todas as partidas de", "Analyzing all games of")} <strong>{playerName}</strong> {tr("no motor C++20...", "in C++20 core...")}
             </div>
           ) : error || !profile ? (
             <div className="card-panel" style={{ color: "var(--danger)" }}>
-              {error || "Nenhum dado encontrado."}
+              {error || tr("Nenhum dado encontrado.", "No data found.")}
             </div>
           ) : (
             <>
               {/* KPI Summary Row */}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 8 }}>
                 <div className="card-panel">
-                  <div style={{ fontSize: 10.5, color: "var(--text-muted)", fontWeight: 700 }}>PARTIDAS ANALISADAS</div>
+                  <div style={{ fontSize: 10.5, color: "var(--text-muted)", fontWeight: 700 }}>{tr("PARTIDAS ANALISADAS", "GAMES ANALYZED")}</div>
                   <div className="mono" style={{ fontSize: 20, fontWeight: 800 }}>
-                    {profile.games.toLocaleString("pt-BR")}
+                    {profile.games.toLocaleString(isEn ? "en-US" : "pt-BR")}
                   </div>
                   <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
                     {profile.firstYear || "—"} – {profile.lastYear || "—"}
@@ -806,35 +807,35 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                 </div>
 
                 <div className="card-panel">
-                  <div style={{ fontSize: 10.5, color: "var(--text-muted)", fontWeight: 700 }}>APROVEITAMENTO GERAL</div>
+                  <div style={{ fontSize: 10.5, color: "var(--text-muted)", fontWeight: 700 }}>{tr("APROVEITAMENTO GERAL", "OVERALL SCORE")}</div>
                   <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: "#4ade80" }}>
                     {scorePct}%
                   </div>
                   <div
                     className="mono"
                     style={{ fontSize: 11, color: "var(--text-secondary)" }}
-                    title="Vitórias · Empates · Derrotas"
+                    title={tr("Vitórias · Empates · Derrotas", "Wins · Draws · Losses")}
                   >
-                    {profile.wins.toLocaleString("pt-BR")}V · {profile.draws.toLocaleString("pt-BR")}E ·{" "}
-                    {profile.losses.toLocaleString("pt-BR")}D
+                    {profile.wins.toLocaleString(isEn ? "en-US" : "pt-BR")}{tr("V", "W")} · {profile.draws.toLocaleString(isEn ? "en-US" : "pt-BR")}{tr("E", "D")} ·{" "}
+                    {profile.losses.toLocaleString(isEn ? "en-US" : "pt-BR")}{tr("D", "L")}
                   </div>
                 </div>
 
                 <div className="card-panel">
-                  <div style={{ fontSize: 10.5, color: "var(--text-muted)", fontWeight: 700 }}>ELO PICO / MÉDIO</div>
+                  <div style={{ fontSize: 10.5, color: "var(--text-muted)", fontWeight: 700 }}>{tr("ELO PICO / MÉDIO", "PEAK / AVG ELO")}</div>
                   <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: "var(--accent)" }}>
                     {profile.maxElo || "—"}
                   </div>
                   <div className="mono" style={{ fontSize: 11, color: "var(--text-secondary)" }}>
-                    Médio: {profile.avgElo || "—"}
+                    {tr("Médio:", "Avg:")} {profile.avgElo || "—"}
                   </div>
                 </div>
 
                 <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <div style={{ fontSize: 10.5, color: "var(--text-muted)", fontWeight: 700 }}>DESEMPENHO POR COR</div>
+                  <div style={{ fontSize: 10.5, color: "var(--text-muted)", fontWeight: 700 }}>{tr("DESEMPENHO POR COR", "SCORE BY COLOR")}</div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                     <div className="mono" style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 700 }}>
-                      <span>♔ Brancas ({profile.whiteStats.games})</span>
+                      <span>♔ {tr("Brancas", "White")} ({profile.whiteStats.games})</span>
                       <span>{whiteScorePct}% pts</span>
                     </div>
                     <ClassicWdlBar
@@ -847,7 +848,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                     <div className="mono" style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 700 }}>
-                      <span>♚ Pretas ({profile.blackStats.games})</span>
+                      <span>♚ {tr("Pretas", "Black")} ({profile.blackStats.games})</span>
                       <span>{blackScorePct}% pts</span>
                     </div>
                     <ClassicWdlBar
@@ -884,15 +885,15 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                   <div className="card-panel">
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, flexWrap: "wrap", gap: 6 }}>
                       <strong style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 6 }}>
-                        <TrendingUp size={14} /> Evolução de Elo por Ano ({hist[0].year} – {hist[hist.length - 1].year})
+                        <TrendingUp size={14} /> {tr("Evolução de Elo por Ano", "Elo History by Year")} ({hist[0].year} – {hist[hist.length - 1].year})
                       </strong>
                       {hov ? (
                         <span className="mono" style={{ fontSize: 11.5, color: "var(--accent)", fontWeight: 700 }}>
-                          {hov.h.year}: Médio {hov.h.avgElo} · Pico {hov.h.maxElo} ({hov.h.games} jogos)
+                          {hov.h.year}: {tr("Médio", "Avg")} {hov.h.avgElo} · {tr("Pico", "Peak")} {hov.h.maxElo} ({hov.h.games} {tr("jogos", "games")})
                         </span>
                       ) : (
                         <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                          Mín: {rawMin} · Máx: {rawMax} (passe o mouse para detalhes)
+                          {tr("Mín", "Min")}: {rawMin} · {tr("Máx", "Max")}: {rawMax} ({tr("passe o mouse para detalhes", "hover for details")})
                         </span>
                       )}
                     </div>
@@ -992,20 +993,20 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
               >
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 600 }}>
                   <BookOpen size={13} style={{ color: "var(--accent)" }} />
-                  Repertório de Aberturas (clique em qualquer abertura para filtrar as partidas na Base)
+                  {tr("Repertório de Aberturas (clique em qualquer abertura para filtrar as partidas na Base)", "Opening Repertoire (click any opening to filter games in DB)")}
                 </span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 10, fontSize: 10.5 }}>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                     <span style={{ width: 10, height: 10, borderRadius: 2, background: "#e5e7eb", border: "1px solid #9ca3af", display: "inline-block" }} />
-                    Brancas vencem
+                    {tr("Brancas vencem", "White wins")}
                   </span>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                     <span style={{ width: 10, height: 10, borderRadius: 2, background: "#7b8494", display: "inline-block" }} />
-                    Empates
+                    {tr("Empates", "Draws")}
                   </span>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                     <span style={{ width: 10, height: 10, borderRadius: 2, background: "#1f242d", border: "1px solid #4b5563", display: "inline-block" }} />
-                    Pretas vencem
+                    {tr("Pretas vencem", "Black wins")}
                   </span>
                 </span>
               </div>
@@ -1014,7 +1015,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, alignItems: "start" }}>
                 <RepertoireCard
                   side="white"
-                  title="♔ Repertório de Brancas"
+                  title={tr("♔ Repertório de Brancas", "♔ White Repertoire")}
                   totalSideGames={profile.whiteStats.games}
                   items={profile.whiteOpenings}
                   viewMode={viewMode}
@@ -1022,7 +1023,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                 />
                 <RepertoireCard
                   side="black"
-                  title="♚ Repertório de Pretas"
+                  title={tr("♚ Repertório de Pretas", "♚ Black Repertoire")}
                   totalSideGames={profile.blackStats.games}
                   items={profile.blackOpenings}
                   viewMode={viewMode}
@@ -1034,10 +1035,10 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                   <strong style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 5 }}>
-                    <Award size={13} /> Principais Adversários (clique para ver confronto)
+                    <Award size={13} /> {tr("Principais Adversários (clique para ver confronto)", "Top Opponents (click for head-to-head)")}
                   </strong>
                   {profile.topOpponents.length === 0 ? (
-                    <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>Sem adversários registrados.</span>
+                    <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{tr("Sem adversários registrados.", "No opponents recorded.")}</span>
                   ) : (
                     profile.topOpponents.map((opp) => {
                       const oppScore =
@@ -1046,7 +1047,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                         <div
                           key={opp.name}
                           onClick={() => handleFilterOpponent(opp.name)}
-                          title={`Clique para filtrar todas as partidas entre ${playerName} e ${opp.name}`}
+                          title={`${tr("Clique para filtrar todas as partidas entre", "Click to filter all games between")} ${playerName} ${tr("e", "and")} ${opp.name}`}
                           style={{
                             display: "flex",
                             justifyContent: "space-between",
@@ -1064,7 +1065,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                             {opp.name}
                           </span>
                           <span className="mono" style={{ color: "var(--text-secondary)", flexShrink: 0, fontSize: 11 }}>
-                            {opp.games} ({opp.wins}V · {opp.draws}E · {opp.losses}D ·{" "}
+                            {opp.games} ({opp.wins}{tr("V", "W")} · {opp.draws}{tr("E", "D")} · {opp.losses}{tr("D", "L")} ·{" "}
                             <strong style={{ color: "var(--text-primary)" }}>{oppScore}%</strong>)
                           </span>
                         </div>
@@ -1075,10 +1076,10 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
 
                 <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                   <strong style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 5 }}>
-                    <Trophy size={13} /> Melhores Vitórias (clique para abrir)
+                    <Trophy size={13} /> {tr("Melhores Vitórias (clique para abrir)", "Best Wins (click to open)")}
                   </strong>
                   {profile.bestWins.length === 0 ? (
-                    <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>Nenhuma vitória com Elo registrado.</span>
+                    <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{tr("Nenhuma vitória com Elo registrado.", "No rated wins recorded.")}</span>
                   ) : (
                     profile.bestWins.map((g) => (
                       <div

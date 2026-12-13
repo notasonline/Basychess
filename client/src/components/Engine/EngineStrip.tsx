@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { CornerDownRight, Cpu, Eye, EyeOff, HelpCircle, Pause, Play, Settings2 } from "lucide-react";
+import { CornerDownRight, Cpu, Crown, Eye, EyeOff, HelpCircle, Pause, Play, Settings2 } from "lucide-react";
 import { EngineInfo, EngineLine, Evaluation, stringifyEvaluation } from "@basychess/shared";
 import { useI18n } from "../../i18n";
 
@@ -12,6 +12,8 @@ interface EngineStripProps {
   multiPv: number;
   showEvalIndicators: boolean;
   onToggleEvalIndicators: () => void;
+  showTablebase: boolean;
+  onToggleTablebase: () => void;
   onToggleRunning: () => void;
   onSelectEngine: (id: string) => void;
   onChangeMultiPv: (v: number) => void;
@@ -121,7 +123,7 @@ function buildLineDotTooltip(line: EngineLine, bestLine: EngineLine, idx: number
 }
 
 /** Detect forced "Only Move" (Lance Único) when MultiPV >= 2 and 2nd best drops sharply */
-function detectOnlyMove(lines: EngineLine[], turn: "w" | "b"): { isOnlyMove: boolean; gapPawns: number; reason: string } {
+function detectOnlyMove(lines: EngineLine[], turn: "w" | "b", isEn = false): { isOnlyMove: boolean; gapPawns: number; reason: string } {
   if (lines.length < 2) return { isOnlyMove: false, gapPawns: 0, reason: "" };
   const best = lines[0];
   const second = lines[1];
@@ -141,21 +143,27 @@ function detectOnlyMove(lines: EngineLine[], turn: "w" | "b"): { isOnlyMove: boo
     return {
       isOnlyMove: true,
       gapPawns,
-      reason: "Lance Único! Apenas este lance força o mate — todas as outras opções desperdiçam.",
+      reason: isEn
+        ? "Only Move! Only this move forces mate — all other options miss it."
+        : "Lance Único! Apenas este lance força o mate — todas as outras opções desperdiçam.",
     };
   }
   if (secondGetsMated && bestCp > -250) {
     return {
       isOnlyMove: true,
       gapPawns,
-      reason: "Lance Único! É a única jogada que evita levar mate imediato.",
+      reason: isEn
+        ? "Only Move! The only move that avoids immediate checkmate."
+        : "Lance Único! É a única jogada que evita levar mate imediato.",
     };
   }
   if (gapPawns >= 1.5) {
     return {
       isOnlyMove: true,
       gapPawns,
-      reason: `Lance Único! Só esta jogada funciona — a 2ª melhor opção perde ${gapPawns.toFixed(2)} peões.`,
+      reason: isEn
+        ? `Only Move! Only this move works — the 2nd best option drops ${gapPawns.toFixed(2)} pawns.`
+        : `Lance Único! Só esta jogada funciona — a 2ª melhor opção perde ${gapPawns.toFixed(2)} peões.`,
     };
   }
   return { isOnlyMove: false, gapPawns, reason: "" };
@@ -170,6 +178,8 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
   multiPv,
   showEvalIndicators,
   onToggleEvalIndicators,
+  showTablebase,
+  onToggleTablebase,
   onToggleRunning,
   onSelectEngine,
   onChangeMultiPv,
@@ -197,7 +207,7 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
   const status = running && topLine ? classifyPositionStatus(topLine.evaluation, isEn) : null;
   const onlyMove =
     running && showEvalIndicators && lines.length >= 2
-      ? detectOnlyMove(lines, turn)
+      ? detectOnlyMove(lines, turn, isEn)
       : { isOnlyMove: false, gapPawns: 0, reason: "" };
 
   const npsText = topLine?.nps
@@ -221,7 +231,7 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
           <button
             className={`btn btn-sm ${running ? "btn-primary" : ""}`}
             onClick={onToggleRunning}
-            title={running ? "Pausar análise em tempo real" : "Iniciar análise em tempo real"}
+            title={running ? tr("Pausar análise em tempo real", "Pause live engine analysis") : tr("Iniciar análise em tempo real", "Start live engine analysis")}
           >
             {running ? <Pause size={13} /> : <Play size={13} />}
             {running ? tr("Engine Ativa", "Engine Active") : tr("Analisar", "Analyze")}
@@ -264,13 +274,28 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
 
           <button
             type="button"
+            className={`btn btn-sm ${showTablebase ? "btn-active" : "btn-ghost"}`}
+            style={{ padding: "3px 7px", fontSize: 11 }}
+            onClick={onToggleTablebase}
+            title={
+              showTablebase
+                ? tr("Ocultar Syzygy Tablebase (evita spoiler ao estudar finais)", "Hide Syzygy Tablebase (avoids spoilers when studying endgames)")
+                : tr("Ativar Syzygy Tablebase para finais com ≤ 7 peças", "Enable Syzygy Tablebase for endgames with ≤ 7 pieces")
+            }
+          >
+            <Crown size={12} />
+            Tablebase
+          </button>
+
+          <button
+            type="button"
             className={`btn btn-sm ${showEvalIndicators ? "btn-active" : "btn-ghost"}`}
             style={{ padding: "3px 7px", fontSize: 11 }}
             onClick={onToggleEvalIndicators}
             title={
               showEvalIndicators
-                ? "Ocultar indicadores visuais (selo de estado, bolinhas nas linhas e selo 1)"
-                : "Mostrar indicadores visuais (selo de estado, bolinhas nas linhas e selo 1)"
+                ? tr("Ocultar indicadores visuais (selo de estado, bolinhas nas linhas e selo 1)", "Hide visual indicators (status badge, line dots, and badge 1)")
+                : tr("Mostrar indicadores visuais (selo de estado, bolinhas nas linhas e selo 1)", "Show visual indicators (status badge, line dots, and badge 1)")
             }
           >
             {showEvalIndicators ? <Eye size={12} /> : <EyeOff size={12} />}
@@ -341,7 +366,7 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
             )}
           </div>
 
-          <button className="btn btn-sm" onClick={onOpenManager} title="Baixar ou importar engines UCI">
+          <button className="btn btn-sm" onClick={onOpenManager} title={tr("Baixar ou importar engines UCI", "Download or import UCI engines")}>
             <Settings2 size={13} /> Engines
           </button>
         </div>
@@ -372,7 +397,7 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
       {running ? (
         lines.length === 0 ? (
           <div style={{ fontSize: 11.5, color: "var(--text-muted)", padding: "3px 4px" }}>
-            Calculando posição...
+            {tr("Calculando posição...", "Calculating position...")}
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -427,7 +452,7 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
                           fontWeight: idx === 0 ? 700 : 400,
                           color: idx === 0 ? "var(--accent)" : "var(--text-primary)",
                         }}
-                        title={idx === 0 ? "Clique para jogar este lance" : undefined}
+                        title={idx === 0 ? tr("Clique para jogar este lance", "Click to play this move") : undefined}
                       >
                         {m.san}
                       </span>
@@ -443,9 +468,9 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
                           `${stringifyEvaluation(line.evaluation, true, 2)} (d${line.depth})`
                         )
                       }
-                      title="Inserir os próximos lances desta linha como variante na notação"
+                      title={tr("Inserir os próximos lances desta linha como variante na notação", "Insert next moves of this line as a variation in the notation")}
                     >
-                      <CornerDownRight size={11} /> Inserir
+                      <CornerDownRight size={11} /> {tr("Inserir", "Insert")}
                     </button>
                   )}
                 </div>
@@ -463,7 +488,16 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
             color: "var(--text-muted)",
           }}
         >
-          <Cpu size={13} /> Clique em <strong>Analisar</strong> para ativar a avaliação em tempo real e a barrinha lateral.
+          <Cpu size={13} />{" "}
+          {isEn ? (
+            <>
+              Click <strong>Analyze</strong> to enable real-time evaluation and the eval bar.
+            </>
+          ) : (
+            <>
+              Clique em <strong>Analisar</strong> para ativar a avaliação em tempo real e a barrinha lateral.
+            </>
+          )}
         </div>
       )}
     </div>

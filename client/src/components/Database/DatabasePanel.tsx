@@ -307,10 +307,10 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
             onChange={(e) => onSelectDatabase(e.target.value)}
             style={{ flex: 1, minWidth: 180, fontWeight: 600 }}
           >
-            <option value="__all__">Todas as Bases de Dados</option>
+            <option value="__all__">{tr("Todas as Bases de Dados", "All Databases")}</option>
             {databases.map((db) => (
               <option key={db.id} value={db.id}>
-                {db.name} ({db.gameCount} partidas)
+                {db.name} ({db.gameCount} {tr("partidas", "games")})
               </option>
             ))}
           </select>
@@ -339,8 +339,8 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
             <Download size={13} /> {tr("Exportar PGN", "Export PGN")}
           </button>
           {activeDatabaseId !== "__all__" && (
-            <button className="btn btn-sm btn-danger" onClick={handleDeleteDb} title="Excluir base selecionada">
-              <Trash2 size={13} /> Excluir Base
+            <button className="btn btn-sm btn-danger" onClick={handleDeleteDb} title={tr("Excluir base selecionada", "Delete selected database")}>
+              <Trash2 size={13} /> {tr("Excluir Base", "Delete DB")}
             </button>
           )}
         </div>
@@ -349,20 +349,20 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", paddingTop: 4 }}>
             <input
               type="text"
-              placeholder="Nome da nova base (ex: Meu Repertório, Torneios 2026)"
+              placeholder={tr("Nome da nova base (ex: Meu Repertório, Torneios 2026)", "New database name (e.g., My Repertoire, Tournaments 2026)")}
               value={newDbName}
               onChange={(e) => setNewDbName(e.target.value)}
               style={{ flex: 2, minWidth: 180 }}
             />
             <input
               type="text"
-              placeholder="Descrição (opcional)"
+              placeholder={tr("Descrição (opcional)", "Description (optional)")}
               value={newDbDesc}
               onChange={(e) => setNewDbDesc(e.target.value)}
               style={{ flex: 2, minWidth: 150 }}
             />
             <button className="btn btn-sm btn-primary" onClick={handleCreateDb}>
-              <Plus size={13} /> Criar
+              <Plus size={13} /> {tr("Criar", "Create")}
             </button>
           </div>
         )}
@@ -395,7 +395,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                 <button
                   className={`btn btn-sm ${showFilters ? "btn-active" : ""}`}
                   onClick={() => setShowFilters((v) => !v)}
-                  title="Abrir ou recolher o painel de filtros avançados do BasyChess"
+                  title={tr("Abrir ou recolher o painel de filtros avançados do BasyChess", "Expand or collapse BasyChess advanced filters")}
                 >
                   <Filter size={13} /> {tr("Filtros BasyChess", "BasyChess Filters")}
                   {activeCount > 0 && (
@@ -418,7 +418,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
             })()}
             <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
               <strong className="mono" style={{ color: "var(--text-primary)" }}>{gamesData.total}</strong>{" "}
-              {gamesData.total === 1 ? "partida encontrada" : "partidas encontradas"}
+              {gamesData.total === 1 ? tr("partida encontrada", "game found") : tr("partidas encontradas", "games found")}
             </span>
           </div>
 
@@ -430,9 +430,9 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                 setSavingFiltered((v) => !v);
                 setAppendingFiltered(false);
               }}
-              title="Criar uma nova base de dados contendo exatamente as partidas filtradas acima"
+              title={tr("Criar uma nova base de dados contendo exatamente as partidas filtradas acima", "Create a new database containing the filtered games")}
             >
-              <FolderPlus size={12} /> Nova Base c/ Filtrados ({gamesData.total.toLocaleString("pt-BR")})
+              <FolderPlus size={12} /> {tr("Nova Base c/ Filtrados", "New DB from Filter")} ({gamesData.total.toLocaleString()})
             </button>
             <button
               className="btn btn-sm btn-primary"
@@ -444,12 +444,12 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                   setAppendTargetDb(appendEligibleDbs[0]?.id || "");
                 }
               }}
-              title="Adicionar todas as partidas filtradas a uma base de dados já existente"
+              title={tr("Adicionar todas as partidas filtradas a uma base de dados já existente", "Append all filtered games to an existing database")}
             >
-              <Plus size={12} /> Adicionar a Base
+              <Plus size={12} /> {tr("Adicionar a Base", "Append to DB")}
             </button>
-            <button className="btn btn-sm btn-ghost" onClick={onResetFilter} title="Limpar todos os filtros">
-              <RotateCcw size={12} /> Limpar Filtros
+            <button className="btn btn-sm btn-ghost" onClick={onResetFilter} title={tr("Limpar todos os filtros", "Clear all filters")}>
+              <RotateCcw size={12} /> {tr("Limpar Filtros", "Reset Filters")}
             </button>
           </div>
         </div>
@@ -469,20 +469,20 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
             }}
           >
             <span>
-              <strong>Filtro de Abertura (Dossiê):</strong>{" "}
+              <strong>{tr("Filtro de Abertura (Dossiê):", "Opening Filter (Dossier):")}</strong>{" "}
               <span className="mono">
                 {filter.ecoCodes.length <= 6
                   ? filter.ecoCodes.join(", ")
-                  : `${filter.ecoCodes[0]}–${filter.ecoCodes[filter.ecoCodes.length - 1]} (${filter.ecoCodes.length} códigos ECO)`}
+                  : `${filter.ecoCodes[0]}–${filter.ecoCodes[filter.ecoCodes.length - 1]} (${filter.ecoCodes.length} ${tr("códigos ECO", "ECO codes")})`}
               </span>
             </span>
             <button
               className="btn btn-sm btn-ghost"
               style={{ padding: "1px 6px", fontSize: 11 }}
               onClick={() => onUpdateFilter({ ecoCodes: undefined, page: 1 })}
-              title="Remover filtro de códigos ECO"
+              title={tr("Remover filtro de códigos ECO", "Remove ECO code filter")}
             >
-              Remover
+              {tr("Remover", "Remove")}
             </button>
           </div>
         )}
@@ -501,7 +501,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
             }}
           >
             <span style={{ fontSize: 11.5, fontWeight: 600 }}>
-              Adicionar {gamesData.total.toLocaleString("pt-BR")} partidas filtradas em:
+              {tr("Adicionar", "Append")} {gamesData.total.toLocaleString()} {tr("partidas filtradas em:", "filtered games to:")}
             </span>
             <select
               value={appendTargetDb || appendEligibleDbs[0]?.id || ""}
@@ -510,14 +510,14 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
             >
               {appendEligibleDbs.map((db) => (
                 <option key={db.id} value={db.id}>
-                  {db.name} ({db.gameCount.toLocaleString("pt-BR")} partidas)
+                  {db.name} ({db.gameCount.toLocaleString()} {tr("partidas", "games")})
                 </option>
               ))}
             </select>
             <label
               className={`pill-tag ${appendSkipDuplicates ? "active" : ""}`}
               style={{ fontSize: 11 }}
-              title="Evita adicionar partidas que já existem na base de destino"
+              title={tr("Evita adicionar partidas que já existem na base de destino", "Skip games already present in target database")}
             >
               <input
                 type="checkbox"
@@ -525,17 +525,17 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                 onChange={(e) => setAppendSkipDuplicates(e.target.checked)}
                 style={{ display: "none" }}
               />
-              Ignorar duplicadas
+              {tr("Ignorar duplicadas", "Skip duplicates")}
             </label>
             <button
               className="btn btn-sm btn-primary"
               disabled={busyFilterCopy || appendEligibleDbs.length === 0}
               onClick={handleAppendFilteredToDb}
             >
-              {busyFilterCopy ? "Adicionando..." : "Adicionar"}
+              {busyFilterCopy ? tr("Adicionando...", "Appending...") : tr("Adicionar", "Append")}
             </button>
             <button className="btn btn-sm" onClick={() => setAppendingFiltered(false)}>
-              Cancelar
+              {tr("Cancelar", "Cancel")}
             </button>
           </div>
         )}
@@ -554,11 +554,11 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
             }}
           >
             <span style={{ fontSize: 11.5, fontWeight: 600 }}>
-              Salvar {gamesData.total.toLocaleString("pt-BR")} partidas filtradas em nova base:
+              {tr("Salvar", "Save")} {gamesData.total.toLocaleString()} {tr("partidas filtradas em nova base:", "filtered games to new DB:")}
             </span>
             <input
               type="text"
-              placeholder="Nome da nova base (ex: Partidas GM 2600+ Siciliana)"
+              placeholder={tr("Nome da nova base (ex: Partidas GM 2600+ Siciliana)", "New DB name (e.g., GM 2600+ Sicilian Games)")}
               value={filteredDbName}
               onChange={(e) => setFilteredDbName(e.target.value)}
               style={{ flex: 1, minWidth: 190 }}
@@ -568,10 +568,10 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
               disabled={!filteredDbName.trim() || busyFilterCopy}
               onClick={handleSaveFilteredAsNewDb}
             >
-              {busyFilterCopy ? "Criando..." : "Criar Base"}
+              {busyFilterCopy ? tr("Criando...", "Creating...") : tr("Criar Base", "Create DB")}
             </button>
             <button className="btn btn-sm" onClick={() => setSavingFiltered(false)}>
-              Cancelar
+              {tr("Cancelar", "Cancel")}
             </button>
           </div>
         )}
@@ -591,7 +591,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
             />
             <input
               type="text"
-              placeholder="Busca rápida: jogador, abertura, ECO ou torneio..."
+              placeholder={tr("Busca rápida: jogador, abertura, ECO ou torneio...", "Quick search: player, opening, ECO, or event...")}
               value={filter.search || ""}
               onChange={(e) => onUpdateFilter({ search: e.target.value, page: 1 })}
               style={{ width: "100%", paddingLeft: 28 }}
@@ -623,7 +623,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                 })
               }
             >
-              Só GM
+              {tr("Só GM", "GM Only")}
             </button>
             <button
               className={`pill-tag ${
@@ -651,15 +651,15 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
             {/* Board Position Filter */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
               <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
-                Filtro pelo Tabuleiro Atual:
+                {tr("Filtro pelo Tabuleiro Atual:", "Filter by Current Board:")}
               </span>
               <div className="chip-row">
                 {(
                   [
-                    ["none", "Desligado"],
-                    ["exact", "Posição Exata"],
-                    ["pawns", "Estrutura de Peões"],
-                    ["material", "Material Exato"],
+                    ["none", tr("Desligado", "Off")],
+                    ["exact", tr("Posição Exata", "Exact Position")],
+                    ["pawns", tr("Estrutura de Peões", "Pawn Structure")],
+                    ["material", tr("Material Exato", "Exact Material")],
                   ] as Array<[BoardFilterMode, string]>
                 ).map(([mode, label]) => (
                   <button
@@ -676,28 +676,28 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
             {/* Players, Rating, Years, ECO, Event */}
             <div className="form-grid">
               <div className="field-group">
-                <label>Jogador de Brancas</label>
+                <label>{tr("Jogador de Brancas", "White Player")}</label>
                 <input
                   type="text"
-                  placeholder="Ex: Silva, Carlsen..."
+                  placeholder="Ex: Carlsen..."
                   value={filter.white || ""}
                   onChange={(e) => onUpdateFilter({ white: e.target.value, page: 1 })}
                 />
               </div>
               <div className="field-group">
-                <label>Jogador de Pretas</label>
+                <label>{tr("Jogador de Pretas", "Black Player")}</label>
                 <input
                   type="text"
-                  placeholder="Ex: Kovacs, Nakamura..."
+                  placeholder="Ex: Nakamura..."
                   value={filter.black || ""}
                   onChange={(e) => onUpdateFilter({ black: e.target.value, page: 1 })}
                 />
               </div>
               <div className="field-group">
-                <label>Elo Mínimo</label>
+                <label>{tr("Elo Mínimo", "Min Elo")}</label>
                 <input
                   type="number"
-                  placeholder="Ex: 2000"
+                  placeholder="2000"
                   value={filter.minElo ?? ""}
                   onChange={(e) =>
                     onUpdateFilter({
@@ -708,10 +708,10 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                 />
               </div>
               <div className="field-group">
-                <label>Elo Máximo</label>
+                <label>{tr("Elo Máximo", "Max Elo")}</label>
                 <input
                   type="number"
-                  placeholder="Ex: 2900"
+                  placeholder="2900"
                   value={filter.maxElo ?? ""}
                   onChange={(e) =>
                     onUpdateFilter({
@@ -722,23 +722,23 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                 />
               </div>
               <div className="field-group">
-                <label>Critério de Elo</label>
+                <label>{tr("Critério de Elo", "Elo Match")}</label>
                 <select
                   value={filter.eloMatchMode || "both"}
                   onChange={(e) =>
                     onUpdateFilter({ eloMatchMode: e.target.value as any, page: 1 })
                   }
                 >
-                  <option value="both">Ambos os jogadores</option>
-                  <option value="either">Pelo menos um</option>
-                  <option value="average">Média da partida</option>
+                  <option value="both">{tr("Ambos os jogadores", "Both players")}</option>
+                  <option value="either">{tr("Pelo menos um", "At least one")}</option>
+                  <option value="average">{tr("Média da partida", "Game average")}</option>
                 </select>
               </div>
               <div className="field-group">
-                <label>Ano (De)</label>
+                <label>{tr("Ano (De)", "Year (From)")}</label>
                 <input
                   type="number"
-                  placeholder="Ex: 2020"
+                  placeholder="2020"
                   value={filter.yearFrom ?? ""}
                   onChange={(e) =>
                     onUpdateFilter({
@@ -749,10 +749,10 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                 />
               </div>
               <div className="field-group">
-                <label>Ano (Até)</label>
+                <label>{tr("Ano (Até)", "Year (To)")}</label>
                 <input
                   type="number"
-                  placeholder="Ex: 2026"
+                  placeholder="2026"
                   value={filter.yearTo ?? ""}
                   onChange={(e) =>
                     onUpdateFilter({
@@ -763,7 +763,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                 />
               </div>
               <div className="field-group">
-                <label>ECO (De / Até)</label>
+                <label>{tr("ECO (De / Até)", "ECO (From / To)")}</label>
                 <div style={{ display: "flex", gap: 4 }}>
                   <input
                     type="text"
@@ -782,19 +782,19 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                 </div>
               </div>
               <div className="field-group">
-                <label>Abertura / Evento</label>
+                <label>{tr("Abertura / Evento", "Opening / Event")}</label>
                 <input
                   type="text"
-                  placeholder="Ex: Sicilian, Torneio..."
+                  placeholder={tr("Ex: Sicilian, Torneio...", "e.g., Sicilian, Olympiad...")}
                   value={filter.opening || ""}
                   onChange={(e) => onUpdateFilter({ opening: e.target.value, page: 1 })}
                 />
               </div>
               <div className="field-group">
-                <label>Mínimo de Lances</label>
+                <label>{tr("Mínimo de Lances", "Min Moves")}</label>
                 <input
                   type="number"
-                  placeholder="Ex: 20"
+                  placeholder="20"
                   value={filter.minMoves ?? ""}
                   onChange={(e) =>
                     onUpdateFilter({
@@ -809,7 +809,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
             {/* Titles + Results + Extra Flags */}
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
               <div className="chip-row" style={{ alignItems: "center" }}>
-                <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>Títulos:</span>
+                <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>{tr("Títulos:", "Titles:")}</span>
                 {ALL_TITLES.map((t) => (
                   <button
                     key={t}
@@ -824,13 +824,13 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                   onChange={(e) => onUpdateFilter({ titleMatchMode: e.target.value as any, page: 1 })}
                   style={{ padding: "2px 6px", fontSize: 11 }}
                 >
-                  <option value="either">Pelo menos 1</option>
-                  <option value="both">Ambos</option>
+                  <option value="either">{tr("Pelo menos 1", "At least 1")}</option>
+                  <option value="both">{tr("Ambos", "Both")}</option>
                 </select>
               </div>
 
               <div className="chip-row" style={{ alignItems: "center" }}>
-                <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>Resultado:</span>
+                <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>{tr("Resultado:", "Result:")}</span>
                 {ALL_RESULTS.map((r) => (
                   <button
                     key={r}
@@ -851,7 +851,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                   onChange={(e) => onUpdateFilter({ ignoreColor: e.target.checked, page: 1 })}
                   style={{ display: "none" }}
                 />
-                Ignorar cor (Brancas/Pretas)
+                {tr("Ignorar cor (Brancas/Pretas)", "Ignore color (White/Black)")}
               </label>
               <label className={`pill-tag ${filter.onlyCommented ? "active" : ""}`}>
                 <input
@@ -860,7 +860,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                   onChange={(e) => onUpdateFilter({ onlyCommented: e.target.checked, page: 1 })}
                   style={{ display: "none" }}
                 />
-                Somente Comentadas
+                {tr("Somente Comentadas", "Commented Only")}
               </label>
               <label className={`pill-tag ${filter.onlyAnalyzed ? "active" : ""}`}>
                 <input
@@ -869,7 +869,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                   onChange={(e) => onUpdateFilter({ onlyAnalyzed: e.target.checked, page: 1 })}
                   style={{ display: "none" }}
                 />
-                Somente com Relatório
+                {tr("Somente com Relatório", "Analyzed Only")}
               </label>
             </div>
           </div>
@@ -893,12 +893,12 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }}>
             {selectedGameIds.length > 0 && (
               <>
-                <strong>{selectedGameIds.length} partida(s) selecionada(s)</strong>
+                <strong>{selectedGameIds.length} {tr("partida(s) selecionada(s)", "game(s) selected")}</strong>
                 <button className="btn btn-sm btn-danger" onClick={() => void handleBatchDeleteSelected()}>
-                  <Trash2 size={12} /> Excluir Selecionadas
+                  <Trash2 size={12} /> {tr("Excluir Selecionadas", "Delete Selected")}
                 </button>
                 <button className="btn btn-sm btn-ghost" onClick={() => setSelectedGameIds([])}>
-                  Limpar seleção
+                  {tr("Limpar seleção", "Clear selection")}
                 </button>
               </>
             )}
@@ -907,9 +907,9 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
             <button
               className="btn btn-sm btn-primary"
               onClick={() => void onUndoDeleteGames()}
-              title="Restaurar as últimas partidas excluídas (Ctrl+Z)"
+              title={tr("Restaurar as últimas partidas excluídas (Ctrl+Z)", "Restore recently deleted games (Ctrl+Z)")}
             >
-              <Undo2 size={12} /> Desfazer exclusão
+              <Undo2 size={12} /> {tr("Desfazer exclusão", "Undo delete")}
               {lastDeletedCount > 0 ? ` (${lastDeletedCount})` : ""} · Ctrl+Z
             </button>
           )}
@@ -921,35 +921,35 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
         <table className="data-table">
           <thead>
             <tr>
-              <th style={{ width: 28, textAlign: "center" }} title="Selecionar todas as partidas desta página">
+              <th style={{ width: 28, textAlign: "center" }} title={tr("Selecionar todas as partidas desta página", "Select all games on this page")}>
                 <input
                   type="checkbox"
                   checked={allPageSelected}
                   onChange={toggleSelectAllPage}
                 />
               </th>
-              <th onClick={() => handleSort("white")} style={{ cursor: "pointer" }}>Brancas</th>
+              <th onClick={() => handleSort("white")} style={{ cursor: "pointer" }}>{tr("Brancas", "White")}</th>
               <th onClick={() => handleSort("whiteElo")} style={{ cursor: "pointer" }}>Elo</th>
-              <th onClick={() => handleSort("black")} style={{ cursor: "pointer" }}>Pretas</th>
+              <th onClick={() => handleSort("black")} style={{ cursor: "pointer" }}>{tr("Pretas", "Black")}</th>
               <th onClick={() => handleSort("blackElo")} style={{ cursor: "pointer" }}>Elo</th>
-              <th>Res.</th>
-              <th onClick={() => handleSort("eco")} style={{ cursor: "pointer" }}>ECO / Abertura</th>
-              <th onClick={() => handleSort("date")} style={{ cursor: "pointer" }}>Data</th>
-              <th onClick={() => handleSort("plyCount")} style={{ cursor: "pointer" }}>Lances</th>
-              <th>Ações</th>
+              <th>{tr("Res.", "Res.")}</th>
+              <th onClick={() => handleSort("eco")} style={{ cursor: "pointer" }}>{tr("ECO / Abertura", "ECO / Opening")}</th>
+              <th onClick={() => handleSort("date")} style={{ cursor: "pointer" }}>{tr("Data", "Date")}</th>
+              <th onClick={() => handleSort("plyCount")} style={{ cursor: "pointer" }}>{tr("Lances", "Moves")}</th>
+              <th>{tr("Ações", "Actions")}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
                 <td colSpan={10} style={{ textAlign: "center", padding: 20, color: "var(--text-muted)" }}>
-                  Filtrando base de dados...
+                  {tr("Filtrando base de dados...", "Filtering database...")}
                 </td>
               </tr>
             ) : gamesData.games.length === 0 ? (
               <tr>
                 <td colSpan={10} style={{ textAlign: "center", padding: 20, color: "var(--text-muted)" }}>
-                  Nenhuma partida corresponde aos filtros atuais.
+                  {tr("Nenhuma partida corresponde aos filtros atuais.", "No games match the current filters.")}
                 </td>
               </tr>
             ) : (
@@ -968,7 +968,10 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                       game: g,
                     });
                   }}
-                  title="Clique para abrir · Botão direito para mais ações (relatório, copiar PGN, excluir)"
+                  title={tr(
+                    "Clique para abrir · Botão direito para mais ações (relatório, copiar PGN, excluir)",
+                    "Click to open · Right-click for more actions (report, copy PGN, delete)"
+                  )}
                 >
                   <td
                     style={{ width: 28, textAlign: "center" }}
@@ -1003,8 +1006,8 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                       <span
                         title={
                           g.whiteAccuracy !== null && g.blackAccuracy !== null
-                            ? `Precisão: Brancas ${Number(g.whiteAccuracy).toFixed(1)}% · Pretas ${Number(g.blackAccuracy).toFixed(1)}%`
-                            : "Partida analisada"
+                            ? `${tr("Precisão", "Accuracy")}: ${tr("Brancas", "White")} ${Number(g.whiteAccuracy).toFixed(1)}% · ${tr("Pretas", "Black")} ${Number(g.blackAccuracy).toFixed(1)}%`
+                            : tr("Partida analisada", "Analyzed game")
                         }
                         style={{ marginLeft: 4, color: "var(--accent)", fontSize: 10.5, fontWeight: 700 }}
                       >
@@ -1018,7 +1021,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                   <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
                     <button
                       className="btn btn-sm btn-ghost"
-                      title="Copiar partida para outra base"
+                      title={tr("Copiar partida para outra base", "Copy game to another database")}
                       onClick={() => {
                         setCopyingGameId(copyingGameId === g.id ? null : g.id);
                         setCopyTargetDb(databases.find((d) => d.id !== g.databaseId)?.id || databases[0]?.id || "");
@@ -1029,7 +1032,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                     <button
                       className="btn btn-sm btn-ghost"
                       style={{ color: "var(--danger)" }}
-                      title="Excluir partida (pode desfazer com Ctrl+Z)"
+                      title={tr("Excluir partida (pode desfazer com Ctrl+Z)", "Delete game (undo with Ctrl+Z)")}
                       onClick={() => onDeleteGame(g.id)}
                     >
                       <Trash2 size={12} />
@@ -1072,7 +1075,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
               onOpenGame(id);
             }}
           >
-            <ExternalLink size={12} /> Abrir partida
+            <ExternalLink size={12} /> {tr("Abrir partida", "Open game")}
           </button>
           {onOpenGameInNewTab && (
             <button
@@ -1083,7 +1086,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                 onOpenGameInNewTab(id);
               }}
             >
-              <Plus size={12} /> Abrir em nova aba
+              <Plus size={12} /> {tr("Abrir em nova aba", "Open in new tab")}
             </button>
           )}
           {onRunReportForGame && (
@@ -1095,7 +1098,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                 onRunReportForGame(id);
               }}
             >
-              <Sparkles size={12} style={{ color: "var(--accent)" }} /> Gerar relatório da partida
+              <Sparkles size={12} style={{ color: "var(--accent)" }} /> {tr("Gerar relatório da partida", "Generate game report")}
             </button>
           )}
           <button
@@ -1106,7 +1109,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
               void handleCopyGamePgn(id);
             }}
           >
-            <Copy size={12} /> Copiar PGN da partida
+            <Copy size={12} /> {tr("Copiar PGN da partida", "Copy game PGN")}
           </button>
           <button
             className="move-ctx-item"
@@ -1117,7 +1120,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
               setCopyTargetDb(databases.find((d) => d.id !== g.databaseId)?.id || databases[0]?.id || "");
             }}
           >
-            <FolderPlus size={12} /> Copiar para outra base...
+            <FolderPlus size={12} /> {tr("Copiar para outra base...", "Copy to another database...")}
           </button>
           <div style={{ borderTop: "1px solid var(--border-subtle)", margin: "4px 0" }} />
           {selectedGameIds.length > 1 && selectedGameIds.includes(ctxMenu.game.id) ? (
@@ -1128,7 +1131,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                 void handleBatchDeleteSelected();
               }}
             >
-              <Trash2 size={12} /> Excluir {selectedGameIds.length} selecionadas
+              <Trash2 size={12} /> {tr("Excluir", "Delete")} {selectedGameIds.length} {tr("selecionadas", "selected")}
             </button>
           ) : (
             <button
@@ -1139,7 +1142,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                 void onDeleteGame(id);
               }}
             >
-              <Trash2 size={12} /> Excluir partida (Ctrl+Z desfaz)
+              <Trash2 size={12} /> {tr("Excluir partida (Ctrl+Z desfaz)", "Delete game (Ctrl+Z to undo)")}
             </button>
           )}
         </div>
@@ -1148,7 +1151,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
       {/* Inline Copy-to-DB bar */}
       {copyingGameId !== null && (
         <div className="card-panel" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: 12 }}>Copiar partida #{copyingGameId} para a base:</span>
+          <span style={{ fontSize: 12 }}>{tr("Copiar partida", "Copy game")} #{copyingGameId} {tr("para a base:", "to database:")}</span>
           <select value={copyTargetDb} onChange={(e) => setCopyTargetDb(e.target.value)} style={{ flex: 1 }}>
             {databases.map((d) => (
               <option key={d.id} value={d.id}>{d.name}</option>
@@ -1161,9 +1164,9 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
               setCopyingGameId(null);
             }}
           >
-            Copiar
+            {tr("Copiar", "Copy")}
           </button>
-          <button className="btn btn-sm" onClick={() => setCopyingGameId(null)}>Cancelar</button>
+          <button className="btn btn-sm" onClick={() => setCopyingGameId(null)}>{tr("Cancelar", "Cancel")}</button>
         </div>
       )}
 
@@ -1183,7 +1186,7 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
       {totalPages > 1 && (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
-            Página {filter.page || 1} de {totalPages}
+            {tr("Página", "Page")} {filter.page || 1} {tr("de", "of")} {totalPages}
           </span>
           <div style={{ display: "flex", gap: 6 }}>
             <button
@@ -1191,14 +1194,14 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
               disabled={(filter.page || 1) <= 1}
               onClick={() => onUpdateFilter({ page: (filter.page || 1) - 1 })}
             >
-              <ChevronLeft size={13} /> Anterior
+              <ChevronLeft size={13} /> {tr("Anterior", "Prev")}
             </button>
             <button
               className="btn btn-sm"
               disabled={(filter.page || 1) >= totalPages}
               onClick={() => onUpdateFilter({ page: (filter.page || 1) + 1 })}
             >
-              Próxima <ChevronRight size={13} />
+              {tr("Próxima", "Next")} <ChevronRight size={13} />
             </button>
           </div>
         </div>
@@ -1228,6 +1231,7 @@ export const PlayersPanel: React.FC<PlayersPanelProps> = ({
   onPlayersNormalized,
   onNotify,
 }) => {
+  const { isEn, tr } = useI18n();
   const [query, setQuery] = useState("");
   const [minElo, setMinElo] = useState<string>("");
   const [onlyGm, setOnlyGm] = useState(false);
@@ -1288,14 +1292,14 @@ export const PlayersPanel: React.FC<PlayersPanelProps> = ({
         <Users size={15} style={{ color: "var(--accent)" }} />
         <input
           type="text"
-          placeholder="Pesquisar jogador pelo nome..."
+          placeholder={tr("Pesquisar jogador pelo nome...", "Search player by name...")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           style={{ flex: 2, minWidth: 160 }}
         />
         <input
           type="number"
-          placeholder="Elo mín. (ex: 2000)"
+          placeholder={tr("Elo mín. (ex: 2000)", "Min Elo (e.g. 2000)")}
           value={minElo}
           onChange={(e) => setMinElo(e.target.value)}
           style={{ width: 128 }}
@@ -1304,14 +1308,14 @@ export const PlayersPanel: React.FC<PlayersPanelProps> = ({
           className={`pill-tag ${onlyGm ? "active" : ""}`}
           onClick={() => setOnlyGm((v) => !v)}
         >
-          Só GM
+          {tr("Só GM", "GM Only")}
         </button>
         <button
           className="btn btn-sm btn-blue"
           onClick={() => setNormalizeModal({ mode: "auto", seeds: selectedEntries })}
-          title="Detectar nomes duplicados automaticamente ou renomear/mesclar jogadores na base"
+          title={tr("Detectar nomes duplicados automaticamente ou renomear/mesclar jogadores na base", "Auto-detect duplicate names or rename/merge players in the database")}
         >
-          <GitMerge size={12} /> Normalizar Nomes
+          <GitMerge size={12} /> {tr("Normalizar Nomes", "Normalize Names")}
         </button>
       </div>
 
@@ -1330,7 +1334,7 @@ export const PlayersPanel: React.FC<PlayersPanelProps> = ({
           }}
         >
           <span style={{ fontSize: 12, fontWeight: 600 }}>
-            {selectedEntries.length} jogador(es) selecionado(s) para unificar/renomear
+            {selectedEntries.length} {tr("jogador(es) selecionado(s) para unificar/renomear", "player(s) selected to merge/rename")}
           </span>
           <div style={{ display: "flex", gap: 6 }}>
             <button
@@ -1338,10 +1342,10 @@ export const PlayersPanel: React.FC<PlayersPanelProps> = ({
               onClick={() => setNormalizeModal({ mode: "manual", seeds: selectedEntries })}
             >
               <GitMerge size={12} />{" "}
-              {selectedEntries.length > 1 ? "Mesclar Selecionados" : "Renomear Selecionado"}
+              {selectedEntries.length > 1 ? tr("Mesclar Selecionados", "Merge Selected") : tr("Renomear Selecionado", "Rename Selected")}
             </button>
             <button className="btn btn-sm" onClick={() => setSelectedMap({})}>
-              Limpar
+              {tr("Limpar", "Clear")}
             </button>
           </div>
         </div>
@@ -1351,15 +1355,15 @@ export const PlayersPanel: React.FC<PlayersPanelProps> = ({
         <table className="data-table">
           <thead>
             <tr>
-              <th style={{ width: 28, textAlign: "center" }} title="Selecione múltiplos jogadores para mesclar grafias diferentes">
+              <th style={{ width: 28, textAlign: "center" }} title={tr("Selecione múltiplos jogadores para mesclar grafias diferentes", "Select multiple players to merge spelling variants")}>
                 ✓
               </th>
-              <th>Jogador</th>
-              <th>Partidas</th>
-              <th>Elo Máx.</th>
-              <th>Elo Médio</th>
-              <th>Desempenho (V / E / D)</th>
-              <th>Último Ano</th>
+              <th>{tr("Jogador", "Player")}</th>
+              <th>{tr("Partidas", "Games")}</th>
+              <th>{tr("Elo Máx.", "Peak Elo")}</th>
+              <th>{tr("Elo Médio", "Avg Elo")}</th>
+              <th>{tr("Desempenho (V / E / D)", "Score (W / D / L)")}</th>
+              <th>{tr("Último Ano", "Last Year")}</th>
               <th></th>
             </tr>
           </thead>
@@ -1367,13 +1371,13 @@ export const PlayersPanel: React.FC<PlayersPanelProps> = ({
             {loading ? (
               <tr>
                 <td colSpan={8} style={{ textAlign: "center", padding: 20, color: "var(--text-muted)" }}>
-                  Carregando jogadores...
+                  {tr("Carregando jogadores...", "Loading players...")}
                 </td>
               </tr>
             ) : players.length === 0 ? (
               <tr>
                 <td colSpan={8} style={{ textAlign: "center", padding: 20, color: "var(--text-muted)" }}>
-                  Nenhum jogador encontrado.
+                  {tr("Nenhum jogador encontrado.", "No players found.")}
                 </td>
               </tr>
             ) : (
@@ -1388,7 +1392,10 @@ export const PlayersPanel: React.FC<PlayersPanelProps> = ({
                   <tr
                     key={p.name}
                     onClick={() => setDossierPlayer(p.name)}
-                    title="Clique para abrir o Dossiê Completo do Jogador (Elo, Aberturas, Adversários, Melhores Vitórias)"
+                    title={tr(
+                      "Clique para abrir o Dossiê Completo do Jogador (Elo, Aberturas, Adversários, Melhores Vitórias)",
+                      "Click to open full Player Dossier (Elo, Openings, Opponents, Best Wins)"
+                    )}
                   >
                     <td
                       onClick={(e) => e.stopPropagation()}
@@ -1398,18 +1405,18 @@ export const PlayersPanel: React.FC<PlayersPanelProps> = ({
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => toggleSelect(p)}
-                        title="Marcar para mesclar ou renomear"
+                        title={tr("Marcar para mesclar ou renomear", "Select to merge or rename")}
                       />
                     </td>
                     <td>
                       {p.title && <span className={`title-badge ${p.title}`} style={{ marginRight: 5 }}>{p.title}</span>}
                       <strong>{p.name}</strong>
                     </td>
-                    <td className="mono">{p.games.toLocaleString("pt-BR")}</td>
+                    <td className="mono">{p.games.toLocaleString(isEn ? "en-US" : "pt-BR")}</td>
                     <td className="mono" style={{ fontWeight: 700 }}>{p.maxElo ?? "—"}</td>
                     <td className="mono" style={{ color: "var(--text-secondary)" }}>{p.avgElo ?? "—"}</td>
                     <td>
-                      <div className="wdl-bar" title={`Vitórias ${p.wins} · Empates ${p.draws} · Derrotas ${p.losses}`}>
+                      <div className="wdl-bar" title={`${tr("Vitórias", "Wins")} ${p.wins} · ${tr("Empates", "Draws")} ${p.draws} · ${tr("Derrotas", "Losses")} ${p.losses}`}>
                         {wPct > 0 && <div className="wdl-w" style={{ width: `${wPct}%`, background: "#22c55e", color: "#fff" }}>{wPct >= 16 ? `${wPct}%` : ""}</div>}
                         {dPct > 0 && <div className="wdl-d" style={{ width: `${dPct}%` }}>{dPct >= 16 ? `${dPct}%` : ""}</div>}
                         {lPct > 0 && <div className="wdl-b" style={{ width: `${lPct}%`, background: "#ef4444" }}>{lPct >= 16 ? `${lPct}%` : ""}</div>}
@@ -1421,9 +1428,9 @@ export const PlayersPanel: React.FC<PlayersPanelProps> = ({
                         className="btn btn-sm"
                         style={{ padding: "2px 7px", fontSize: 11 }}
                         onClick={() => setDossierPlayer(p.name)}
-                        title="Abrir dossiê de estatísticas e repertório"
+                        title={tr("Abrir dossiê de estatísticas e repertório", "Open stats and repertoire dossier")}
                       >
-                        Dossiê
+                        {tr("Dossiê", "Dossier")}
                       </button>
                       <button
                         className="btn btn-sm btn-ghost"
@@ -1434,7 +1441,7 @@ export const PlayersPanel: React.FC<PlayersPanelProps> = ({
                             seeds: [{ name: p.name, games: p.games }],
                           })
                         }
-                        title="Renomear ou mesclar este jogador na base"
+                        title={tr("Renomear ou mesclar este jogador na base", "Rename or merge this player in database")}
                       >
                         <Pencil size={11} />
                       </button>
@@ -1442,7 +1449,7 @@ export const PlayersPanel: React.FC<PlayersPanelProps> = ({
                         className="btn btn-sm btn-ghost"
                         style={{ padding: "2px 6px", fontSize: 11, marginLeft: 2 }}
                         onClick={() => onSelectPlayer(p.name)}
-                        title="Filtrar partidas deste jogador na Base"
+                        title={tr("Filtrar partidas deste jogador na Base", "Filter this player's games in Database")}
                       >
                         <Filter size={11} />
                       </button>

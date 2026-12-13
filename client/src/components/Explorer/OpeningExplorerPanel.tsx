@@ -275,13 +275,13 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
             className={`btn btn-sm ${source === "local" ? "btn-active" : ""}`}
             onClick={() => setSource("local")}
           >
-            <Database size={13} /> Base Local
+            <Database size={13} /> {tr("Base Local", "Local DB")}
           </button>
           <button
             className={`btn btn-sm ${source === "lichess-masters" ? "btn-active" : ""}`}
             onClick={() => setSource("lichess-masters")}
           >
-            <Globe size={13} /> Lichess Mestres
+            <Globe size={13} /> {tr("Lichess Mestres", "Lichess Masters")}
           </button>
           <button
             className={`btn btn-sm ${source === "lichess-online" ? "btn-active" : ""}`}
@@ -293,7 +293,7 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
             className={`btn btn-sm ${source === "polyglot" ? "btn-active" : ""}`}
             onClick={() => setSource("polyglot")}
           >
-            <BookOpen size={13} /> Livro Polyglot (.bin)
+            <BookOpen size={13} /> {tr("Livro Polyglot (.bin)", "Polyglot Book (.bin)")}
           </button>
         </div>
 
@@ -302,9 +302,9 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
             <button
               className={`btn btn-sm ${showTokenBox ? "btn-active" : ""}`}
               onClick={() => setShowTokenBox((v) => !v)}
-              title="Configurar token pessoal gratuito da API do Lichess"
+              title={tr("Configurar token pessoal gratuito da API do Lichess", "Configure free personal Lichess API token")}
             >
-              <KeyRound size={13} /> {lichessToken ? "Token OK" : "Token Lichess"}
+              <KeyRound size={13} /> {lichessToken ? "Token OK" : tr("Token Lichess", "Lichess Token")}
             </button>
           )}
           <input
@@ -315,7 +315,7 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
             onChange={handleBookUpload}
           />
           <button className="btn btn-sm" onClick={() => bookInputRef.current?.click()}>
-            <Upload size={13} /> Importar Livro .bin
+            <Upload size={13} /> {tr("Importar Livro .bin", "Import .bin Book")}
           </button>
         </div>
       </div>
@@ -332,7 +332,7 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
         >
           <div style={{ fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <KeyRound size={14} /> Token Pessoal do Lichess (Gratuito)
+              <KeyRound size={14} /> {tr("Token Pessoal do Lichess (Gratuito)", "Personal Lichess Token (Free)")}
             </span>
             <a
               href="https://lichess.org/account/oauth/token/create?description=BasyChess"
@@ -341,16 +341,19 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
               className="btn btn-sm"
               style={{ textDecoration: "none" }}
             >
-              <ExternalLink size={12} /> Gerar Token no Lichess
+              <ExternalLink size={12} /> {tr("Gerar Token no Lichess", "Create Lichess Token")}
             </a>
           </div>
           <div style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
-            O Lichess exige um token pessoal gratuito para consultar a base <strong>Lichess 2000+</strong> (não precisa marcar nenhuma permissão extra — basta clicar em <em>Gerar Token</em>, copiar o código <code>lip_...</code> e colar abaixo). A base <strong>Lichess Mestres</strong> funciona sem token.
+            {tr(
+              "O Lichess exige um token pessoal gratuito para consultar a base Lichess 2000+ (não precisa marcar nenhuma permissão extra — basta gerar o token, copiar o código lip_... e colar abaixo). A base Lichess Mestres funciona sem token.",
+              "Lichess requires a free personal token for the Lichess 2000+ explorer (no extra scopes needed — just create a token, copy the lip_... code, and paste it below). Lichess Masters works without a token."
+            )}
           </div>
           <div style={{ display: "flex", gap: 6 }}>
             <input
               type="password"
-              placeholder="Cole aqui seu token do Lichess (ex: lip_xxxxxxxxxxxx)"
+              placeholder={tr("Cole aqui seu token do Lichess (ex: lip_xxxxxxxxxxxx)", "Paste your Lichess token here (e.g., lip_xxxxxxxxxxxx)")}
               value={tokenDraft}
               onChange={(e) => setTokenDraft(e.target.value)}
               style={{ flex: 1 }}
@@ -362,10 +365,14 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                 setNeedsLichessToken(false);
                 setShowTokenBox(false);
                 setRetryTick((t) => t + 1);
-                onNotify(tokenDraft.trim() ? "Token do Lichess salvo! Consultando Explorer..." : "Token do Lichess removido.");
+                onNotify(
+                  tokenDraft.trim()
+                    ? tr("Token do Lichess salvo! Consultando Explorer...", "Lichess token saved! Querying Explorer...")
+                    : tr("Token do Lichess removido.", "Lichess token removed.")
+                );
               }}
             >
-              Salvar e Consultar
+              {tr("Salvar e Consultar", "Save and Query")}
             </button>
           </div>
         </div>
@@ -376,17 +383,17 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <Database size={14} style={{ color: "#8b6df7", flexShrink: 0 }} />
             <span style={{ fontSize: 12, color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
-              Base da Árvore:
+              {tr("Base da Árvore:", "Tree Database:")}
             </span>
             <select
               value={activeDatabaseId}
               onChange={(e) => onSelectDatabase(e.target.value)}
               style={{ flex: 1, fontWeight: 600 }}
             >
-              <option value="__all__">Todas as Bases de Dados (Combinadas)</option>
+              <option value="__all__">{tr("Todas as Bases de Dados (Combinadas)", "All Databases (Combined)")}</option>
               {databases.map((db) => (
                 <option key={db.id} value={db.id}>
-                  {db.name} ({db.gameCount.toLocaleString("pt-BR")} partidas)
+                  {db.name} ({db.gameCount.toLocaleString(lang === "en" ? "en-US" : "pt-BR")} {tr("partidas", "games")})
                 </option>
               ))}
             </select>
@@ -400,10 +407,10 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                 style={{ fontSize: 10.5, padding: "2px 7px" }}
                 onClick={() => setTreeMinElo(elo)}
               >
-                {elo === 0 ? "Todos" : `${elo}+`}
+                {elo === 0 ? tr("Todos", "All") : `${elo}+`}
               </button>
             ))}
-            <span style={{ color: "var(--text-muted)", fontWeight: 600, marginLeft: 4 }}>Ano:</span>
+            <span style={{ color: "var(--text-muted)", fontWeight: 600, marginLeft: 4 }}>{tr("Ano:", "Year:")}</span>
             {[0, 2000, 2015, 2020].map((yr) => (
               <button
                 key={yr}
@@ -411,7 +418,7 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                 style={{ fontSize: 10.5, padding: "2px 7px" }}
                 onClick={() => setTreeYearFrom(yr)}
               >
-                {yr === 0 ? "Todos" : `${yr}+`}
+                {yr === 0 ? tr("Todos", "All") : `${yr}+`}
               </button>
             ))}
           </div>
@@ -420,10 +427,10 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
 
       {source === "polyglot" && (
         <div className="card-panel" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>Livro ativo:</span>
+          <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{tr("Livro ativo:", "Active book:")}</span>
           {books.length === 0 ? (
             <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-              Nenhum livro Polyglot (.bin) importado ainda. Clique em "Importar Livro .bin".
+              {tr('Nenhum livro Polyglot (.bin) importado ainda. Clique em "Importar Livro .bin".', 'No Polyglot (.bin) book imported yet. Click "Import .bin Book".')}
             </span>
           ) : (
             <select
@@ -475,12 +482,12 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
         <table className="data-table">
           <thead>
             <tr>
-              <th>Lance</th>
-              <th>{source === "polyglot" ? "Peso %" : "Partidas"}</th>
-              {source !== "polyglot" && <th>Brancas / Empate / Pretas</th>}
-              {source !== "polyglot" && <th>Elo Médio</th>}
-              {source === "local" && <th title="Rating de Performance FIDE deste lance">Perf.</th>}
-              {source === "local" && <th>Ano</th>}
+              <th>{tr("Lance", "Move")}</th>
+              <th>{source === "polyglot" ? tr("Peso %", "Weight %") : tr("Partidas", "Games")}</th>
+              {source !== "polyglot" && <th>{tr("Brancas / Empate / Pretas", "White / Draw / Black")}</th>}
+              {source !== "polyglot" && <th>{tr("Elo Médio", "Avg Elo")}</th>}
+              {source === "local" && <th title={tr("Rating de Performance FIDE deste lance", "FIDE Performance rating for this move")}>Perf.</th>}
+              {source === "local" && <th>{tr("Ano", "Year")}</th>}
             </tr>
           </thead>
           <tbody>
@@ -488,8 +495,8 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
               <tr>
                 <td colSpan={6} style={{ textAlign: "center", color: "var(--text-muted)", padding: 18 }}>
                   {loading
-                    ? "Carregando árvore de movimentos..."
-                    : "Nenhum lance encontrado para esta posição na fonte selecionada."}
+                    ? tr("Carregando árvore de movimentos...", "Loading move tree...")
+                    : tr("Nenhum lance encontrado para esta posição na fonte selecionada.", "No moves found for this position in the selected source.")}
                 </td>
               </tr>
             ) : (
@@ -590,12 +597,12 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
           >
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
               <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
-                PARTIDAS DE REFERÊNCIA NESTA POSIÇÃO
+                {tr("PARTIDAS DE REFERÊNCIA NESTA POSIÇÃO", "REFERENCE GAMES IN THIS POSITION")}
               </span>
               <span className="pill-tag" style={{ cursor: "default", fontSize: 10.5 }}>
                 {refExpanded
-                  ? `${rangeStart.toLocaleString("pt-BR")}–${rangeEnd.toLocaleString("pt-BR")} de ${totalMatches.toLocaleString("pt-BR")}`
-                  : `Top ${displayedGames.length} de ${(data?.totalGames || displayedGames.length).toLocaleString("pt-BR")}`}
+                  ? `${rangeStart.toLocaleString(lang === "en" ? "en-US" : "pt-BR")}–${rangeEnd.toLocaleString(lang === "en" ? "en-US" : "pt-BR")} ${tr("de", "of")} ${totalMatches.toLocaleString(lang === "en" ? "en-US" : "pt-BR")}`
+                  : `Top ${displayedGames.length} ${tr("de", "of")} ${(data?.totalGames || displayedGames.length).toLocaleString(lang === "en" ? "en-US" : "pt-BR")}`}
               </span>
             </div>
 
@@ -608,10 +615,10 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                   setRefExpanded(true);
                 }}
                 style={{ fontSize: 11, padding: "3px 6px" }}
-                title="Ordenar partidas de referência"
+                title={tr("Ordenar partidas de referência", "Sort reference games")}
               >
-                <option value="whiteElo">Maior Elo</option>
-                <option value="date">Mais recentes</option>
+                <option value="whiteElo">{tr("Maior Elo", "Highest Elo")}</option>
+                <option value="date">{tr("Mais recentes", "Most recent")}</option>
               </select>
 
               <select
@@ -622,19 +629,19 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                   setRefExpanded(true);
                 }}
                 style={{ fontSize: 11, padding: "3px 6px" }}
-                title="Partidas por página"
+                title={tr("Partidas por página", "Games per page")}
               >
-                <option value={25}>25 / pág</option>
-                <option value={50}>50 / pág</option>
-                <option value={100}>100 / pág</option>
+                <option value={25}>25 / {tr("pág", "pg")}</option>
+                <option value={50}>50 / {tr("pág", "pg")}</option>
+                <option value={100}>100 / {tr("pág", "pg")}</option>
               </select>
 
               <button
                 className="btn btn-sm"
                 onClick={onFilterInDatabase}
-                title="Abrir todas as partidas desta posição na aba Base de Dados (com filtros de jogador, GM, exportar PGN, etc.)"
+                title={tr("Abrir todas as partidas desta posição na aba Base de Dados", "Open all games of this position in the Database tab")}
               >
-                <Filter size={12} /> Filtrar na Base
+                <Filter size={12} /> {tr("Filtrar na Base", "Filter in DB")}
               </button>
             </div>
           </div>
@@ -649,7 +656,7 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                 setRefExpanded(true);
               }}
             >
-              <List size={12} /> Carregar lista completa paginada ({(data?.totalGames || 0).toLocaleString("pt-BR")} partidas)
+              <List size={12} /> {tr("Carregar lista completa paginada", "Load full paginated list")} ({(data?.totalGames || 0).toLocaleString(lang === "en" ? "en-US" : "pt-BR")} {tr("partidas", "games")})
             </button>
           )}
 
@@ -667,18 +674,18 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
           >
             {refLoading ? (
               <div style={{ textAlign: "center", padding: 18, fontSize: 12, color: "var(--text-muted)" }}>
-                Buscando partidas desta posição no motor C++20...
+                {tr("Buscando partidas desta posição no motor C++20...", "Fetching games for this position in C++20 core...")}
               </div>
             ) : displayedGames.length === 0 ? (
               <div style={{ textAlign: "center", padding: 14, fontSize: 12, color: "var(--text-muted)" }}>
-                Nenhuma partida encontrada nesta página.
+                {tr("Nenhuma partida encontrada nesta página.", "No games found on this page.")}
               </div>
             ) : (
               displayedGames.map((g) => (
                 <div
                   key={g.id}
                   onClick={() => onOpenGame(g.id)}
-                  title={`${g.event || ""}${g.site ? ` · ${g.site}` : ""}${g.eco ? ` (${g.eco})` : ""} — Clique para abrir`}
+                  title={`${g.event || ""}${g.site ? ` · ${g.site}` : ""}${g.eco ? ` (${g.eco})` : ""} — ${tr("Clique para abrir", "Click to open")}`}
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -731,14 +738,14 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
               }}
             >
               <span className="mono" style={{ color: "var(--text-muted)" }}>
-                Página {refPage.toLocaleString("pt-BR")} de {totalPages.toLocaleString("pt-BR")}
+                {tr("Página", "Page")} {refPage.toLocaleString(lang === "en" ? "en-US" : "pt-BR")} {tr("de", "of")} {totalPages.toLocaleString(lang === "en" ? "en-US" : "pt-BR")}
               </span>
               <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <button
                   className="btn btn-sm btn-icon"
                   disabled={refPage <= 1 || refLoading}
                   onClick={() => setRefPage(1)}
-                  title="Primeira página"
+                  title={tr("Primeira página", "First page")}
                 >
                   <ChevronsLeft size={13} />
                 </button>
@@ -747,20 +754,20 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                   disabled={refPage <= 1 || refLoading}
                   onClick={() => setRefPage((p) => Math.max(1, p - 1))}
                 >
-                  <ChevronLeft size={13} /> Anterior
+                  <ChevronLeft size={13} /> {tr("Anterior", "Prev")}
                 </button>
                 <button
                   className="btn btn-sm"
                   disabled={refPage >= totalPages || refLoading}
                   onClick={() => setRefPage((p) => Math.min(totalPages, p + 1))}
                 >
-                  Próxima <ChevronRight size={13} />
+                  {tr("Próxima", "Next")} <ChevronRight size={13} />
                 </button>
                 <button
                   className="btn btn-sm btn-icon"
                   disabled={refPage >= totalPages || refLoading}
                   onClick={() => setRefPage(totalPages)}
-                  title="Última página"
+                  title={tr("Última página", "Last page")}
                 >
                   <ChevronsRight size={13} />
                 </button>

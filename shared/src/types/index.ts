@@ -542,6 +542,8 @@ export interface AppSettings {
   showBestMoveArrow: boolean;
   showEvalBar: boolean;
   showEngineEvalIndicators?: boolean;
+  showTablebase?: boolean;
+  notationFontSize?: number;
   showPlayerBars: boolean;
   showBoardExtras: boolean;
   showGameTabs: boolean;

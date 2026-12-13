@@ -25,6 +25,7 @@ import type {
   TrainingPositionItem,
 } from "@basychess/shared";
 import { api } from "../../services/api";
+import { useI18n } from "../../i18n";
 
 export interface ActiveTrainerSession {
   courseId: string | null; // null => quick drill from currently open tab
@@ -88,6 +89,7 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
   onEndSession,
   onNotify,
 }) => {
+  const { tr } = useI18n();
   const [colorFilter, setColorFilter] = useState<"all" | "w" | "b">("all");
   const [maxFullMoves, setMaxFullMoves] = useState<number>(0); // 0 = full tree, 6/10/15 micro-learning
   const [quickColor, setQuickColor] = useState<PieceColor>("w");
@@ -196,9 +198,9 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
         : 0;
 
     const modeLabels: Record<RepertoireDrillMode, string> = {
-      learn: "Aprender Novas Linhas",
-      review: "Revisão Espaçada (SRS)",
-      drill: "Praticar Todas as Linhas",
+      learn: tr("Aprender Novas Linhas", "Learn New Lines"),
+      review: tr("Revisão Espaçada (SRS)", "Spaced Repetition (SRS)"),
+      drill: tr("Praticar Todas as Linhas", "Practice All Lines"),
     };
 
     return (
@@ -225,18 +227,18 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
                   {modeLabels[activeSession.mode]}
                 </span>
                 <span className="pill-tag" style={{ cursor: "default", fontSize: 10.5 }}>
-                  {activeSession.userColor === "w" ? "Brancas" : "Pretas"}
+                  {activeSession.userColor === "w" ? tr("Brancas", "White") : tr("Pretas", "Black")}
                 </span>
                 {activeSession.maxFullMoves > 0 && (
                   <span className="pill-tag" style={{ cursor: "default", fontSize: 10.5 }}>
-                    Até lance {activeSession.maxFullMoves}
+                    {tr("Até lance", "Up to move")} {activeSession.maxFullMoves}
                   </span>
                 )}
               </div>
             </div>
 
             <button className="btn btn-sm btn-danger" onClick={onEndSession}>
-              <X size={12} /> Encerrar Treino
+              <X size={12} /> {tr("Encerrar Treino", "End Training")}
             </button>
           </div>
 
@@ -244,10 +246,10 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--text-secondary)" }}>
               <span>
-                Progresso da sessão: <strong>{doneInQueue}/{activeSession.queue.length}</strong>
+                {tr("Progresso da sessão:", "Session progress:")} <strong>{doneInQueue}/{activeSession.queue.length}</strong>
                 {activeSession.reinforceQueue.length > 0 && (
                   <span style={{ color: "#fbbf24", marginLeft: 8 }}>
-                    · {activeSession.reinforceQueue.length} erro(s) na fila de reforço
+                    · {activeSession.reinforceQueue.length} {tr("erro(s) na fila de reforço", "mistake(s) in retry queue")}
                   </span>
                 )}
               </span>
@@ -261,26 +263,26 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
           {/* KPI Pills */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 }}>
             <div className="card-panel" style={{ padding: "6px 8px", textAlign: "center" }}>
-              <div style={{ fontSize: 10, color: "var(--text-muted)" }}>PRECISÃO</div>
+              <div style={{ fontSize: 10, color: "var(--text-muted)" }}>{tr("PRECISÃO", "ACCURACY")}</div>
               <div className="mono" style={{ fontSize: 14, fontWeight: 800, color: accPct >= 80 ? "#4ade80" : "#fbbf24" }}>
                 {accPct}%
               </div>
             </div>
             <div className="card-panel" style={{ padding: "6px 8px", textAlign: "center" }}>
-              <div style={{ fontSize: 10, color: "var(--text-muted)" }}>ACERTOS</div>
+              <div style={{ fontSize: 10, color: "var(--text-muted)" }}>{tr("ACERTOS", "CORRECT")}</div>
               <div className="mono" style={{ fontSize: 14, fontWeight: 800, color: "#4ade80" }}>
                 {activeSession.correctCount}
               </div>
             </div>
             <div className="card-panel" style={{ padding: "6px 8px", textAlign: "center" }}>
-              <div style={{ fontSize: 10, color: "var(--text-muted)" }}>SEQUÊNCIA</div>
+              <div style={{ fontSize: 10, color: "var(--text-muted)" }}>{tr("SEQUÊNCIA", "STREAK")}</div>
               <div className="mono" style={{ fontSize: 14, fontWeight: 800, color: "#f97316" }}>
                 <Flame size={12} style={{ verticalAlign: "middle", marginRight: 2 }} />
                 {activeSession.streak}
               </div>
             </div>
             <div className="card-panel" style={{ padding: "6px 8px", textAlign: "center" }}>
-              <div style={{ fontSize: 10, color: "var(--text-muted)" }}>DOMÍNIO</div>
+              <div style={{ fontSize: 10, color: "var(--text-muted)" }}>{tr("DOMÍNIO", "MASTERY")}</div>
               <div className="mono" style={{ fontSize: 14, fontWeight: 800, color: "#a78bfa" }}>
                 {masteryPct}%
               </div>
@@ -334,16 +336,16 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
           <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
               <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
-                SUA VEZ · LANCE {currentTarget.moveNumber}
+                {tr("SUA VEZ · LANCE", "YOUR TURN · MOVE")} {currentTarget.moveNumber}
                 {currentTarget.expectedMoves.length > 1 && (
                   <span style={{ fontWeight: 500, color: "var(--text-muted)", marginLeft: 6 }}>
-                    ({currentTarget.expectedMoves.length} opções válidas no repertório)
+                    ({currentTarget.expectedMoves.length} {tr("opções válidas no repertório", "valid moves in repertoire")})
                   </span>
                 )}
               </span>
               {currentTarget.pathSans.length > 0 && (
                 <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                  Último: {currentTarget.pathSans[currentTarget.pathSans.length - 1]}
+                  {tr("Último:", "Last:")} {currentTarget.pathSans[currentTarget.pathSans.length - 1]}
                 </span>
               )}
             </div>
@@ -365,27 +367,27 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
 
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               <button className="btn btn-sm btn-primary" onClick={onHint}>
-                <Lightbulb size={12} /> Dica (Seta no Tabuleiro)
+                <Lightbulb size={12} /> {tr("Dica (Seta no Tabuleiro)", "Hint (Board Arrow)")}
               </button>
               <button className="btn btn-sm" onClick={onSkip}>
-                <SkipForward size={12} /> Pular Posição
+                <SkipForward size={12} /> {tr("Pular Posição", "Skip Position")}
               </button>
               <button className="btn btn-sm" onClick={onRestartSession}>
-                <RotateCcw size={12} /> Reiniciar Sessão
+                <RotateCcw size={12} /> {tr("Reiniciar Sessão", "Restart Session")}
               </button>
             </div>
           </div>
         ) : (
           <div className="card-panel" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ fontSize: 12.5, fontWeight: 700, color: "#4ade80" }}>
-              Sessão concluída! Melhor sequência: {activeSession.bestStreak} acerto(s) seguido(s).
+              {tr("Sessão concluída! Melhor sequência:", "Session complete! Best streak:")} {activeSession.bestStreak}
             </div>
             <div style={{ display: "flex", gap: 6 }}>
               <button className="btn btn-sm btn-primary" onClick={onRestartSession}>
-                <RotateCcw size={12} /> Treinar Novamente
+                <RotateCcw size={12} /> {tr("Treinar Novamente", "Train Again")}
               </button>
               <button className="btn btn-sm" onClick={onEndSession}>
-                Voltar à Biblioteca
+                {tr("Voltar à Biblioteca", "Back to Library")}
               </button>
             </div>
           </div>
@@ -395,7 +397,7 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
         {weakPositions.length > 0 && (
           <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ fontSize: 11.5, fontWeight: 700, color: "#fbbf24", display: "flex", alignItems: "center", gap: 5 }}>
-              <Target size={13} /> Pontos Fracos deste Repertório (clique para treinar direto)
+              <Target size={13} /> {tr("Pontos Fracos deste Repertório (clique para treinar direto)", "Weak Spots in this Repertoire (click to drill)")}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 170, overflowY: "auto" }}>
               {weakPositions.map(({ pos, prog }) => (
@@ -410,10 +412,10 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
                   onClick={() => onJumpToWeakPosition(pos)}
                 >
                   <span className="mono" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    L{pos.moveNumber}: {pos.pathSans.slice(-6).join(" ") || "Posição inicial"}
+                    {tr("L", "M")}{pos.moveNumber}: {pos.pathSans.slice(-6).join(" ") || tr("Posição inicial", "Start position")}
                   </span>
                   <span style={{ color: "#f87171", fontWeight: 700, flexShrink: 0, marginLeft: 8 }}>
-                    {prog?.mistakes} erro(s)
+                    {prog?.mistakes} {tr("erro(s)", "mistake(s)")}
                   </span>
                 </button>
               ))}
@@ -432,20 +434,20 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
           <strong style={{ fontSize: 13.5, display: "inline-flex", alignItems: "center", gap: 6 }}>
             <GraduationCap size={16} style={{ color: "#8b6df7" }} />
-            Treinador de Aberturas
+            {tr("Treinador de Aberturas", "Opening Trainer")}
           </strong>
           <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Profundidade:</span>
+            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>{tr("Profundidade:", "Depth:")}</span>
             <select
               value={String(maxFullMoves)}
               onChange={(e) => setMaxFullMoves(Number(e.target.value))}
               style={{ fontSize: 11, padding: "2px 6px" }}
-              title="Micro-learning: comece dominando os primeiros lances e expanda aos poucos"
+              title={tr("Micro-learning: comece dominando os primeiros lances e expanda aos poucos", "Micro-learning: master the first moves and gradually expand")}
             >
-              <option value="0">Árvore Completa</option>
-              <option value="6">Até lance 6 (Início)</option>
-              <option value="10">Até lance 10 (Intermediário)</option>
-              <option value="15">Até lance 15 (Profundo)</option>
+              <option value="0">{tr("Árvore Completa", "Full Tree")}</option>
+              <option value="6">{tr("Até lance 6 (Início)", "Up to move 6 (Intro)")}</option>
+              <option value="10">{tr("Até lance 10 (Intermediário)", "Up to move 10 (Mid)")}</option>
+              <option value="15">{tr("Até lance 15 (Profundo)", "Up to move 15 (Deep)")}</option>
             </select>
           </div>
         </div>
@@ -454,15 +456,15 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
           <button
             className="btn btn-sm btn-primary"
             onClick={() => {
-              setFormName(activeTabLabel !== "Tabuleiro Livre" ? activeTabLabel : "");
+              setFormName(activeTabLabel !== "Tabuleiro Livre" && activeTabLabel !== "Free Board" ? activeTabLabel : "");
               setFormColor("w");
               setFormDesc("");
               setShowCreateMode(showCreateMode === "from-tab" ? "none" : "from-tab");
             }}
             disabled={!activeTabHasMoves}
-            title="Salva a partida/estudo aberto na aba atual como um repertório permanente de treino"
+            title={tr("Salva a partida/estudo aberto na aba atual como um repertório permanente de treino", "Save the current tab as a permanent training repertoire")}
           >
-            <Plus size={12} /> Salvar Aba Atual como Repertório
+            <Plus size={12} /> {tr("Salvar Aba Atual como Repertório", "Save Current Tab as Repertoire")}
           </button>
           <button
             className="btn btn-sm btn-blue"
@@ -473,9 +475,9 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
               setFormPgn("");
               setShowCreateMode(showCreateMode === "import-pgn" ? "none" : "import-pgn");
             }}
-            title="Importa 1 ou várias partidas PGN e mescla automaticamente em uma única árvore de abertura"
+            title={tr("Importa 1 ou várias partidas PGN e mescla automaticamente em uma única árvore de abertura", "Import 1 or more PGNs and merge into a single opening tree")}
           >
-            <Upload size={12} /> Importar / Mesclar PGN
+            <Upload size={12} /> {tr("Importar / Mesclar PGN", "Import / Merge PGN")}
           </button>
         </div>
 
@@ -492,7 +494,7 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
           }}
         >
           <span style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
-            <strong>Treino Rápido da Aba Atual:</strong>{" "}
+            <strong>{tr("Treino Rápido da Aba Atual:", "Quick Drill Current Tab:")}</strong>{" "}
             <span style={{ color: "var(--text-muted)" }}>{activeTabLabel}</span>
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
@@ -501,16 +503,16 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
               onChange={(e) => setQuickColor(e.target.value as PieceColor)}
               style={{ fontSize: 11, padding: "2px 6px" }}
             >
-              <option value="w">De Brancas</option>
-              <option value="b">De Pretas</option>
+              <option value="w">{tr("De Brancas", "As White")}</option>
+              <option value="b">{tr("De Pretas", "As Black")}</option>
             </select>
             <button
               className="btn btn-sm"
               disabled={!activeTabHasMoves}
               onClick={() => onStartQuickCurrentTab(quickColor, "drill", maxFullMoves)}
-              title="Praticar imediatamente todas as linhas da partida aberta"
+              title={tr("Praticar imediatamente todas as linhas da partida aberta", "Immediately practice all lines in the active tab")}
             >
-              <Play size={11} /> Treinar Agora
+              <Play size={11} /> {tr("Treinar Agora", "Train Now")}
             </button>
           </div>
         </div>
@@ -530,10 +532,10 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <strong style={{ fontSize: 12 }}>
               {showCreateMode === "from-tab"
-                ? "Salvar Aba Atual na Biblioteca de Aberturas"
+                ? tr("Salvar Aba Atual na Biblioteca de Aberturas", "Save Current Tab to Opening Library")
                 : showCreateMode === "import-pgn"
-                ? "Criar Repertório a partir de PGN (mescla várias linhas automaticamente)"
-                : "Mesclar mais linhas PGN neste Repertório"}
+                ? tr("Criar Repertório a partir de PGN (mescla várias linhas automaticamente)", "Create Repertoire from PGN (auto-merges lines)")
+                : tr("Mesclar mais linhas PGN neste Repertório", "Merge more PGN lines into this Repertoire")}
             </strong>
             <button className="btn btn-icon btn-ghost" onClick={() => setShowCreateMode("none")}>
               <X size={14} />
@@ -544,7 +546,7 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <input
                 type="text"
-                placeholder="Ex: Minha Siciliana Najdorf, Italiana de Brancas..."
+                placeholder={tr("Ex: Minha Siciliana Najdorf, Italiana de Brancas...", "e.g., My Sicilian Najdorf, Italian as White...")}
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
                 style={{ flex: 2, minWidth: 180 }}
@@ -554,8 +556,8 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
                 onChange={(e) => setFormColor(e.target.value as PieceColor)}
                 style={{ width: 130 }}
               >
-                <option value="w">Para Brancas</option>
-                <option value="b">Para Pretas</option>
+                <option value="w">{tr("Para Brancas", "For White")}</option>
+                <option value="b">{tr("Para Pretas", "For Black")}</option>
               </select>
             </div>
           )}
@@ -564,7 +566,7 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
             <>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <label className="btn btn-sm" style={{ cursor: "pointer" }}>
-                  <FolderOpen size={12} /> Escolher arquivo .pgn
+                  <FolderOpen size={12} /> {tr("Escolher arquivo .pgn", "Choose .pgn file")}
                   <input
                     type="file"
                     accept=".pgn,.txt"
@@ -573,7 +575,7 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
                   />
                 </label>
                 <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                  ou cole abaixo 1 ou várias partidas/estudos PGN (todas serão unificadas em 1 árvore!):
+                  {tr("ou cole abaixo 1 ou várias partidas/estudos PGN (todas serão unificadas em 1 árvore!):", "or paste 1 or multiple PGNs below (merged into 1 tree!):")}
                 </span>
               </div>
               <textarea
@@ -588,10 +590,14 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
 
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
             <button className="btn btn-sm" disabled={busy} onClick={() => setShowCreateMode("none")}>
-              Cancelar
+              {tr("Cancelar", "Cancel")}
             </button>
             <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => void handleSubmitCreate()}>
-              {busy ? "Processando..." : showCreateMode === "merge" ? "Mesclar Linhas" : "Criar Repertório"}
+              {busy
+                ? tr("Processando...", "Processing...")
+                : showCreateMode === "merge"
+                ? tr("Mesclar Linhas", "Merge Lines")
+                : tr("Criar Repertório", "Create Repertoire")}
             </button>
           </div>
         </div>
@@ -602,9 +608,9 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
         <div className="chip-row">
           {(
             [
-              ["all", `Todos (${courses.length})`],
-              ["w", `Brancas (${courses.filter((c) => c.color === "w").length})`],
-              ["b", `Pretas (${courses.filter((c) => c.color === "b").length})`],
+              ["all", `${tr("Todos", "All")} (${courses.length})`],
+              ["w", `${tr("Brancas", "White")} (${courses.filter((c) => c.color === "w").length})`],
+              ["b", `${tr("Pretas", "Black")} (${courses.filter((c) => c.color === "b").length})`],
             ] as const
           ).map(([val, lbl]) => (
             <button
@@ -621,7 +627,7 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
       {/* Saved Opening Courses List */}
       {loadingCourses ? (
         <div className="card-panel" style={{ textAlign: "center", padding: 24, color: "var(--text-muted)" }}>
-          Carregando repertórios...
+          {tr("Carregando repertórios...", "Loading repertoires...")}
         </div>
       ) : filteredCourses.length === 0 ? (
         <div
@@ -638,10 +644,13 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
         >
           <BookOpen size={26} style={{ opacity: 0.45 }} />
           <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-secondary)" }}>
-            Nenhum repertório salvo ainda
+            {tr("Nenhum repertório salvo ainda", "No saved repertoires yet")}
           </div>
           <div style={{ fontSize: 11.5, maxWidth: 380, lineHeight: 1.5 }}>
-            Importe um arquivo PGN com suas linhas de abertura (ex: arquivos PGN ou estudos do Lichess), ou salve a partida aberta agora para começar a treinar com <strong>Repetição Espaçada (SRS)</strong>!
+            {tr(
+              "Importe um arquivo PGN com suas linhas de abertura ou salve a partida aberta agora para começar a treinar com Repetição Espaçada (SRS)!",
+              "Import a PGN file with your opening lines or save the current tab to start training with Spaced Repetition (SRS)!"
+            )}
           </div>
         </div>
       ) : (
@@ -658,26 +667,26 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
                     <span
                       className="player-dot"
                       style={{ background: c.color === "w" ? "#f8fafc" : "#1e293b" }}
-                      title={c.color === "w" ? "Repertório de Brancas" : "Repertório de Pretas"}
+                      title={c.color === "w" ? tr("Repertório de Brancas", "White Repertoire") : tr("Repertório de Pretas", "Black Repertoire")}
                     />
                     <strong style={{ fontSize: 13.5 }}>{c.name}</strong>
                     <span className="pill-tag" style={{ cursor: "default", fontSize: 10.5 }}>
-                      {c.lineCount} linha(s) · {c.stats.total} posições
+                      {c.lineCount} {tr("linha(s)", "line(s)")} · {c.stats.total} {tr("posições", "positions")}
                     </span>
                   </div>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 11 }}>
                     <span style={{ color: "#a78bfa", fontWeight: 600 }}>
-                      {c.stats.dueCount} p/ revisar hoje
+                      {c.stats.dueCount} {tr("p/ revisar hoje", "due today")}
                     </span>
                     <span style={{ color: "var(--text-muted)" }}>·</span>
-                    <span style={{ color: "#4ade80" }}>{c.stats.masteredCount} dominadas</span>
+                    <span style={{ color: "#4ade80" }}>{c.stats.masteredCount} {tr("dominadas", "mastered")}</span>
                     <span style={{ color: "var(--text-muted)" }}>·</span>
-                    <span style={{ color: "var(--text-secondary)" }}>{c.stats.newCount} novas</span>
+                    <span style={{ color: "var(--text-secondary)" }}>{c.stats.newCount} {tr("novas", "new")}</span>
                     {c.stats.weakCount > 0 && (
                       <>
                         <span style={{ color: "var(--text-muted)" }}>·</span>
                         <span style={{ color: "#f87171", fontWeight: 600 }}>
-                          {c.stats.weakCount} ponto(s) fraco(s)
+                          {c.stats.weakCount} {tr("ponto(s) fraco(s)", "weak spot(s)")}
                         </span>
                       </>
                     )}
@@ -706,23 +715,23 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
                   <button
                     className="btn btn-sm btn-primary"
                     onClick={() => void onStartCourse(c.id, "review", maxFullMoves)}
-                    title="Repetição Espaçada (SRS): foca nas posições vencidas hoje e nos seus erros"
+                    title={tr("Repetição Espaçada (SRS): foca nas posições vencidas hoje e nos seus erros", "Spaced Repetition (SRS): focuses on due positions and mistakes")}
                   >
-                    <Target size={12} /> Revisar ({c.stats.dueCount})
+                    <Target size={12} /> {tr("Revisar", "Review")} ({c.stats.dueCount})
                   </button>
                   <button
                     className="btn btn-sm btn-blue"
                     onClick={() => void onStartCourse(c.id, "learn", maxFullMoves)}
-                    title="Aprender linhas novas passo a passo com seta guia na 1ª vez"
+                    title={tr("Aprender linhas novas passo a passo com seta guia na 1ª vez", "Learn new lines step-by-step with guide arrow on first try")}
                   >
-                    <Sparkles size={12} /> Aprender
+                    <Sparkles size={12} /> {tr("Aprender", "Learn")}
                   </button>
                   <button
                     className="btn btn-sm"
                     onClick={() => void onStartCourse(c.id, "drill", maxFullMoves)}
-                    title="Praticar todas as linhas do repertório em sequência"
+                    title={tr("Praticar todas as linhas do repertório em sequência", "Drill all lines in sequence")}
                   >
-                    <Play size={11} /> Praticar Tudo
+                    <Play size={11} /> {tr("Praticar Tudo", "Practice All")}
                   </button>
                 </div>
 
@@ -734,26 +743,26 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
                       setFormPgn("");
                       setShowCreateMode("merge");
                     }}
-                    title="Mesclar mais linhas PGN dentro deste repertório"
+                    title={tr("Mesclar mais linhas PGN dentro deste repertório", "Merge more PGN lines into this repertoire")}
                   >
                     <Plus size={12} /> PGN
                   </button>
                   <button
                     className="btn btn-sm btn-ghost"
                     onClick={() => void onOpenCourseInEditor(c.id)}
-                    title="Abrir a árvore completa deste repertório na aba Notação para editar/comentar"
+                    title={tr("Abrir a árvore completa deste repertório na aba Notação para editar/comentar", "Open full repertoire tree in Analysis tab to edit/comment")}
                   >
                     <BookOpen size={12} />
                   </button>
                   <button
                     className="btn btn-sm btn-ghost"
                     onClick={async () => {
-                      if (!window.confirm(`Zerar todo o progresso de revisão de "${c.name}"?`)) return;
+                      if (!window.confirm(tr(`Zerar todo o progresso de revisão de "${c.name}"?`, `Reset all review progress for "${c.name}"?`))) return;
                       await api.resetRepertoireProgress(c.id);
                       await onRefreshCourses();
-                      onNotify("Progresso zerado.");
+                      onNotify(tr("Progresso zerado.", "Progress reset."));
                     }}
-                    title="Zerar progresso SRS deste repertório"
+                    title={tr("Zerar progresso SRS deste repertório", "Reset SRS progress")}
                   >
                     <RotateCcw size={12} />
                   </button>
@@ -761,12 +770,12 @@ export const OpeningTrainerPanel: React.FC<OpeningTrainerPanelProps> = ({
                     className="btn btn-sm btn-ghost"
                     style={{ color: "var(--danger)" }}
                     onClick={async () => {
-                      if (!window.confirm(`Excluir o repertório "${c.name}" permanentemente?`)) return;
+                      if (!window.confirm(tr(`Excluir o repertório "${c.name}" permanentemente?`, `Permanently delete repertoire "${c.name}"?`))) return;
                       await api.deleteRepertoire(c.id);
                       await onRefreshCourses();
-                      onNotify("Repertório excluído.");
+                      onNotify(tr("Repertório excluído.", "Repertoire deleted."));
                     }}
-                    title="Excluir repertório"
+                    title={tr("Excluir repertório", "Delete repertoire")}
                   >
                     <Trash2 size={12} />
                   </button>

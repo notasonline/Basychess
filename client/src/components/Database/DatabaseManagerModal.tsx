@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { DatabaseInfo } from "@basychess/shared";
 import { api } from "../../services/api";
+import { useI18n } from "../../i18n";
 
 interface DatabaseManagerModalProps {
   databases: DatabaseInfo[];
@@ -39,6 +40,7 @@ export const DatabaseManagerModal: React.FC<DatabaseManagerModalProps> = ({
   onClose,
   onNotify,
 }) => {
+  const { isEn, tr } = useI18n();
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -141,7 +143,7 @@ export const DatabaseManagerModal: React.FC<DatabaseManagerModalProps> = ({
       <div className="modal-card" style={{ maxWidth: 800 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h3 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Database size={17} /> Gerenciador de Bases de Dados
+            <Database size={17} /> {tr("Gerenciador de Bases de Dados", "Database Manager")}
             {engineStatus?.available && (
               <span
                 className="pill-tag"
@@ -155,7 +157,7 @@ export const DatabaseManagerModal: React.FC<DatabaseManagerModalProps> = ({
                   fontSize: 11,
                 }}
               >
-                <Cpu size={12} /> Motor Nativo C++20 ({engineStatus.threads} threads)
+                <Cpu size={12} /> {tr("Motor Nativo C++20", "Native C++20 Core")} ({engineStatus.threads} threads)
               </span>
             )}
           </h3>
@@ -167,24 +169,29 @@ export const DatabaseManagerModal: React.FC<DatabaseManagerModalProps> = ({
         <div className="modal-body">
           {/* Create new DB */}
           <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <strong style={{ fontSize: 12.5 }}>Criar Nova Base de Dados (C++20 .bc4)</strong>
+            <strong style={{ fontSize: 12.5 }}>
+              {tr("Criar Nova Base de Dados (C++20 .bc4)", "Create New Database (C++20 .bc4)")}
+            </strong>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               <input
                 type="text"
-                placeholder="Nome da base (ex: MegaBase, Meu Repertório, Torneios 2026)"
+                placeholder={tr(
+                  "Nome da base (ex: MegaBase, Meu Repertório, Torneios 2026)",
+                  "Database name (e.g., MegaBase, My Repertoire, Tournaments 2026)"
+                )}
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 style={{ flex: 2, minWidth: 180 }}
               />
               <input
                 type="text"
-                placeholder="Descrição (opcional)"
+                placeholder={tr("Descrição (opcional)", "Description (optional)")}
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
                 style={{ flex: 2, minWidth: 160 }}
               />
               <button className="btn btn-primary" onClick={handleCreate} disabled={!newName.trim()}>
-                <Plus size={14} /> Criar Base
+                <Plus size={14} /> {tr("Criar Base", "Create DB")}
               </button>
             </div>
           </div>
@@ -193,7 +200,10 @@ export const DatabaseManagerModal: React.FC<DatabaseManagerModalProps> = ({
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {databases.length === 0 ? (
               <div className="card-panel" style={{ textAlign: "center", padding: 24, color: "var(--text-muted)" }}>
-                Nenhuma base de dados cadastrada. Crie uma nova base acima ou importe um arquivo PGN.
+                {tr(
+                  "Nenhuma base de dados cadastrada. Crie uma nova base acima ou importe um arquivo PGN.",
+                  "No databases yet. Create one above or import a PGN file."
+                )}
               </div>
             ) : (
               databases.map((db) => {
@@ -224,14 +234,14 @@ export const DatabaseManagerModal: React.FC<DatabaseManagerModalProps> = ({
                           type="text"
                           value={editDesc}
                           onChange={(e) => setEditDesc(e.target.value)}
-                          placeholder="Descrição"
+                          placeholder={tr("Descrição", "Description")}
                           style={{ flex: 2 }}
                         />
                         <button className="btn btn-sm btn-primary" onClick={() => handleRename(db.id)}>
-                          <Check size={13} /> Salvar
+                          <Check size={13} /> {tr("Salvar", "Save")}
                         </button>
                         <button className="btn btn-sm" onClick={() => setEditingId(null)}>
-                          Cancelar
+                          {tr("Cancelar", "Cancel")}
                         </button>
                       </div>
                     ) : (
@@ -240,7 +250,8 @@ export const DatabaseManagerModal: React.FC<DatabaseManagerModalProps> = ({
                           <div style={{ fontWeight: 700, fontSize: 13.5, display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
                             {db.name}
                             <span className="pill-tag" style={{ cursor: "default" }}>
-                              {db.gameCount.toLocaleString("pt-BR")} {db.gameCount === 1 ? "partida" : "partidas"}
+                              {db.gameCount.toLocaleString(isEn ? "en-US" : "pt-BR")}{" "}
+                              {db.gameCount === 1 ? tr("partida", "game") : tr("partidas", "games")}
                             </span>
                             <span
                               className="pill-tag"
@@ -260,7 +271,7 @@ export const DatabaseManagerModal: React.FC<DatabaseManagerModalProps> = ({
                             )}
                             {isActive && (
                               <span style={{ fontSize: 11, color: "var(--accent)", fontWeight: 700 }}>
-                                ● Ativa
+                                ● {tr("Ativa", "Active")}
                               </span>
                             )}
                           </div>
@@ -283,12 +294,12 @@ export const DatabaseManagerModal: React.FC<DatabaseManagerModalProps> = ({
                                 onClose();
                               }}
                             >
-                              Abrir
+                              {tr("Abrir", "Open")}
                             </button>
                           )}
                           <button
                             className="btn btn-sm"
-                            title="Renomear base"
+                            title={tr("Renomear base", "Rename database")}
                             onClick={() => {
                               setEditingId(db.id);
                               setEditName(db.name);
@@ -299,14 +310,17 @@ export const DatabaseManagerModal: React.FC<DatabaseManagerModalProps> = ({
                           </button>
                           <button
                             className="btn btn-sm"
-                            title="Exportar PGN completo desta base"
+                            title={tr("Exportar PGN completo desta base", "Export full PGN of this database")}
                             onClick={() => api.exportGames({ databaseId: db.id }, "pgn")}
                           >
                             <Download size={12} /> PGN
                           </button>
                           <button
                             className="btn btn-sm"
-                            title="Backup completo (.basy.zip) preservando relatórios, gráficos, comentários e variantes"
+                            title={tr(
+                              "Backup completo (.basy.zip) preservando relatórios, gráficos, comentários e variantes",
+                              "Full backup (.basy.zip) preserving reports, charts, comments, and variations"
+                            )}
                             onClick={() =>
                               api.downloadDatabaseBackup(db.id, db.name).catch((e) => onNotify(e.message))
                             }
@@ -315,17 +329,17 @@ export const DatabaseManagerModal: React.FC<DatabaseManagerModalProps> = ({
                           </button>
                           <button
                             className="btn btn-sm"
-                            title="Mostrar pasta da base no Windows Explorer"
+                            title={tr("Mostrar pasta da base no gerenciador de arquivos", "Reveal database folder")}
                             onClick={() => handleReveal(db)}
                           >
                             <FolderOpen size={12} />
                           </button>
                           <button
                             className="btn btn-sm btn-danger"
-                            title="Excluir esta base de dados permanentemente"
+                            title={tr("Excluir esta base de dados permanentemente", "Permanently delete this database")}
                             onClick={() => handleDelete(db)}
                           >
-                            <Trash2 size={12} /> Excluir
+                            <Trash2 size={12} /> {tr("Excluir", "Delete")}
                           </button>
                         </div>
                       </div>
@@ -343,9 +357,12 @@ export const DatabaseManagerModal: React.FC<DatabaseManagerModalProps> = ({
               className="btn btn-sm"
               disabled={compacting}
               onClick={handleCompact}
-              title="Remove registros marcados como excluídos nas bases .bc4 para recuperar espaço no disco"
+              title={tr(
+                "Remove registros marcados como excluídos nas bases .bc4 para recuperar espaço no disco",
+                "Remove deleted records from .bc4 databases to reclaim disk space"
+              )}
             >
-              {compacting ? "Compactando disco..." : "Compactar Espaço em Disco"}
+              {compacting ? tr("Compactando disco...", "Compacting disk...") : tr("Compactar Espaço em Disco", "Compact Disk Space")}
             </button>
             <input
               ref={backupInputRef}
@@ -358,13 +375,16 @@ export const DatabaseManagerModal: React.FC<DatabaseManagerModalProps> = ({
               className="btn btn-sm"
               disabled={restoring}
               onClick={() => backupInputRef.current?.click()}
-              title="Restaurar uma base salva em formato .basy.zip (com relatórios e gráficos inclusos)"
+              title={tr(
+                "Restaurar uma base salva em formato .basy.zip (com relatórios e gráficos inclusos)",
+                "Restore a database saved as .basy.zip (including reports and charts)"
+              )}
             >
-              <Upload size={12} /> {restoring ? "Restaurando..." : "Restaurar Backup (.zip)"}
+              <Upload size={12} /> {restoring ? tr("Restaurando...", "Restoring...") : tr("Restaurar Backup (.zip)", "Restore Backup (.zip)")}
             </button>
           </div>
           <button className="btn btn-primary" onClick={onClose}>
-            Fechar
+            {tr("Fechar", "Close")}
           </button>
         </div>
       </div>

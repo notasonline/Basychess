@@ -11,6 +11,7 @@ import {
   formatShortcutLabel,
   resolveShortcuts,
 } from "../../services/shortcuts";
+import { useI18n } from "../../i18n";
 
 interface ShortcutsModalProps {
   shortcuts?: Partial<KeyboardShortcuts>;
@@ -18,10 +19,10 @@ interface ShortcutsModalProps {
   onClose: () => void;
 }
 
-const GROUPS: Array<"Navegação e Tabuleiro" | "Anotação e Edição" | "Engine e Treino"> = [
-  "Navegação e Tabuleiro",
-  "Anotação e Edição",
-  "Engine e Treino",
+const GROUPS: Array<{ key: "Navegação e Tabuleiro" | "Anotação e Edição" | "Engine e Treino"; labelEn: string }> = [
+  { key: "Navegação e Tabuleiro", labelEn: "Navigation and Board" },
+  { key: "Anotação e Edição", labelEn: "Annotation and Editing" },
+  { key: "Engine e Treino", labelEn: "Engine and Training" },
 ];
 
 export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
@@ -29,6 +30,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
   onSave,
   onClose,
 }) => {
+  const { isEn, tr } = useI18n();
   const resolved = useMemo(() => resolveShortcuts(shortcuts), [shortcuts]);
   const [recordingAction, setRecordingAction] = useState<ShortcutAction | null>(null);
 
@@ -83,7 +85,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
         <div className="modal-header">
           <h3>
             <Keyboard size={17} style={{ color: "#8b6df7" }} />
-            Atalhos de Teclado
+            {tr("Atalhos de Teclado", "Keyboard Shortcuts")}
           </h3>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <button
@@ -92,9 +94,9 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
                 setRecordingAction(null);
                 onSave({ ...DEFAULT_KEYBOARD_SHORTCUTS });
               }}
-              title="Voltar todos os atalhos para a configuração padrão"
+              title={tr("Voltar todos os atalhos para a configuração padrão", "Reset all shortcuts to defaults")}
             >
-              <RotateCcw size={12} /> Restaurar Padrões
+              <RotateCcw size={12} /> {tr("Restaurar Padrões", "Reset Defaults")}
             </button>
             <button className="btn btn-icon btn-ghost" onClick={onClose}>
               <X size={16} />
@@ -104,7 +106,11 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
 
         <div className="modal-body" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-            Clique em qualquer tecla abaixo para personalizar o atalho. Pressione <strong>Esc</strong> para cancelar a gravação.
+            {isEn ? (
+              <>Click any key below to customize the shortcut. Press <strong>Esc</strong> to cancel recording.</>
+            ) : (
+              <>Clique em qualquer tecla abaixo para personalizar o atalho. Pressione <strong>Esc</strong> para cancelar a gravação.</>
+            )}
           </div>
 
           {duplicateKeys.size > 0 && (
@@ -121,16 +127,20 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
                 padding: "7px 10px",
               }}
             >
-              <AlertTriangle size={14} /> Existem atalhos duplicados destacados em amarelo. Ajuste um deles para evitar conflitos.
+              <AlertTriangle size={14} />{" "}
+              {tr(
+                "Existem atalhos duplicados destacados em amarelo. Ajuste um deles para evitar conflitos.",
+                "Duplicate shortcuts are highlighted in yellow. Change one to avoid conflicts."
+              )}
             </div>
           )}
 
           {GROUPS.map((group) => {
-            const items = SHORTCUT_META_LIST.filter((m) => m.group === group);
+            const items = SHORTCUT_META_LIST.filter((m) => m.group === group.key);
             return (
-              <div key={group} className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div key={group.key} className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <div style={{ fontSize: 11, fontWeight: 800, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                  {group}
+                  {isEn ? group.labelEn : group.key}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   {items.map((item) => {
@@ -151,8 +161,8 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
                         }}
                       >
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 12.5, fontWeight: 600 }}>{item.label}</div>
-                          <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{item.description}</div>
+                          <div style={{ fontSize: 12.5, fontWeight: 600 }}>{isEn ? item.labelEn : item.label}</div>
+                          <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{isEn ? item.descriptionEn : item.description}</div>
                         </div>
 
                         <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
@@ -167,9 +177,9 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
                               borderColor: isDup && !isRec ? "#f59e0b" : undefined,
                               color: isDup && !isRec ? "#fbbf24" : undefined,
                             }}
-                            title="Clique e pressione a nova tecla desejada"
+                            title={tr("Clique e pressione a nova tecla desejada", "Click and press the desired key")}
                           >
-                            {isRec ? "Pressione tecla..." : formatShortcutLabel(binding)}
+                            {isRec ? tr("Pressione tecla...", "Press key...") : formatShortcutLabel(binding)}
                           </button>
 
                           {binding !== DEFAULT_KEYBOARD_SHORTCUTS[item.action] && (
@@ -182,7 +192,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
                                   [item.action]: DEFAULT_KEYBOARD_SHORTCUTS[item.action],
                                 })
                               }
-                              title={`Voltar padrão (${formatShortcutLabel(DEFAULT_KEYBOARD_SHORTCUTS[item.action])})`}
+                              title={`${tr("Voltar padrão", "Reset default")} (${formatShortcutLabel(DEFAULT_KEYBOARD_SHORTCUTS[item.action])})`}
                             >
                               <RotateCcw size={12} />
                             </button>
@@ -199,15 +209,15 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
           {/* Fixed contextual shortcuts reference */}
           <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 5 }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-              Atalhos Contextuais (Fixos)
+              {tr("Atalhos Contextuais (Fixos)", "Contextual Shortcuts (Fixed)")}
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, fontSize: 11.5, color: "var(--text-secondary)" }}>
-              <div><strong>Roda do mouse</strong> — Avançar / voltar lances no tabuleiro</div>
-              <div><strong>Botão direito (tabuleiro)</strong> — Desenhar seta ou círculo</div>
-              <div><strong>↑ / ↓ / Enter / 1–9</strong> — Escolher variante no seletor</div>
-              <div><strong>Ctrl + Enter</strong> — Manter comentário na caixa rápida</div>
-              <div><strong>Esc</strong> — Fechar diálogos ou sair do Modo Foco</div>
-              <div><strong>Botão direito (lance)</strong> — Menu de edição do lance</div>
+              <div><strong>{tr("Roda do mouse", "Mouse wheel")}</strong> — {tr("Avançar / voltar lances no tabuleiro", "Step forward / back on board")}</div>
+              <div><strong>{tr("Botão direito (tabuleiro)", "Right-click (board)")}</strong> — {tr("Desenhar seta ou círculo", "Draw arrow or circle")}</div>
+              <div><strong>↑ / ↓ / Enter / 1–9</strong> — {tr("Escolher variante no seletor", "Pick variation in chooser")}</div>
+              <div><strong>Ctrl + Enter</strong> — {tr("Manter comentário na caixa rápida", "Save comment in quick dialog")}</div>
+              <div><strong>Esc</strong> — {tr("Fechar diálogos ou sair do Modo Foco", "Close dialogs or exit Focus Mode")}</div>
+              <div><strong>{tr("Botão direito (lance)", "Right-click (move)")}</strong> — {tr("Menu de edição do lance", "Move edit context menu")}</div>
             </div>
           </div>
         </div>

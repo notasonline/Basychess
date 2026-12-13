@@ -25,6 +25,7 @@ import type {
   PublicDownloadRequest,
 } from "@basychess/shared";
 import { api } from "../../services/api";
+import { useI18n } from "../../i18n";
 
 interface PublicDatabasesModalProps {
   databases: DatabaseInfo[];
@@ -46,12 +47,11 @@ function formatBytes(bytes: number): string {
   return `${bytes} B`;
 }
 
-function formatMonthPt(ym: string): string {
+function formatMonthLabel(ym: string, isEn: boolean): string {
   const [y, m] = ym.split("-");
-  const names = [
-    "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
-    "Jul", "Ago", "Set", "Out", "Nov", "Dez",
-  ];
+  const names = isEn
+    ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    : ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
   const idx = Number(m) - 1;
   return idx >= 0 && idx < 12 ? `${names[idx]}/${y}` : ym;
 }
@@ -65,6 +65,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
   onOpenImportModal,
   onNotify,
 }) => {
+  const { isEn, tr } = useI18n();
   const [tab, setTab] = useState<CatalogTab>("twic");
   const [catalog, setCatalog] = useState<PublicCatalogResponse | null>(null);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
@@ -244,22 +245,22 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
         <div className="modal-header">
           <h3 style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <CloudDownload size={17} style={{ color: "var(--accent)" }} />
-            Catálogo de Bases Públicas de Xadrez
+            {tr("Catálogo de Bases Públicas de Xadrez", "Public Chess Databases Catalog")}
           </h3>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <button
               className="btn btn-sm btn-ghost"
               disabled={loadingCatalog || isJobRunning}
               onClick={() => void loadCatalog(true)}
-              title="Atualizar lista de edições TWIC, Lichess Elite e Torneios"
+              title={tr("Atualizar lista de edições TWIC, Lichess Elite e Torneios", "Refresh TWIC issues, Lichess Elite, and Broadcasts")}
             >
-              <RefreshCw size={12} /> Atualizar
+              <RefreshCw size={12} /> {tr("Atualizar", "Refresh")}
             </button>
             <button
               className="btn btn-icon btn-ghost"
               onClick={() => {
                 if (isJobRunning) {
-                  onNotify("Aguarde ou cancele o download em andamento antes de fechar.");
+                  onNotify(tr("Aguarde ou cancele o download em andamento antes de fechar.", "Wait or cancel the active download before closing."));
                   return;
                 }
                 onClose();
@@ -278,14 +279,14 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
               className={`btn btn-sm ${tab === "twic" ? "btn-primary" : ""}`}
               onClick={() => setTab("twic")}
             >
-              <Newspaper size={13} /> TWIC Semanal (OTB)
+              <Newspaper size={13} /> {tr("TWIC Semanal (OTB)", "Weekly TWIC (OTB)")}
             </button>
             <button
               type="button"
               className={`btn btn-sm ${tab === "legends" ? "btn-primary" : ""}`}
               onClick={() => setTab("legends")}
             >
-              <Crown size={13} /> Lendas e Campeões
+              <Crown size={13} /> {tr("Lendas e Campeões", "Legends & Champions")}
             </button>
             <button
               type="button"
@@ -299,14 +300,14 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
               className={`btn btn-sm ${tab === "broadcasts" ? "btn-primary" : ""}`}
               onClick={() => setTab("broadcasts")}
             >
-              <Trophy size={13} /> Torneios Recentes
+              <Trophy size={13} /> {tr("Torneios Recentes", "Recent Tournaments")}
             </button>
             <button
               type="button"
               className={`btn btn-sm ${tab === "external" ? "btn-primary" : ""}`}
               onClick={() => setTab("external")}
             >
-              <HardDrive size={13} /> MegaBases Externas
+              <HardDrive size={13} /> {tr("MegaBases Externas", "External MegaBases")}
             </button>
           </div>
 
@@ -325,14 +326,16 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
             >
               <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                 <Database size={13} style={{ color: "var(--accent)" }} />
-                <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>Destino:</span>
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
+                  {tr("Destino:", "Target:")}
+                </span>
                 <button
                   type="button"
                   className={`pill-tag ${targetMode === "new" ? "active" : ""}`}
                   disabled={isJobRunning}
                   onClick={() => setTargetMode("new")}
                 >
-                  Criar nova base
+                  {tr("Criar nova base", "Create new DB")}
                 </button>
                 <button
                   type="button"
@@ -343,7 +346,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                     if (!targetDatabaseId && databases[0]) setTargetDatabaseId(databases[0].id);
                   }}
                 >
-                  Adicionar a base existente
+                  {tr("Adicionar a base existente", "Append to existing DB")}
                 </button>
                 {targetMode === "existing" && databases.length > 0 && (
                   <select
@@ -354,7 +357,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                   >
                     {databases.map((db) => (
                       <option key={db.id} value={db.id}>
-                        {db.name} ({db.gameCount.toLocaleString("pt-BR")})
+                        {db.name} ({db.gameCount.toLocaleString(isEn ? "en-US" : "pt-BR")})
                       </option>
                     ))}
                   </select>
@@ -364,7 +367,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
               <label
                 className={`pill-tag ${skipDuplicates ? "active" : ""}`}
                 style={{ fontSize: 11, cursor: "pointer" }}
-                title="Evita duplicar partidas já existentes na base de destino"
+                title={tr("Evita duplicar partidas já existentes na base de destino", "Avoid duplicating games already present in destination DB")}
               >
                 <input
                   type="checkbox"
@@ -373,7 +376,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                   onChange={(e) => setSkipDuplicates(e.target.checked)}
                   style={{ marginRight: 5 }}
                 />
-                Ignorar duplicadas
+                {tr("Ignorar duplicadas", "Skip duplicates")}
               </label>
             </div>
           )}
@@ -412,11 +415,11 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
 
                 {isJobRunning ? (
                   <button className="btn btn-sm btn-danger" onClick={handleCancelJob}>
-                    Cancelar
+                    {tr("Cancelar", "Cancel")}
                   </button>
                 ) : (
                   <button className="btn btn-sm btn-ghost" onClick={() => setActiveJob(null)}>
-                    Fechar aviso
+                    {tr("Fechar aviso", "Dismiss")}
                   </button>
                 )}
               </div>
@@ -459,13 +462,13 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                       {activeJob.status === "downloading"
                         ? activeJob.totalBytes > 0
                           ? `${formatBytes(activeJob.downloadedBytes)} / ${formatBytes(activeJob.totalBytes)} (${dlPct}%)`
-                          : `${formatBytes(activeJob.downloadedBytes)} baixados`
+                          : `${formatBytes(activeJob.downloadedBytes)} ${tr("baixados", "downloaded")}`
                         : activeJob.status === "extracting"
-                        ? "Descompactando PGN temporário..."
-                        : `Partidas importadas: ${activeJob.importedGames.toLocaleString("pt-BR")}`}
+                        ? tr("Descompactando PGN temporário...", "Extracting temporary PGN...")
+                        : `${tr("Partidas importadas:", "Games imported:")} ${activeJob.importedGames.toLocaleString(isEn ? "en-US" : "pt-BR")}`}
                     </span>
                     <span>
-                      Etapa {activeJob.currentStep}/{activeJob.totalSteps} · temporários serão apagados ao fim
+                      {tr("Etapa", "Step")} {activeJob.currentStep}/{activeJob.totalSteps} · {tr("temporários serão apagados ao fim", "temp files auto-deleted at end")}
                     </span>
                   </div>
                 </>
@@ -476,7 +479,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
           {/* Main Tab Content */}
           {loadingCatalog && !catalog ? (
             <div className="card-panel" style={{ textAlign: "center", padding: 32, color: "var(--text-muted)" }}>
-              Consultando edições mais recentes (TWIC, Lichess Elite e Torneios Oficiais)...
+              {tr("Consultando edições mais recentes (TWIC, Lichess Elite e Torneios Oficiais)...", "Fetching latest issues (TWIC, Lichess Elite, and Official Broadcasts)...")}
             </div>
           ) : catalogError && !catalog ? (
             <div className="card-panel" style={{ color: "var(--danger)" }}>
@@ -488,9 +491,13 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
               {tab === "twic" && catalog && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <div className="card-panel" style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>
-                    <strong>The Week in Chess (TWIC)</strong> reúne toda semana os principais torneios presenciais (OTB) do mundo (~2.500 a 4.000 partidas por semana). Ideal para manter sua MegaBase sempre atualizada!
+                    <strong>The Week in Chess (TWIC)</strong>{" "}
+                    {tr(
+                      "reúne toda semana os principais torneios presenciais (OTB) do mundo (~2.500 a 4.000 partidas por semana). Ideal para manter sua MegaBase sempre atualizada!",
+                      "collects the world's top over-the-board (OTB) tournaments every week (~2,500–4,000 games/week). Ideal for keeping your MegaBase up to date!"
+                    )}
                     <div style={{ marginTop: 4, fontSize: 11.5 }}>
-                      Edição mais recente detectada:{" "}
+                      {tr("Edição mais recente detectada:", "Latest detected issue:")}{" "}
                       <strong className="mono" style={{ color: "var(--accent)" }}>
                         TWIC #{catalog.twic.latestIssue}
                       </strong>
@@ -500,20 +507,29 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8 }}>
                     {[
                       {
-                        title: "Última Semana",
-                        subtitle: `Edição #${catalog.twic.latestIssue} (~3 mil partidas · ~2,5 MB)`,
+                        title: tr("Última Semana", "Latest Week"),
+                        subtitle: tr(
+                          `Edição #${catalog.twic.latestIssue} (~3 mil partidas · ~2,5 MB)`,
+                          `Issue #${catalog.twic.latestIssue} (~3k games · ~2.5 MB)`
+                        ),
                         issues: [catalog.twic.latestIssue],
                         label: `TWIC #${catalog.twic.latestIssue}`,
                       },
                       {
-                        title: "Últimas 4 Semanas (1 mês)",
-                        subtitle: `Edições #${catalog.twic.latestIssue - 3} a #${catalog.twic.latestIssue} (~12 mil partidas · ~10 MB)`,
+                        title: tr("Últimas 4 Semanas (1 mês)", "Last 4 Weeks (1 month)"),
+                        subtitle: tr(
+                          `Edições #${catalog.twic.latestIssue - 3} a #${catalog.twic.latestIssue} (~12 mil partidas · ~10 MB)`,
+                          `Issues #${catalog.twic.latestIssue - 3} to #${catalog.twic.latestIssue} (~12k games · ~10 MB)`
+                        ),
                         issues: Array.from({ length: 4 }, (_, i) => catalog.twic.latestIssue - 3 + i),
                         label: `TWIC #${catalog.twic.latestIssue - 3}–${catalog.twic.latestIssue}`,
                       },
                       {
-                        title: "Últimas 12 Semanas (Trimestre)",
-                        subtitle: `Edições #${catalog.twic.latestIssue - 11} a #${catalog.twic.latestIssue} (~35 mil partidas · ~30 MB)`,
+                        title: tr("Últimas 12 Semanas (Trimestre)", "Last 12 Weeks (Quarter)"),
+                        subtitle: tr(
+                          `Edições #${catalog.twic.latestIssue - 11} a #${catalog.twic.latestIssue} (~35 mil partidas · ~30 MB)`,
+                          `Issues #${catalog.twic.latestIssue - 11} to #${catalog.twic.latestIssue} (~35k games · ~30 MB)`
+                        ),
                         issues: Array.from({ length: 12 }, (_, i) => catalog.twic.latestIssue - 11 + i),
                         label: `TWIC #${catalog.twic.latestIssue - 11}–${catalog.twic.latestIssue}`,
                       },
@@ -540,7 +556,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                             })
                           }
                         >
-                          <CloudDownload size={13} /> Baixar e Importar
+                          <CloudDownload size={13} /> {tr("Baixar e Importar", "Download & Import")}
                         </button>
                       </div>
                     ))}
@@ -552,29 +568,31 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                     style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }}>
-                      <strong>Intervalo personalizado:</strong>
-                      <span>De #</span>
+                      <strong>{tr("Intervalo personalizado:", "Custom range:")}</strong>
+                      <span>{tr("De #", "From #")}</span>
                       <input
                         type="number"
                         value={twicFrom}
                         onChange={(e) => setTwicFrom(e.target.value)}
                         style={{ width: 78 }}
                       />
-                      <span>até #</span>
+                      <span>{tr("até #", "to #")}</span>
                       <input
                         type="number"
                         value={twicTo}
                         onChange={(e) => setTwicTo(e.target.value)}
                         style={{ width: 78 }}
                       />
-                      <span style={{ fontSize: 11, color: "var(--text-muted)" }}>(máx. 25 semanas por vez)</span>
+                      <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                        {tr("(máx. 25 semanas por vez)", "(max 25 weeks at once)")}
+                      </span>
                     </div>
                     <button
                       className="btn btn-sm"
                       disabled={isJobRunning}
                       onClick={handleTwicCustomDownload}
                     >
-                      <CloudDownload size={13} /> Baixar Intervalo
+                      <CloudDownload size={13} /> {tr("Baixar Intervalo", "Download Range")}
                     </button>
                   </div>
                 </div>
@@ -587,13 +605,13 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                     <Search size={14} style={{ color: "var(--text-muted)" }} />
                     <input
                       type="text"
-                      placeholder="Buscar campeão ou lenda (ex: Carlsen, Tal, Fischer, Kasparov, Gukesh)..."
+                      placeholder={tr("Buscar campeão ou lenda (ex: Carlsen, Tal, Fischer, Kasparov, Gukesh)...", "Search champion or legend (e.g., Carlsen, Tal, Fischer, Kasparov)...")}
                       value={legendQuery}
                       onChange={(e) => setLegendQuery(e.target.value)}
                       style={{ flex: 1 }}
                     />
                     <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                      {filteredLegends.length} coleções verificadas (PGN Mentor)
+                      {filteredLegends.length} {tr("coleções verificadas (PGN Mentor)", "verified collections (PGN Mentor)")}
                     </span>
                   </div>
 
@@ -639,7 +657,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                             })
                           }
                         >
-                          <CloudDownload size={12} /> Baixar Coleção
+                          <CloudDownload size={12} /> {tr("Baixar Coleção", "Download Collection")}
                         </button>
                       </div>
                     ))}
@@ -651,23 +669,27 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
               {tab === "elite" && catalog && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <div className="card-panel" style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.45 }}>
-                    <strong>Lichess Elite Database</strong> (<code>database.nikonoel.fr</code>) contém partidas avaliadas de jogadores <strong>2500+ contra 2300+</strong> (sem bullet). Cada mês traz entre 100 mil e 300 mil partidas de alto nível (~25–60 MB compactado).
+                    <strong>Lichess Elite Database</strong> (<code>database.nikonoel.fr</code>){" "}
+                    {tr(
+                      "contém partidas avaliadas de jogadores 2500+ contra 2300+ (sem bullet). Cada mês traz entre 100 mil e 300 mil partidas de alto nível (~25–60 MB compactado).",
+                      "contains rated games from 2500+ vs 2300+ players (no bullet). Each month includes 100k–300k high-level games (~25–60 MB compressed)."
+                    )}
                   </div>
 
                   {catalog.lichessEliteMonths.length === 0 ? (
                     <div className="card-panel" style={{ color: "var(--text-muted)", fontSize: 12 }}>
-                      Não foi possível obter a lista de meses no momento. Clique em <strong>Atualizar</strong> para tentar novamente.
+                      {tr("Não foi possível obter a lista de meses no momento. Clique em Atualizar para tentar novamente.", "Could not fetch month list right now. Click Refresh to try again.")}
                     </div>
                   ) : (
                     <>
                       <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                        <span style={{ fontSize: 11.5, color: "var(--text-muted)", fontWeight: 600 }}>Ano:</span>
+                        <span style={{ fontSize: 11.5, color: "var(--text-muted)", fontWeight: 600 }}>{tr("Ano:", "Year:")}</span>
                         <button
                           type="button"
                           className={`pill-tag ${eliteYear === "all" ? "active" : ""}`}
                           onClick={() => setEliteYear("all")}
                         >
-                          Todos ({catalog.lichessEliteMonths.length})
+                          {tr("Todos", "All")} ({catalog.lichessEliteMonths.length})
                         </button>
                         {eliteYears.map((yr) => (
                           <button
@@ -704,7 +726,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                             }}
                           >
                             <div>
-                              <div style={{ fontWeight: 700, fontSize: 12.5 }}>{formatMonthPt(m.month)}</div>
+                              <div style={{ fontWeight: 700, fontSize: 12.5 }}>{formatMonthLabel(m.month, isEn)}</div>
                               <div className="mono" style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
                                 {m.month}
                               </div>
@@ -720,7 +742,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                                 })
                               }
                             >
-                              <CloudDownload size={12} /> Baixar
+                              <CloudDownload size={12} /> {tr("Baixar", "Download")}
                             </button>
                           </div>
                         ))}
@@ -737,7 +759,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                     <Search size={14} style={{ color: "var(--text-muted)" }} />
                     <input
                       type="text"
-                      placeholder="Pesquisar torneio OTB (ex: Tata Steel, Candidates, FIDE, World, Brasil)..."
+                      placeholder={tr("Pesquisar torneio OTB (ex: Tata Steel, Candidates, FIDE, World, Brasil)...", "Search OTB tournament (e.g., Tata Steel, Candidates, FIDE, World)...")}
                       value={broadcastQuery}
                       onChange={(e) => setBroadcastQuery(e.target.value)}
                       onKeyDown={(e) => {
@@ -750,7 +772,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                       disabled={searchingBroadcasts}
                       onClick={() => void handleSearchBroadcasts()}
                     >
-                      {searchingBroadcasts ? "Buscando..." : "Buscar"}
+                      {searchingBroadcasts ? tr("Buscando...", "Searching...") : tr("Buscar", "Search")}
                     </button>
                     {broadcastResults !== null && (
                       <button
@@ -760,7 +782,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                           setBroadcastResults(null);
                         }}
                       >
-                        Recentes
+                        {tr("Recentes", "Recent")}
                       </button>
                     )}
                   </div>
@@ -777,7 +799,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                   >
                     {shownBroadcasts.length === 0 ? (
                       <div className="card-panel" style={{ textAlign: "center", color: "var(--text-muted)", padding: 20 }}>
-                        Nenhum torneio encontrado.
+                        {tr("Nenhum torneio encontrado.", "No tournaments found.")}
                       </div>
                     ) : (
                       shownBroadcasts.map((b) => (
@@ -806,7 +828,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                                     border: "1px solid rgba(244, 63, 94, 0.45)",
                                   }}
                                 >
-                                  AO VIVO
+                                  {tr("AO VIVO", "LIVE")}
                                 </span>
                               )}
                               <strong style={{ fontSize: 12.5 }}>{b.name}</strong>
@@ -839,7 +861,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                               rel="noreferrer"
                               className="btn btn-sm btn-ghost"
                               style={{ textDecoration: "none" }}
-                              title="Ver página do torneio no navegador"
+                              title={tr("Ver página do torneio no navegador", "Open tournament page in browser")}
                             >
                               <Globe size={12} />
                             </a>
@@ -854,7 +876,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                                 })
                               }
                             >
-                              <CloudDownload size={12} /> Baixar PGN
+                              <CloudDownload size={12} /> {tr("Baixar PGN", "Download PGN")}
                             </button>
                           </div>
                         </div>
@@ -868,7 +890,10 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
               {tab === "external" && catalog && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
                   <div className="card-panel" style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>
-                    MegaBases com milhões de partidas (vários GB) ficam hospedadas em servidores externos (Google Drive / SourceForge). Baixe o arquivo <code>.pgn</code> ou <code>.zip</code> no site oficial abaixo e importe direto no nosso motor C++20!
+                    {tr(
+                      "MegaBases com milhões de partidas (vários GB) ficam hospedadas em servidores externos (Google Drive / SourceForge). Baixe o arquivo .pgn ou .zip no site oficial abaixo e importe direto no nosso motor C++20!",
+                      "Multi-million game MegaBases (several GB) are hosted on external mirrors (Google Drive / SourceForge). Download the .pgn or .zip file below and import directly into our C++20 core!"
+                    )}
                   </div>
 
                   {catalog.externalMegaBases.map((mb) => (
@@ -900,7 +925,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                           className="btn btn-sm btn-primary"
                           style={{ textDecoration: "none" }}
                         >
-                          <ExternalLink size={12} /> Abrir Site Oficial
+                          <ExternalLink size={12} /> {tr("Abrir Site Oficial", "Open Official Site")}
                         </a>
                         <button
                           className="btn btn-sm"
@@ -909,7 +934,7 @@ export const PublicDatabasesModal: React.FC<PublicDatabasesModalProps> = ({
                             onOpenImportModal();
                           }}
                         >
-                          <Upload size={12} /> Já baixei → Importar
+                          <Upload size={12} /> {tr("Já baixei → Importar", "Already downloaded → Import")}
                         </button>
                       </div>
                     </div>
