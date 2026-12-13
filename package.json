@@ -1,8 +1,12 @@
 {
   "name": "basychess",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
-  "author": "BasyChess",
+  "author": {
+    "name": "BasyChess",
+    "email": "171579940+notasonline@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/notasonline/Basychess",
   "description": "BasyChess - Software desktop moderno de base de dados, repertório e análise de xadrez",
   "main": "electron/main.mjs",
   "workspaces": [
@@ -18,9 +22,9 @@
     "server": "node server/dist/index.js",
     "build:cpp": "g++ -O3 -std=c++20 -DNDEBUG -pthread -static -static-libgcc -static-libstdc++ native/basychess-core/main.cpp -o server/bin/basychess-core.exe",
     "build:cpp:linux": "g++ -O3 -std=c++20 -DNDEBUG -pthread native/basychess-core/main.cpp -o server/bin/basychess-core",
-    "build:exe": "npm run build && electron-builder --win portable",
-    "build:dist": "npm run build && electron-builder --win portable nsis",
-    "build:linux": "npm run build && electron-builder --linux AppImage deb"
+    "build:exe": "npm run build && electron-builder --win portable --publish never",
+    "build:dist": "npm run build && electron-builder --win portable nsis --publish never",
+    "build:linux": "npm run build && electron-builder --linux AppImage deb --publish never"
   },
   "dependencies": {
     "@basychess/shared": "*",
@@ -90,6 +94,7 @@
     "linux": {
       "icon": "electron/assets/icon.png",
       "category": "Game",
+      "maintainer": "BasyChess <171579940+notasonline@users.noreply.github.com>",
       "target": [
         {
           "target": "AppImage",

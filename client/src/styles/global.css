@@ -1,5 +1,6 @@
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg-app: #0d1117;
   --bg-surface: #151b23;
   --bg-panel: #151b23;
@@ -27,6 +28,7 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
   --bg-app: #eef2f6;
   --bg-surface: #ffffff;
   --bg-panel: #ffffff;
@@ -526,32 +528,25 @@ textarea:focus {
   flex-shrink: 0;
 }
 .studio-tabs::-webkit-scrollbar {
-  height: 0px;
-}
-.studio-tabs:hover {
-  scrollbar-width: thin;
-}
-.studio-tabs:hover::-webkit-scrollbar {
-  height: 4px;
-}
-.studio-tabs:hover::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.35);
-  border-radius: 4px;
+  display: none;
+  width: 0;
+  height: 0;
 }
 .studio-tab {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex: 1 0 auto;
   gap: 5px;
-  padding: 7px 9px;
+  padding: 7px 8px;
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 11.8px;
   font-weight: 600;
   border-bottom: 2px solid transparent;
   border-radius: 7px 7px 0 0;
   white-space: nowrap;
-  flex-shrink: 0;
   transition: color 0.14s, background 0.14s;
 }
 .studio-tab:hover {

@@ -548,7 +548,9 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
             style={{ fontWeight: 600 }}
           >
             {showHeaders ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            {tr("Metadados", "Metadata")} ({headers.White} vs {headers.Black})
+            {tr("Metadados", "Metadata")} (
+            {isEn && headers.White === "Brancas" ? "White" : headers.White} vs{" "}
+            {isEn && headers.Black === "Pretas" ? "Black" : headers.Black})
           </button>
 
           <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>

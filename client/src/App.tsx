@@ -5,10 +5,12 @@ import {
   BookMarked,
   BookOpen,
   Check,
+  CheckCircle2,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
   ChevronRight,
+  Circle,
   CloudDownload,
   Copy,
   Cpu,
@@ -64,6 +66,8 @@ import {
   RepertoireDrillMode,
   ReportSettings,
   STARTING_FEN,
+  StudyBookDetail,
+  StudyChapter,
   TrainingPositionItem,
   buildGameReport,
   classifyMoveNode,
@@ -339,7 +343,12 @@ export const App: React.FC = () => {
   } | null>(null);
   const [deletedGamesUndoStack, setDeletedGamesUndoStack] = useState<number[][]>([]);
   const [pendingReportGameId, setPendingReportGameId] = useState<number | null>(null);
-  const [activeStudyChapterId, setActiveStudyChapterId] = useState<string | null>(null);
+  const [activeStudySession, setActiveStudySession] = useState<{
+    study: StudyBookDetail;
+    chapterId: string;
+    tabId: string;
+  } | null>(null);
+  const activeStudyChapterId = activeStudySession?.chapterId || null;
 
   // Sync UI language with Electron native OS menu
   const appLang: "pt" | "en" = settings.language === "en" ? "en" : "pt";
@@ -2755,20 +2764,108 @@ export const App: React.FC = () => {
   );
 
   const topIsWhite = activeTab.flipped;
+  const localizeDefaultSide = (name?: string) => {
+    if (!isEn) return name;
+    if (name === "Brancas") return "White";
+    if (name === "Pretas") return "Black";
+    return name;
+  };
   const topPlayer = {
-    name: topIsWhite ? activeTab.headers.White : activeTab.headers.Black,
+    name: localizeDefaultSide(topIsWhite ? activeTab.headers.White : activeTab.headers.Black),
     elo: topIsWhite ? activeTab.headers.WhiteElo : activeTab.headers.BlackElo,
     title: topIsWhite ? activeTab.headers.WhiteTitle : activeTab.headers.BlackTitle,
     acc: topIsWhite ? activeTab.report?.whiteAccuracy : activeTab.report?.blackAccuracy,
     color: topIsWhite ? "#f8fafc" : "#1e293b",
   };
   const bottomPlayer = {
-    name: topIsWhite ? activeTab.headers.Black : activeTab.headers.White,
+    name: localizeDefaultSide(topIsWhite ? activeTab.headers.Black : activeTab.headers.White),
     elo: topIsWhite ? activeTab.headers.BlackElo : activeTab.headers.WhiteElo,
     title: topIsWhite ? activeTab.headers.BlackTitle : activeTab.headers.WhiteTitle,
     acc: topIsWhite ? activeTab.report?.blackAccuracy : activeTab.report?.whiteAccuracy,
     color: topIsWhite ? "#1e293b" : "#f8fafc",
   };
+
+  const openStudyChapter = useCallback(
+    (study: StudyBookDetail, chapter: StudyChapter, switchToNotation = true) => {
+      try {
+        const parsed = parsePgnGame(chapter.pgn);
+        const headers: GameHeaders = {
+          ...parsed.headers,
+          Event: `${study.name} — #${chapter.index}: ${chapter.title}`,
+        };
+        const tabNow = activeTabRef.current;
+        const reuseCurrentTab =
+          (tabNow.isFreeBoard &&
+            tabNow.gameId === null &&
+            tabNow.moveTree.children.length === 0 &&
+            !tabNow.dirty) ||
+          (activeStudySession !== null && activeStudySession.tabId === tabNow.tabId);
+
+        let targetTabId = tabNow.tabId;
+        if (reuseCurrentTab) {
+          updateActiveTab((t) => ({
+            ...t,
+            gameId: null,
+            isFreeBoard: false,
+            headers,
+            moveTree: parsed.root,
+            currentNodeId: parsed.root.id,
+            report: null,
+            dirty: false,
+            setupMode: false,
+            setupFen: parsed.root.fen,
+            draftArrows: [],
+            draftCircles: [],
+            undoStack: [],
+            redoStack: [],
+          }));
+        } else {
+          const newTab: GameTabState = {
+            tabId: `tab_${Date.now().toString(36)}_${_tabSeq++}`,
+            isFreeBoard: false,
+            gameId: null,
+            databaseId: activeDatabaseId !== "__all__" ? activeDatabaseId : databases[0]?.id || "",
+            headers,
+            moveTree: parsed.root,
+            currentNodeId: parsed.root.id,
+            undoStack: [],
+            redoStack: [],
+            dirty: false,
+            flipped: false,
+            report: null,
+            draftArrows: [],
+            draftCircles: [],
+            setupMode: false,
+            setupFen: parsed.root.fen,
+          };
+          targetTabId = newTab.tabId;
+          setGameTabs((prev) => [...prev, newTab]);
+          setActiveGameTabId(newTab.tabId);
+        }
+
+        setActiveStudySession({ study, chapterId: chapter.id, tabId: targetTabId });
+        if (switchToNotation && !zenMode) setRightTab("notation");
+        notify(`${tr("Capítulo", "Chapter")} #${chapter.index}: ${chapter.title}`);
+      } catch {
+        notify(tr("Falha ao carregar o PGN deste capítulo.", "Failed to load PGN for this chapter."));
+      }
+    },
+    [activeStudySession, activeDatabaseId, databases, zenMode, updateActiveTab, notify, tr]
+  );
+
+  const toggleActiveStudyChapterCompleted = useCallback(async () => {
+    if (!activeStudySession) return;
+    const ch = activeStudySession.study.chapters.find((c) => c.id === activeStudySession.chapterId);
+    if (!ch) return;
+    try {
+      const updated = await api.updateStudyChapter(activeStudySession.study.id, ch.id, {
+        completed: !ch.completed,
+      });
+      setActiveStudySession((prev) => (prev ? { ...prev, study: updated } : null));
+    } catch (err: any) {
+      notify(`${tr("Erro ao atualizar capítulo", "Error updating chapter")}: ${err.message}`);
+    }
+  }, [activeStudySession, notify, tr]);
 
   const handlePasteFen = () => {
     const input = window.prompt("Cole a string FEN para carregar no tabuleiro:", activeBoardFen);
@@ -3969,7 +4066,14 @@ export const App: React.FC = () => {
                     </button>
                   </div>
                 ) : (
-                  <nav className="studio-tabs">
+                  <nav
+                    className="studio-tabs"
+                    onWheel={(e) => {
+                      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                        e.currentTarget.scrollLeft += e.deltaY;
+                      }
+                    }}
+                  >
                     <button
                       className={`studio-tab ${rightTab === "notation" ? "active" : ""}`}
                       onClick={() => setRightTab("notation")}
@@ -4077,6 +4181,120 @@ export const App: React.FC = () => {
                     {settings.showTablebase && !activeTab.setupMode && !isZenPlayContext && (
                       <TablebaseCard fen={activeBoardFen} onPlayUciMove={playUciMove} />
                     )}
+
+                    {/* Inline Quick Study Chapter Switcher (visible ONLY when studying a chapter from Studies!) */}
+                    {activeStudySession && activeStudySession.tabId === activeTab.tabId && !isZenPlayContext && (() => {
+                      const study = activeStudySession.study;
+                      const chapters = study.chapters;
+                      const idx = chapters.findIndex((c) => c.id === activeStudySession.chapterId);
+                      const currCh = idx >= 0 ? chapters[idx] : null;
+                      return (
+                        <div
+                          className="card-panel"
+                          style={{
+                            padding: "6px 9px",
+                            borderColor: "color-mix(in srgb, var(--accent) 55%, var(--border-subtle))",
+                            background: "color-mix(in srgb, var(--accent) 7%, var(--bg-surface))",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 6,
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 5,
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                              color: "var(--accent)",
+                              maxWidth: 165,
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                            title={study.name}
+                          >
+                            <BookMarked size={13} style={{ flexShrink: 0 }} />
+                            <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{study.name}</span>
+                          </span>
+
+                          <div style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, minWidth: 180 }}>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-icon"
+                              style={{ width: 26, height: 26, padding: 0 }}
+                              disabled={idx <= 0}
+                              onClick={() => {
+                                if (idx > 0) openStudyChapter(study, chapters[idx - 1], false);
+                              }}
+                              title={tr("Capítulo anterior", "Previous chapter")}
+                            >
+                              <ChevronLeft size={14} />
+                            </button>
+
+                            <select
+                              value={activeStudySession.chapterId}
+                              onChange={(e) => {
+                                const target = chapters.find((c) => c.id === e.target.value);
+                                if (target) openStudyChapter(study, target, false);
+                              }}
+                              style={{ flex: 1, minWidth: 110, fontSize: 11.5, padding: "3px 6px", fontWeight: 600 }}
+                              title={tr("Escolher capítulo do estudo", "Select study chapter")}
+                            >
+                              {chapters.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.completed ? "✓ " : ""}#{c.index} · {c.title}
+                                </option>
+                              ))}
+                            </select>
+
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-icon"
+                              style={{ width: 26, height: 26, padding: 0 }}
+                              disabled={idx < 0 || idx >= chapters.length - 1}
+                              onClick={() => {
+                                if (idx >= 0 && idx < chapters.length - 1) {
+                                  openStudyChapter(study, chapters[idx + 1], false);
+                                }
+                              }}
+                              title={tr("Próximo capítulo", "Next chapter")}
+                            >
+                              <ChevronRight size={14} />
+                            </button>
+                          </div>
+
+                          {currCh && (
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${currCh.completed ? "btn-active" : "btn-ghost"}`}
+                              style={{ padding: "2px 7px", fontSize: 11 }}
+                              onClick={() => void toggleActiveStudyChapterCompleted()}
+                              title={
+                                currCh.completed
+                                  ? tr("Desmarcar capítulo concluído", "Unmark completed chapter")
+                                  : tr("Marcar capítulo como concluído", "Mark chapter as completed")
+                              }
+                            >
+                              {currCh.completed ? <CheckCircle2 size={12} /> : <Circle size={12} />}
+                              {currCh.completed ? tr("Lido", "Read") : tr("Marcar lido", "Mark read")}
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-ghost"
+                            style={{ padding: "2px 5px" }}
+                            onClick={() => setActiveStudySession(null)}
+                            title={tr("Ocultar barra de estudo", "Hide study bar")}
+                          >
+                            <X size={12} />
+                          </button>
+                        </div>
+                      );
+                    })()}
 
                     <NotationPanel
                       root={activeTab.moveTree}
@@ -4358,62 +4576,9 @@ export const App: React.FC = () => {
                 {effectiveRightTab === "studies" && (
                   <StudiesPanel
                     activeStudyChapterId={activeStudyChapterId}
-                    onOpenChapter={(study, chapter, switchToNotation = true) => {
-                      try {
-                        const parsed = parsePgnGame(chapter.pgn);
-                        setActiveStudyChapterId(chapter.id);
-                        const headers: GameHeaders = {
-                          ...parsed.headers,
-                          Event: `${study.name} — #${chapter.index}: ${chapter.title}`,
-                        };
-                        const isBlankOrStudyTab =
-                          (activeTab.isFreeBoard && activeTab.gameId === null && activeTab.moveTree.children.length === 0 && !activeTab.dirty) ||
-                          activeStudyChapterId !== null;
-                        if (isBlankOrStudyTab) {
-                          updateActiveTab((t) => ({
-                            ...t,
-                            gameId: null,
-                            isFreeBoard: false,
-                            headers,
-                            moveTree: parsed.root,
-                            currentNodeId: parsed.root.id,
-                            report: null,
-                            dirty: false,
-                            setupMode: false,
-                            setupFen: parsed.root.fen,
-                            draftArrows: [],
-                            draftCircles: [],
-                            undoStack: [],
-                            redoStack: [],
-                          }));
-                        } else {
-                          const newTab: GameTabState = {
-                            tabId: `tab_${Date.now().toString(36)}_${_tabSeq++}`,
-                            isFreeBoard: false,
-                            gameId: null,
-                            databaseId: activeDatabaseId !== "__all__" ? activeDatabaseId : databases[0]?.id || "",
-                            headers,
-                            moveTree: parsed.root,
-                            currentNodeId: parsed.root.id,
-                            undoStack: [],
-                            redoStack: [],
-                            dirty: false,
-                            flipped: false,
-                            report: null,
-                            draftArrows: [],
-                            draftCircles: [],
-                            setupMode: false,
-                            setupFen: parsed.root.fen,
-                          };
-                          setGameTabs((prev) => [...prev, newTab]);
-                          setActiveGameTabId(newTab.tabId);
-                        }
-                        if (switchToNotation && !zenMode) setRightTab("notation");
-                        notify(`Capítulo #${chapter.index}: ${chapter.title}`);
-                      } catch {
-                        notify("Falha ao carregar o PGN deste capítulo.");
-                      }
-                    }}
+                    onOpenChapter={(study, chapter, switchToNotation = true) =>
+                      openStudyChapter(study, chapter, switchToNotation)
+                    }
                     onNotify={notify}
                   />
                 )}

@@ -7,12 +7,12 @@ import {
   ChevronRight,
   Circle,
   ExternalLink,
+  FilePlus2,
   FileText,
   Globe,
   MessageSquare,
   Plus,
   Trash2,
-  Upload,
 } from "lucide-react";
 import type { StudyBookDetail, StudyBookSummary, StudyChapter } from "@basychess/shared";
 import { api } from "../../services/api";
@@ -335,7 +335,7 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
             onClick={() => fileInputRef.current?.click()}
             title={tr("Importar livro ou estudo em arquivo PGN mantendo a ordem dos capítulos", "Import PGN book or study keeping original chapter order")}
           >
-            <Upload size={12} /> {tr("Arquivo PGN", "PGN File")}
+            <FilePlus2 size={12} /> {tr("Importar PGN", "Import PGN")}
           </button>
           <button
             className={`btn btn-sm ${importMode === "pgn" ? "btn-active" : ""}`}
@@ -349,7 +349,7 @@ export const StudiesPanel: React.FC<StudiesPanelProps> = ({
             onClick={() => setImportMode((m) => (m === "lichess" ? "none" : "lichess"))}
             title={tr("Importar diretamente qualquer estudo público do Lichess pelo link", "Import any public Lichess Study directly via URL")}
           >
-            <Globe size={12} /> {tr("Estudo Lichess", "Lichess Study")}
+            <Globe size={12} /> {tr("Importar do Lichess", "Import Lichess")}
           </button>
         </div>
       </div>
