@@ -164,6 +164,50 @@ interface GameTabState {
   setupFen: string;
 }
 
+const DISTINCT_ENGINE_COLOR_PALETTE = [
+  "#06b6d4", // Cyan
+  "#f59e0b", // Amber
+  "#ec4899", // Magenta
+  "#10b981", // Emerald
+  "#a855f7", // Purple
+  "#ef4444", // Red
+  "#1d74e8", // Blue
+];
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = (hex || "").replace("#", "").trim();
+  if (clean.length !== 6) return [29, 116, 232];
+  return [
+    parseInt(clean.slice(0, 2), 16) || 0,
+    parseInt(clean.slice(2, 4), 16) || 0,
+    parseInt(clean.slice(4, 6), 16) || 0,
+  ];
+}
+
+function colorDistance(a: string, b: string): number {
+  const [r1, g1, b1] = hexToRgb(a);
+  const [r2, g2, b2] = hexToRgb(b);
+  return Math.hypot(r1 - r2, g1 - g2, b1 - b2);
+}
+
+/** Ensures 2nd engine arrow color is clearly distinct from Primary unless user explicitly picked another distinct color */
+function pickDistinctArrowColor(primaryHex: string, currentSecondaryHex?: string): string {
+  const pri = primaryHex || "#1d74e8";
+  if (currentSecondaryHex && colorDistance(pri, currentSecondaryHex) >= 120) {
+    return currentSecondaryHex;
+  }
+  let best = DISTINCT_ENGINE_COLOR_PALETTE[0];
+  let bestDist = -1;
+  for (const hex of DISTINCT_ENGINE_COLOR_PALETTE) {
+    const d = colorDistance(pri, hex);
+    if (d > bestDist) {
+      bestDist = d;
+      best = hex;
+    }
+  }
+  return best;
+}
+
 const DEFAULT_FILTER: GameFilter = {
   databaseId: "__all__",
   boardFilterMode: "none",
@@ -275,6 +319,8 @@ export const App: React.FC = () => {
   const [liveLines, setLiveLines] = useState<EngineLine[]>([]);
   const [secondaryEngineRunning, setSecondaryEngineRunning] = useState(false);
   const [secondaryLiveLines, setSecondaryLiveLines] = useState<EngineLine[]>([]);
+  const [draggedAnalysisBlock, setDraggedAnalysisBlock] = useState<"engine" | "notation" | null>(null);
+  const [dropOverAnalysisBlock, setDropOverAnalysisBlock] = useState<"engine" | "notation" | null>(null);
   const [downloadStatus, setDownloadStatus] = useState<
     Record<string, { stage: string; percent: number; message: string }>
   >({});
@@ -417,8 +463,16 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     api.getSettings().then((s) => {
-      setSettings(s);
-      setPlayState((p) => ({ ...p, engineId: s.activeEngineId || "builtin-stockfish-wasm" }));
+      const normalizedSecColor = pickDistinctArrowColor(
+        s.engineArrowColor || "#1d74e8",
+        s.secondaryEngineArrowColor
+      );
+      const merged =
+        normalizedSecColor !== s.secondaryEngineArrowColor
+          ? { ...s, secondaryEngineArrowColor: normalizedSecColor }
+          : s;
+      setSettings(merged);
+      setPlayState((p) => ({ ...p, engineId: merged.activeEngineId || "builtin-stockfish-wasm" }));
     }).catch(() => {});
     refreshEngines().catch(() => {});
     refreshRepertoires().catch(() => {});
@@ -512,6 +566,17 @@ export const App: React.FC = () => {
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
+      // If primary arrow color changed (or 2nd engine was just enabled) without an explicit secondary color override,
+      // automatically guarantee the 2nd engine arrow color is visually distinct from primary and persist it!
+      if (
+        (patch.engineArrowColor !== undefined || patch.secondaryEngineEnabled === true) &&
+        patch.secondaryEngineArrowColor === undefined
+      ) {
+        next.secondaryEngineArrowColor = pickDistinctArrowColor(
+          next.engineArrowColor || "#1d74e8",
+          next.secondaryEngineArrowColor
+        );
+      }
       api.saveSettings(next).catch(() => {});
       return next;
     });
@@ -2916,7 +2981,10 @@ export const App: React.FC = () => {
           from,
           to,
           rank: idx + 1,
-          color: settings.secondaryEngineArrowColor || "#f59e0b",
+          color: pickDistinctArrowColor(
+            settings.engineArrowColor || "#1d74e8",
+            settings.secondaryEngineArrowColor
+          ),
           slot: "secondary",
         });
       }
@@ -4351,322 +4419,411 @@ export const App: React.FC = () => {
                       />
                     )}
 
-                    {!isZenPlayContext && (
-                      <EngineStrip
-                        running={engineRunning}
-                        fen={activeBoardFen}
-                        engines={installedEngines}
-                        activeEngineId={settings.activeEngineId}
-                        lines={liveLines}
-                        multiPv={settings.engineMultiPv}
-                        primaryArrowColor={settings.engineArrowColor || "#1d74e8"}
-                        showPrimaryArrows={settings.showBestMoveArrow && settings.showPrimaryEngineArrows !== false}
-                        onTogglePrimaryArrows={() => {
-                          if (!settings.showBestMoveArrow) {
-                            updateSettings({ showBestMoveArrow: true, showPrimaryEngineArrows: true });
-                          } else {
-                            updateSettings({
-                              showPrimaryEngineArrows: settings.showPrimaryEngineArrows === false,
-                            });
-                          }
-                        }}
-                        showEvalIndicators={settings.showEngineEvalIndicators !== false}
-                        onToggleEvalIndicators={() =>
-                          updateSettings({
-                            showEngineEvalIndicators: settings.showEngineEvalIndicators === false,
-                          })
+                    {(() => {
+                      const isNotationTop = settings.analysisLayoutOrder === "notation-top";
+                      const swapAnalysisOrder = () => {
+                        const nextOrder = isNotationTop ? "engine-top" : "notation-top";
+                        updateSettings({ analysisLayoutOrder: nextOrder });
+                      };
+                      const startBlockDrag = (block: "engine" | "notation") => (e: React.DragEvent) => {
+                        e.dataTransfer.effectAllowed = "move";
+                        try {
+                          e.dataTransfer.setData("text/plain", `basy-analysis:${block}`);
+                        } catch {}
+                        setDraggedAnalysisBlock(block);
+                      };
+                      const endBlockDrag = () => {
+                        setDraggedAnalysisBlock(null);
+                        setDropOverAnalysisBlock(null);
+                      };
+                      const handleBlockDragOver = (target: "engine" | "notation") => (e: React.DragEvent) => {
+                        if (!draggedAnalysisBlock || draggedAnalysisBlock === target) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = "move";
+                        if (dropOverAnalysisBlock !== target) setDropOverAnalysisBlock(target);
+                      };
+                      const handleBlockDragLeave = (target: "engine" | "notation") => () => {
+                        if (dropOverAnalysisBlock === target) setDropOverAnalysisBlock(null);
+                      };
+                      const handleBlockDrop = (target: "engine" | "notation") => (e: React.DragEvent) => {
+                        e.preventDefault();
+                        if (draggedAnalysisBlock && draggedAnalysisBlock !== target) {
+                          swapAnalysisOrder();
                         }
-                        showTablebase={Boolean(settings.showTablebase)}
-                        onToggleTablebase={() =>
-                          updateSettings({
-                            showTablebase: !settings.showTablebase,
-                          })
-                        }
-                        onToggleRunning={() => setEngineRunning((v) => !v)}
-                        onSelectEngine={(id) => updateSettings({ activeEngineId: id })}
-                        onChangeMultiPv={(v) => updateSettings({ engineMultiPv: v })}
-                        onOpenManager={() => setShowEngineModal(true)}
-                        onPlayUciMove={playUciMove}
-                        onInsertEngineLine={handleInsertEngineLine}
-                        secondaryEnabled={Boolean(settings.secondaryEngineEnabled)}
-                        secondaryRunning={secondaryEngineRunning}
-                        secondaryEngineId={
-                          settings.secondaryEngineId &&
-                          installedEngines.some((e) => e.id === settings.secondaryEngineId)
-                            ? settings.secondaryEngineId
-                            : installedEngines.find((e) => e.id !== settings.activeEngineId)?.id ||
-                              installedEngines[0]?.id ||
-                              "builtin-stockfish-wasm"
-                        }
-                        secondaryLines={secondaryLiveLines}
-                        secondaryMultiPv={settings.secondaryEngineMultiPv || 2}
-                        secondaryArrowColor={settings.secondaryEngineArrowColor || "#f59e0b"}
-                        showSecondaryArrows={settings.showBestMoveArrow && settings.showSecondaryEngineArrows !== false}
-                        onToggleSecondaryEnabled={() => {
-                          if (settings.secondaryEngineEnabled) {
-                            setSecondaryEngineRunning(false);
-                            updateSettings({ secondaryEngineEnabled: false });
-                          } else {
-                            const fallbackSecId =
-                              settings.secondaryEngineId &&
-                              installedEngines.some((e) => e.id === settings.secondaryEngineId)
-                                ? settings.secondaryEngineId
-                                : installedEngines.find((e) => e.id !== settings.activeEngineId)?.id ||
-                                  installedEngines[0]?.id ||
-                                  "builtin-stockfish-wasm";
-                            updateSettings({
-                              secondaryEngineEnabled: true,
-                              secondaryEngineId: fallbackSecId,
-                              showBestMoveArrow: true,
-                              showSecondaryEngineArrows: true,
-                            });
-                          }
-                        }}
-                        onToggleSecondaryRunning={() => setSecondaryEngineRunning((v) => !v)}
-                        onSelectSecondaryEngine={(id) => updateSettings({ secondaryEngineId: id })}
-                        onChangeSecondaryMultiPv={(v) => updateSettings({ secondaryEngineMultiPv: v })}
-                        onChangeSecondaryArrowColor={(color) =>
-                          updateSettings({ secondaryEngineArrowColor: color })
-                        }
-                        onToggleSecondaryArrows={() => {
-                          if (!settings.showBestMoveArrow) {
-                            updateSettings({ showBestMoveArrow: true, showSecondaryEngineArrows: true });
-                          } else {
-                            updateSettings({
-                              showSecondaryEngineArrows: settings.showSecondaryEngineArrows === false,
-                            });
-                          }
-                        }}
-                      />
-                    )}
+                        setDraggedAnalysisBlock(null);
+                        setDropOverAnalysisBlock(null);
+                      };
 
-                    {settings.showTablebase && !activeTab.setupMode && !isZenPlayContext && (
-                      <TablebaseCard fen={activeBoardFen} onPlayUciMove={playUciMove} />
-                    )}
-
-                    {/* Inline Quick Study Chapter Switcher (visible ONLY when studying a chapter from Studies!) */}
-                    {activeStudySession && activeStudySession.tabId === activeTab.tabId && !isZenPlayContext && (() => {
-                      const study = activeStudySession.study;
-                      const chapters = study.chapters;
-                      const idx = chapters.findIndex((c) => c.id === activeStudySession.chapterId);
-                      const currCh = idx >= 0 ? chapters[idx] : null;
-                      return (
-                        <div
-                          className="card-panel"
-                          style={{
-                            padding: "6px 9px",
-                            borderColor: "color-mix(in srgb, var(--accent) 55%, var(--border-subtle))",
-                            background: "color-mix(in srgb, var(--accent) 7%, var(--bg-surface))",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 6,
-                            flexWrap: "wrap",
+                      const engineNode = !isZenPlayContext ? (
+                        <EngineStrip
+                          running={engineRunning}
+                          fen={activeBoardFen}
+                          engines={installedEngines}
+                          activeEngineId={settings.activeEngineId}
+                          lines={liveLines}
+                          multiPv={settings.engineMultiPv}
+                          primaryArrowColor={settings.engineArrowColor || "#1d74e8"}
+                          onChangePrimaryArrowColor={(color) =>
+                            updateSettings({ engineArrowColor: color })
+                          }
+                          showPrimaryArrows={settings.showBestMoveArrow && settings.showPrimaryEngineArrows !== false}
+                          onTogglePrimaryArrows={() => {
+                            if (!settings.showBestMoveArrow) {
+                              updateSettings({ showBestMoveArrow: true, showPrimaryEngineArrows: true });
+                            } else {
+                              updateSettings({
+                                showPrimaryEngineArrows: settings.showPrimaryEngineArrows === false,
+                              });
+                            }
                           }}
-                        >
-                          <span
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: 5,
-                              fontSize: 11.5,
-                              fontWeight: 700,
-                              color: "var(--accent)",
-                              maxWidth: 165,
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
-                            title={study.name}
-                          >
-                            <BookMarked size={13} style={{ flexShrink: 0 }} />
-                            <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{study.name}</span>
-                          </span>
-
-                          <div style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, minWidth: 180 }}>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-icon"
-                              style={{ width: 26, height: 26, padding: 0 }}
-                              disabled={idx <= 0}
-                              onClick={() => {
-                                if (idx > 0) openStudyChapter(study, chapters[idx - 1], false);
-                              }}
-                              title={tr("Capítulo anterior", "Previous chapter")}
-                            >
-                              <ChevronLeft size={14} />
-                            </button>
-
-                            <select
-                              value={activeStudySession.chapterId}
-                              onChange={(e) => {
-                                const target = chapters.find((c) => c.id === e.target.value);
-                                if (target) openStudyChapter(study, target, false);
-                              }}
-                              style={{ flex: 1, minWidth: 110, fontSize: 11.5, padding: "3px 6px", fontWeight: 600 }}
-                              title={tr("Escolher capítulo do estudo", "Select study chapter")}
-                            >
-                              {chapters.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {c.completed ? "✓ " : ""}#{c.index} · {c.title}
-                                </option>
-                              ))}
-                            </select>
-
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-icon"
-                              style={{ width: 26, height: 26, padding: 0 }}
-                              disabled={idx < 0 || idx >= chapters.length - 1}
-                              onClick={() => {
-                                if (idx >= 0 && idx < chapters.length - 1) {
-                                  openStudyChapter(study, chapters[idx + 1], false);
-                                }
-                              }}
-                              title={tr("Próximo capítulo", "Next chapter")}
-                            >
-                              <ChevronRight size={14} />
-                            </button>
-                          </div>
-
-                          {currCh && (
-                            <button
-                              type="button"
-                              className={`btn btn-sm ${currCh.completed ? "btn-active" : "btn-ghost"}`}
-                              style={{ padding: "2px 7px", fontSize: 11 }}
-                              onClick={() => void toggleActiveStudyChapterCompleted()}
-                              title={
-                                currCh.completed
-                                  ? tr("Desmarcar capítulo concluído", "Unmark completed chapter")
-                                  : tr("Marcar capítulo como concluído", "Mark chapter as completed")
-                              }
-                            >
-                              {currCh.completed ? <CheckCircle2 size={12} /> : <Circle size={12} />}
-                              {currCh.completed ? tr("Lido", "Read") : tr("Marcar lido", "Mark read")}
-                            </button>
+                          pinned={settings.pinEnginePanel !== false}
+                          pinPosition={isNotationTop ? "bottom" : "top"}
+                          onTogglePinned={() =>
+                            updateSettings({ pinEnginePanel: settings.pinEnginePanel === false })
+                          }
+                          onSwapAnalysisOrder={swapAnalysisOrder}
+                          onDragHandleStart={startBlockDrag("engine")}
+                          onDragHandleEnd={endBlockDrag}
+                          isDragging={draggedAnalysisBlock === "engine"}
+                          isDropTarget={dropOverAnalysisBlock === "engine"}
+                          onCardDragOver={handleBlockDragOver("engine")}
+                          onCardDragLeave={handleBlockDragLeave("engine")}
+                          onCardDrop={handleBlockDrop("engine")}
+                          showEvalIndicators={settings.showEngineEvalIndicators !== false}
+                          onToggleEvalIndicators={() =>
+                            updateSettings({
+                              showEngineEvalIndicators: settings.showEngineEvalIndicators === false,
+                            })
+                          }
+                          showTablebase={Boolean(settings.showTablebase)}
+                          onToggleTablebase={() =>
+                            updateSettings({
+                              showTablebase: !settings.showTablebase,
+                            })
+                          }
+                          onToggleRunning={() => setEngineRunning((v) => !v)}
+                          onSelectEngine={(id) => updateSettings({ activeEngineId: id })}
+                          onChangeMultiPv={(v) => updateSettings({ engineMultiPv: v })}
+                          onOpenManager={() => setShowEngineModal(true)}
+                          onPlayUciMove={playUciMove}
+                          onInsertEngineLine={handleInsertEngineLine}
+                          secondaryEnabled={Boolean(settings.secondaryEngineEnabled)}
+                          secondaryRunning={secondaryEngineRunning}
+                          secondaryEngineId={
+                            settings.secondaryEngineId &&
+                            installedEngines.some((e) => e.id === settings.secondaryEngineId)
+                              ? settings.secondaryEngineId
+                              : installedEngines.find((e) => e.id !== settings.activeEngineId)?.id ||
+                                installedEngines[0]?.id ||
+                                "builtin-stockfish-wasm"
+                          }
+                          secondaryLines={secondaryLiveLines}
+                          secondaryMultiPv={settings.secondaryEngineMultiPv || 2}
+                          secondaryArrowColor={pickDistinctArrowColor(
+                            settings.engineArrowColor || "#1d74e8",
+                            settings.secondaryEngineArrowColor
                           )}
+                          showSecondaryArrows={settings.showBestMoveArrow && settings.showSecondaryEngineArrows !== false}
+                          onToggleSecondaryEnabled={() => {
+                            if (settings.secondaryEngineEnabled) {
+                              setSecondaryEngineRunning(false);
+                              updateSettings({ secondaryEngineEnabled: false });
+                            } else {
+                              const fallbackSecId =
+                                settings.secondaryEngineId &&
+                                installedEngines.some((e) => e.id === settings.secondaryEngineId)
+                                  ? settings.secondaryEngineId
+                                  : installedEngines.find((e) => e.id !== settings.activeEngineId)?.id ||
+                                    installedEngines[0]?.id ||
+                                    "builtin-stockfish-wasm";
+                              const distinctColor = pickDistinctArrowColor(
+                                settings.engineArrowColor || "#1d74e8",
+                                settings.secondaryEngineArrowColor
+                              );
+                              updateSettings({
+                                secondaryEngineEnabled: true,
+                                secondaryEngineId: fallbackSecId,
+                                secondaryEngineArrowColor: distinctColor,
+                                showBestMoveArrow: true,
+                                showSecondaryEngineArrows: true,
+                              });
+                            }
+                          }}
+                          onToggleSecondaryRunning={() => setSecondaryEngineRunning((v) => !v)}
+                          onSelectSecondaryEngine={(id) => updateSettings({ secondaryEngineId: id })}
+                          onChangeSecondaryMultiPv={(v) => updateSettings({ secondaryEngineMultiPv: v })}
+                          onChangeSecondaryArrowColor={(color) =>
+                            updateSettings({ secondaryEngineArrowColor: color })
+                          }
+                          onToggleSecondaryArrows={() => {
+                            if (!settings.showBestMoveArrow) {
+                              updateSettings({ showBestMoveArrow: true, showSecondaryEngineArrows: true });
+                            } else {
+                              updateSettings({
+                                showSecondaryEngineArrows: settings.showSecondaryEngineArrows === false,
+                              });
+                            }
+                          }}
+                        />
+                      ) : null;
 
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-ghost"
-                            style={{ padding: "2px 5px" }}
-                            onClick={() => setActiveStudySession(null)}
-                            title={tr("Ocultar barra de estudo", "Hide study bar")}
-                          >
-                            <X size={12} />
-                          </button>
+                      const tablebaseNode =
+                        settings.showTablebase && !activeTab.setupMode && !isZenPlayContext ? (
+                          <TablebaseCard fen={activeBoardFen} onPlayUciMove={playUciMove} />
+                        ) : null;
+
+                      const studyBarNode =
+                        activeStudySession && activeStudySession.tabId === activeTab.tabId && !isZenPlayContext ? (() => {
+                          const study = activeStudySession.study;
+                          const chapters = study.chapters;
+                          const idx = chapters.findIndex((c) => c.id === activeStudySession.chapterId);
+                          const currCh = idx >= 0 ? chapters[idx] : null;
+                          return (
+                            <div
+                              className="card-panel"
+                              style={{
+                                padding: "6px 9px",
+                                borderColor: "color-mix(in srgb, var(--accent) 55%, var(--border-subtle))",
+                                background: "color-mix(in srgb, var(--accent) 7%, var(--bg-surface))",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 6,
+                                flexWrap: "wrap",
+                              }}
+                            >
+                              <span
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 5,
+                                  fontSize: 11.5,
+                                  fontWeight: 700,
+                                  color: "var(--accent)",
+                                  maxWidth: 165,
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                }}
+                                title={study.name}
+                              >
+                                <BookMarked size={13} style={{ flexShrink: 0 }} />
+                                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{study.name}</span>
+                              </span>
+
+                              <div style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, minWidth: 180 }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-icon"
+                                  style={{ width: 26, height: 26, padding: 0 }}
+                                  disabled={idx <= 0}
+                                  onClick={() => {
+                                    if (idx > 0) openStudyChapter(study, chapters[idx - 1], false);
+                                  }}
+                                  title={tr("Capítulo anterior", "Previous chapter")}
+                                >
+                                  <ChevronLeft size={14} />
+                                </button>
+
+                                <select
+                                  value={activeStudySession.chapterId}
+                                  onChange={(e) => {
+                                    const target = chapters.find((c) => c.id === e.target.value);
+                                    if (target) openStudyChapter(study, target, false);
+                                  }}
+                                  style={{ flex: 1, minWidth: 110, fontSize: 11.5, padding: "3px 6px", fontWeight: 600 }}
+                                  title={tr("Escolher capítulo do estudo", "Select study chapter")}
+                                >
+                                  {chapters.map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                      {c.completed ? "✓ " : ""}#{c.index} · {c.title}
+                                    </option>
+                                  ))}
+                                </select>
+
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-icon"
+                                  style={{ width: 26, height: 26, padding: 0 }}
+                                  disabled={idx < 0 || idx >= chapters.length - 1}
+                                  onClick={() => {
+                                    if (idx >= 0 && idx < chapters.length - 1) {
+                                      openStudyChapter(study, chapters[idx + 1], false);
+                                    }
+                                  }}
+                                  title={tr("Próximo capítulo", "Next chapter")}
+                                >
+                                  <ChevronRight size={14} />
+                                </button>
+                              </div>
+
+                              {currCh && (
+                                <button
+                                  type="button"
+                                  className={`btn btn-sm ${currCh.completed ? "btn-active" : "btn-ghost"}`}
+                                  style={{ padding: "2px 7px", fontSize: 11 }}
+                                  onClick={() => void toggleActiveStudyChapterCompleted()}
+                                  title={
+                                    currCh.completed
+                                      ? tr("Desmarcar capítulo concluído", "Unmark completed chapter")
+                                      : tr("Marcar capítulo como concluído", "Mark chapter as completed")
+                                  }
+                                >
+                                  {currCh.completed ? <CheckCircle2 size={12} /> : <Circle size={12} />}
+                                  {currCh.completed ? tr("Lido", "Read") : tr("Marcar lido", "Mark read")}
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-ghost"
+                                style={{ padding: "2px 5px" }}
+                                onClick={() => setActiveStudySession(null)}
+                                title={tr("Ocultar barra de estudo", "Hide study bar")}
+                              >
+                                <X size={12} />
+                              </button>
+                            </div>
+                          );
+                        })() : null;
+
+                      const notationNode = (
+                        <div
+                          className={`analysis-block-wrapper ${draggedAnalysisBlock === "notation" ? "is-dragging" : ""} ${dropOverAnalysisBlock === "notation" ? "drop-over" : ""}`.trim()}
+                          style={{ gap: 10 }}
+                          onDragOver={handleBlockDragOver("notation")}
+                          onDragLeave={handleBlockDragLeave("notation")}
+                          onDrop={handleBlockDrop("notation")}
+                        >
+                          {studyBarNode}
+                          <NotationPanel
+                            root={activeTab.moveTree}
+                            currentNode={currentNode}
+                            headers={activeTab.headers}
+                            databases={databases}
+                            activeDatabaseId={
+                              activeDatabaseId !== "__all__" ? activeDatabaseId : databases[0]?.id || ""
+                            }
+                            activeGameId={activeTab.gameId}
+                            dirty={activeTab.dirty}
+                            canUndo={activeTab.undoStack.length > 0}
+                            canRedo={activeTab.redoStack.length > 0}
+                            evaluatingLiveMove={evaluatingLiveMove}
+                            openCommentRequest={openCommentRequest}
+                            onConsumeCommentRequest={() => setOpenCommentRequest(null)}
+                            variationChoices={activeVariationNode ? activeVariationNode.children : null}
+                            variationParentFen={activeVariationNode ? activeVariationNode.fen : ""}
+                            onChooseVariation={handleChooseVariation}
+                            onCloseVariationChoices={() => setVariationChoiceNodeId(null)}
+                            onUndo={handleUndo}
+                            onRedo={handleRedo}
+                            onSelectNode={(id) => {
+                              const target = findNodeById(activeTabRef.current.moveTree, id);
+                              if (target && id !== activeTabRef.current.currentNodeId) {
+                                playMoveSound(target.san || "move", settings.enableSounds);
+                              }
+                              updateActiveTab((t) => ({
+                                ...t,
+                                currentNodeId: id,
+                                draftArrows: [],
+                                draftCircles: [],
+                              }));
+                            }}
+                            onPromoteVariation={(id) =>
+                              updateActiveTab((t) => ({
+                                ...t,
+                                undoStack: pushUndoSnapshot(t),
+                                redoStack: [],
+                                moveTree: promoteVariationInTree(t.moveTree, id),
+                                dirty: true,
+                              }))
+                            }
+                            onDeleteNode={(id) => {
+                              const { tree, fallbackId } = deleteNodeFromTree(activeTab.moveTree, id);
+                              updateActiveTab((t) => ({
+                                ...t,
+                                undoStack: pushUndoSnapshot(t),
+                                redoStack: [],
+                                moveTree: tree,
+                                currentNodeId: fallbackId,
+                                dirty: true,
+                              }));
+                            }}
+                            onDeleteVariation={(id) => {
+                              const { tree, fallbackId } = deleteVariationBranchFromTree(
+                                activeTab.moveTree,
+                                id
+                              );
+                              updateActiveTab((t) => ({
+                                ...t,
+                                undoStack: pushUndoSnapshot(t),
+                                redoStack: [],
+                                moveTree: tree,
+                                currentNodeId: fallbackId,
+                                dirty: true,
+                              }));
+                            }}
+                            onClearNodeAnnotations={(id) =>
+                              mutateNodeById(id, (n) => {
+                                n.comment = "";
+                                n.nags = [];
+                                n.classification = undefined;
+                                n.arrows = [];
+                                n.circles = [];
+                              })
+                            }
+                            onToggleNag={(code, targetId) =>
+                              mutateNodeById(targetId || currentNode.id, (n) => {
+                                n.nags = n.nags.includes(code)
+                                  ? n.nags.filter((c) => c !== code)
+                                  : [...n.nags, code];
+                              })
+                            }
+                            onSetClassification={(c: Classification | undefined) =>
+                              mutateCurrentNode((n) => {
+                                n.classification = c;
+                              })
+                            }
+                            onUpdateComment={(text, targetId, recordUndo) =>
+                              mutateNodeById(
+                                targetId || currentNode.id,
+                                (n) => {
+                                  n.comment = text;
+                                },
+                                Boolean(recordUndo)
+                              )
+                            }
+                            onUpdateHeaders={(patch) =>
+                              updateActiveTab((t) => ({
+                                ...t,
+                                headers: { ...t.headers, ...patch },
+                                dirty: true,
+                              }))
+                            }
+                            onSaveGame={(dbId, asNew) => void handleSaveGame(dbId, asNew)}
+                            onNotify={notify}
+                            fontSize={settings.notationFontSize || 13}
+                            onChangeFontSize={(sz) => void updateSettings({ notationFontSize: sz })}
+                            onDragHandleStart={!isZenPlayContext ? startBlockDrag("notation") : undefined}
+                            onDragHandleEnd={endBlockDrag}
+                            onSwapAnalysisOrder={!isZenPlayContext ? swapAnalysisOrder : undefined}
+                          />
                         </div>
                       );
-                    })()}
 
-                    <NotationPanel
-                      root={activeTab.moveTree}
-                      currentNode={currentNode}
-                      headers={activeTab.headers}
-                      databases={databases}
-                      activeDatabaseId={
-                        activeDatabaseId !== "__all__" ? activeDatabaseId : databases[0]?.id || ""
-                      }
-                      activeGameId={activeTab.gameId}
-                      dirty={activeTab.dirty}
-                      canUndo={activeTab.undoStack.length > 0}
-                      canRedo={activeTab.redoStack.length > 0}
-                      evaluatingLiveMove={evaluatingLiveMove}
-                      openCommentRequest={openCommentRequest}
-                      onConsumeCommentRequest={() => setOpenCommentRequest(null)}
-                      variationChoices={activeVariationNode ? activeVariationNode.children : null}
-                      variationParentFen={activeVariationNode ? activeVariationNode.fen : ""}
-                      onChooseVariation={handleChooseVariation}
-                      onCloseVariationChoices={() => setVariationChoiceNodeId(null)}
-                      onUndo={handleUndo}
-                      onRedo={handleRedo}
-                      onSelectNode={(id) => {
-                        const target = findNodeById(activeTabRef.current.moveTree, id);
-                        if (target && id !== activeTabRef.current.currentNodeId) {
-                          playMoveSound(target.san || "move", settings.enableSounds);
-                        }
-                        updateActiveTab((t) => ({
-                          ...t,
-                          currentNodeId: id,
-                          draftArrows: [],
-                          draftCircles: [],
-                        }));
-                      }}
-                      onPromoteVariation={(id) =>
-                        updateActiveTab((t) => ({
-                          ...t,
-                          undoStack: pushUndoSnapshot(t),
-                          redoStack: [],
-                          moveTree: promoteVariationInTree(t.moveTree, id),
-                          dirty: true,
-                        }))
-                      }
-                      onDeleteNode={(id) => {
-                        const { tree, fallbackId } = deleteNodeFromTree(activeTab.moveTree, id);
-                        updateActiveTab((t) => ({
-                          ...t,
-                          undoStack: pushUndoSnapshot(t),
-                          redoStack: [],
-                          moveTree: tree,
-                          currentNodeId: fallbackId,
-                          dirty: true,
-                        }));
-                      }}
-                      onDeleteVariation={(id) => {
-                        const { tree, fallbackId } = deleteVariationBranchFromTree(
-                          activeTab.moveTree,
-                          id
-                        );
-                        updateActiveTab((t) => ({
-                          ...t,
-                          undoStack: pushUndoSnapshot(t),
-                          redoStack: [],
-                          moveTree: tree,
-                          currentNodeId: fallbackId,
-                          dirty: true,
-                        }));
-                      }}
-                      onClearNodeAnnotations={(id) =>
-                        mutateNodeById(id, (n) => {
-                          n.comment = "";
-                          n.nags = [];
-                          n.classification = undefined;
-                          n.arrows = [];
-                          n.circles = [];
-                        })
-                      }
-                      onToggleNag={(code, targetId) =>
-                        mutateNodeById(targetId || currentNode.id, (n) => {
-                          n.nags = n.nags.includes(code)
-                            ? n.nags.filter((c) => c !== code)
-                            : [...n.nags, code];
-                        })
-                      }
-                      onSetClassification={(c: Classification | undefined) =>
-                        mutateCurrentNode((n) => {
-                          n.classification = c;
-                        })
-                      }
-                      onUpdateComment={(text, targetId, recordUndo) =>
-                        mutateNodeById(
-                          targetId || currentNode.id,
-                          (n) => {
-                            n.comment = text;
-                          },
-                          Boolean(recordUndo)
-                        )
-                      }
-                      onUpdateHeaders={(patch) =>
-                        updateActiveTab((t) => ({
-                          ...t,
-                          headers: { ...t.headers, ...patch },
-                          dirty: true,
-                        }))
-                      }
-                      onSaveGame={(dbId, asNew) => void handleSaveGame(dbId, asNew)}
-                      onNotify={notify}
-                      fontSize={settings.notationFontSize || 13}
-                      onChangeFontSize={(sz) => void updateSettings({ notationFontSize: sz })}
-                    />
+                      return isNotationTop ? (
+                        <>
+                          {notationNode}
+                          {tablebaseNode}
+                          {engineNode}
+                        </>
+                      ) : (
+                        <>
+                          {engineNode}
+                          {tablebaseNode}
+                          {notationNode}
+                        </>
+                      );
+                    })()}
                   </>
                 )}
 

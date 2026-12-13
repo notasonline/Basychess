@@ -561,6 +561,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   secondaryEngineArrowColor: "#f59e0b",
   showPrimaryEngineArrows: true,
   showSecondaryEngineArrows: true,
+  pinEnginePanel: true,
+  analysisLayoutOrder: "engine-top",
   reportSettings: DEFAULT_REPORT_SETTINGS,
   shortcuts: { ...DEFAULT_KEYBOARD_SHORTCUTS },
 };

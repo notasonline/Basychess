@@ -569,11 +569,9 @@ textarea:focus {
   gap: 10px;
 }
 
-/* Engine Strip (pinned sticky at top of Análise tab so eval & status never scroll out of view) */
+/* Engine Strip (optionally pinned sticky at top or bottom of Análise tab depending on layout order) */
 .engine-card {
-  position: sticky;
-  top: 0;
-  z-index: 25;
+  position: relative;
   flex-shrink: 0;
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
@@ -582,10 +580,100 @@ textarea:focus {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+.engine-card.pinned-top {
+  position: sticky;
+  top: 0;
+  z-index: 25;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
 }
-[data-theme="light"] .engine-card {
+.engine-card.pinned-bottom {
+  position: sticky;
+  bottom: 0;
+  z-index: 25;
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.24);
+}
+[data-theme="light"] .engine-card.pinned-top {
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+[data-theme="light"] .engine-card.pinned-bottom {
+  box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.08);
+}
+
+.engine-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-height: 28px;
+}
+.engine-tools-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+.engine-pin-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  padding: 3px 5px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.engine-pin-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.engine-pin-btn.pinned {
+  color: var(--text-primary);
+  background: rgba(148, 163, 184, 0.12);
+  border-color: var(--border-subtle);
+}
+
+.analysis-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: grab;
+  padding: 2px 1px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  transition: color 0.12s, background 0.12s;
+}
+.analysis-drag-handle:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+.analysis-drag-handle:active {
+  cursor: grabbing;
+}
+
+.analysis-block-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  transition: outline-color 0.12s, opacity 0.12s;
+}
+.analysis-block-wrapper.is-dragging,
+.engine-card.is-dragging {
+  opacity: 0.55;
+}
+.analysis-block-wrapper.drop-over,
+.engine-card.drop-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
 }
 
 .engine-line-row {

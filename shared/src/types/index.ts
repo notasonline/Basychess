@@ -590,6 +590,8 @@ export interface AppSettings {
   secondaryEngineArrowColor?: string;
   showPrimaryEngineArrows?: boolean;
   showSecondaryEngineArrows?: boolean;
+  pinEnginePanel?: boolean;
+  analysisLayoutOrder?: "engine-top" | "notation-top";
   reportSettings: ReportSettings;
   shortcuts?: KeyboardShortcuts;
 }

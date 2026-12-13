@@ -1,13 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  ArrowUpDown,
   CornerDownRight,
   Cpu,
   Crown,
   Eye,
   EyeOff,
   GitCompareArrows,
+  GripVertical,
   HelpCircle,
   Pause,
+  Pin,
+  PinOff,
   Play,
   Settings2,
   X,
@@ -15,13 +19,14 @@ import {
 import { EngineInfo, EngineLine, Evaluation, stringifyEvaluation } from "@basychess/shared";
 import { useI18n } from "../../i18n";
 
-const SECONDARY_COLOR_PRESETS = [
+const ARROW_COLOR_PRESETS = [
+  "#1d74e8", // Blue
+  "#16a34a", // Green
   "#f59e0b", // Amber/Orange
+  "#06b6d4", // Cyan
   "#ec4899", // Magenta/Pink
-  "#10b981", // Emerald
   "#a855f7", // Purple
   "#ef4444", // Red
-  "#06b6d4", // Cyan
 ];
 
 interface EngineStripProps {
@@ -32,8 +37,20 @@ interface EngineStripProps {
   lines: EngineLine[];
   multiPv: number;
   primaryArrowColor?: string;
+  onChangePrimaryArrowColor?: (color: string) => void;
   showPrimaryArrows?: boolean;
   onTogglePrimaryArrows?: () => void;
+  pinned?: boolean;
+  pinPosition?: "top" | "bottom";
+  onTogglePinned?: () => void;
+  onSwapAnalysisOrder?: () => void;
+  onDragHandleStart?: (e: React.DragEvent) => void;
+  onDragHandleEnd?: () => void;
+  isDragging?: boolean;
+  isDropTarget?: boolean;
+  onCardDragOver?: (e: React.DragEvent) => void;
+  onCardDragLeave?: (e: React.DragEvent) => void;
+  onCardDrop?: (e: React.DragEvent) => void;
   showEvalIndicators: boolean;
   onToggleEvalIndicators: () => void;
   showTablebase: boolean;
@@ -216,8 +233,20 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
   lines,
   multiPv,
   primaryArrowColor = "#1d74e8",
+  onChangePrimaryArrowColor,
   showPrimaryArrows = true,
   onTogglePrimaryArrows,
+  pinned = true,
+  pinPosition = "top",
+  onTogglePinned,
+  onSwapAnalysisOrder,
+  onDragHandleStart,
+  onDragHandleEnd,
+  isDragging = false,
+  isDropTarget = false,
+  onCardDragOver,
+  onCardDragLeave,
+  onCardDrop,
   showEvalIndicators,
   onToggleEvalIndicators,
   showTablebase,
@@ -244,15 +273,20 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
 }) => {
   const { isEn, tr } = useI18n();
   const [showLegend, setShowLegend] = useState(false);
+  const [showPriColorPicker, setShowPriColorPicker] = useState(false);
   const [showSecColorPicker, setShowSecColorPicker] = useState(false);
   const legendRef = useRef<HTMLDivElement | null>(null);
+  const priColorRef = useRef<HTMLDivElement | null>(null);
   const secColorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!showLegend && !showSecColorPicker) return;
+    if (!showLegend && !showPriColorPicker && !showSecColorPicker) return;
     const onDocDown = (e: MouseEvent) => {
       if (showLegend && legendRef.current && !legendRef.current.contains(e.target as Node)) {
         setShowLegend(false);
+      }
+      if (showPriColorPicker && priColorRef.current && !priColorRef.current.contains(e.target as Node)) {
+        setShowPriColorPicker(false);
       }
       if (showSecColorPicker && secColorRef.current && !secColorRef.current.contains(e.target as Node)) {
         setShowSecColorPicker(false);
@@ -260,7 +294,7 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
     };
     window.addEventListener("mousedown", onDocDown);
     return () => window.removeEventListener("mousedown", onDocDown);
-  }, [showLegend, showSecColorPicker]);
+  }, [showLegend, showPriColorPicker, showSecColorPicker]);
 
   const topLine = lines[0];
   const secTopLine = secondaryLines[0];
@@ -281,58 +315,63 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
   const npsText = formatNps(topLine?.nps);
   const secNpsText = formatNps(secTopLine?.nps);
 
+  const pinClass = pinned ? (pinPosition === "bottom" ? "pinned-bottom" : "pinned-top") : "";
+  const dndClass = `${isDragging ? "is-dragging" : ""} ${isDropTarget ? "drop-over" : ""}`.trim();
+
   return (
-    <div className="engine-card">
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 6,
-          flexWrap: "wrap",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "1 1 200px", minWidth: 0, flexWrap: "wrap" }}>
+    <div
+      className={`engine-card ${pinClass} ${dndClass}`.trim()}
+      onDragOver={onCardDragOver}
+      onDragLeave={onCardDragLeave}
+      onDrop={onCardDrop}
+    >
+      {/* Row 1: Primary Engine Controls — ALWAYS a single clean horizontal line */}
+      <div className="engine-header-row">
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            flex: "1 1 auto",
+            minWidth: 0,
+            flexWrap: "nowrap",
+          }}
+        >
+          {onDragHandleStart && (
+            <span
+              className="analysis-drag-handle"
+              draggable
+              onDragStart={onDragHandleStart}
+              onDragEnd={onDragHandleEnd}
+              onDoubleClick={onSwapAnalysisOrder}
+              title={tr(
+                "Arraste para trocar Engine e Lances de lugar (duplo clique inverte)",
+                "Drag to swap Engine and Moves order (double-click to toggle)"
+              )}
+            >
+              <GripVertical size={13} />
+            </span>
+          )}
+
           <button
             className={`btn btn-sm ${running ? "btn-primary" : ""}`}
+            style={{ flexShrink: 0, whiteSpace: "nowrap" }}
             onClick={onToggleRunning}
-            title={running ? tr("Pausar análise em tempo real", "Pause live engine analysis") : tr("Iniciar análise em tempo real", "Start live engine analysis")}
+            title={
+              running
+                ? tr("Pausar análise em tempo real", "Pause live engine analysis")
+                : tr("Iniciar análise em tempo real", "Start live engine analysis")
+            }
           >
             {running ? <Pause size={13} /> : <Play size={13} />}
             {running ? tr("Engine Ativa", "Engine Active") : tr("Analisar", "Analyze")}
           </button>
 
-          {secondaryEnabled && onTogglePrimaryArrows && (
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
-              style={{ padding: "3px 5px", gap: 4 }}
-              onClick={onTogglePrimaryArrows}
-              title={
-                showPrimaryArrows
-                  ? tr("Ocultar setas da Engine Principal", "Hide Primary Engine arrows")
-                  : tr("Mostrar setas da Engine Principal", "Show Primary Engine arrows")
-              }
-            >
-              <span
-                style={{
-                  width: 9,
-                  height: 9,
-                  borderRadius: "50%",
-                  background: primaryArrowColor,
-                  opacity: showPrimaryArrows ? 1 : 0.35,
-                  display: "inline-block",
-                }}
-              />
-              {showPrimaryArrows ? <Eye size={11} /> : <EyeOff size={11} />}
-            </button>
-          )}
-
           <select
             value={activeEngineId}
             onChange={(e) => onSelectEngine(e.target.value)}
-            style={{ flex: "1 1 110px", minWidth: 100, maxWidth: 210, padding: "4px 7px", fontSize: 11.5 }}
-            title={tr("Selecionar engine ativa", "Select active engine")}
+            style={{ flex: "1 1 90px", minWidth: 80, maxWidth: 210, padding: "4px 7px", fontSize: 11.5 }}
+            title={tr("Selecionar engine principal", "Select primary engine")}
           >
             {engines.map((e) => (
               <option key={e.id} value={e.id}>
@@ -355,14 +394,125 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
           </select>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
           {running && topLine && !showEvalIndicators && (
-            <span className="mono" style={{ fontSize: 11, color: "var(--text-secondary)", marginRight: 2 }}>
+            <span className="mono" style={{ fontSize: 11, color: "var(--text-secondary)", marginRight: 2, whiteSpace: "nowrap" }}>
               d{topLine.depth}
               {npsText ? ` · ${npsText}` : ""}
             </span>
           )}
 
+          {/* Primary arrow color dot + visibility toggle when comparing 2 engines */}
+          {secondaryEnabled && (
+            <div ref={priColorRef} style={{ position: "relative" }}>
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                style={{ padding: "3px 5px" }}
+                onClick={() => setShowPriColorPicker((v) => !v)}
+                title={tr("Cor das setas da Engine Principal", "Primary Engine arrow color")}
+              >
+                <span
+                  style={{
+                    width: 11,
+                    height: 11,
+                    borderRadius: "50%",
+                    background: primaryArrowColor,
+                    border: "1px solid rgba(255,255,255,0.45)",
+                    display: "inline-block",
+                    opacity: showPrimaryArrows ? 1 : 0.35,
+                  }}
+                />
+              </button>
+              {showPriColorPicker && (
+                <div
+                  style={{
+                    position: "absolute",
+                    right: 0,
+                    top: "calc(100% + 4px)",
+                    zIndex: 60,
+                    background: "var(--bg-surface)",
+                    border: "1px solid var(--border-strong)",
+                    borderRadius: 8,
+                    padding: 8,
+                    boxShadow: "var(--shadow-lg)",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                  }}
+                >
+                  {ARROW_COLOR_PRESETS.map((hex) => (
+                    <button
+                      key={`pri-${hex}`}
+                      type="button"
+                      onClick={() => {
+                        onChangePrimaryArrowColor?.(hex);
+                        setShowPriColorPicker(false);
+                      }}
+                      style={{
+                        width: 18,
+                        height: 18,
+                        borderRadius: "50%",
+                        background: hex,
+                        border:
+                          primaryArrowColor.toLowerCase() === hex.toLowerCase()
+                            ? "2px solid var(--text-primary)"
+                            : "1px solid rgba(255,255,255,0.3)",
+                        cursor: "pointer",
+                        padding: 0,
+                      }}
+                      title={hex}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    value={primaryArrowColor}
+                    onChange={(e) => onChangePrimaryArrowColor?.(e.target.value)}
+                    style={{ width: 22, height: 22, padding: 0, border: "none", background: "transparent", cursor: "pointer" }}
+                    title={tr("Escolher cor personalizada", "Pick custom color")}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {secondaryEnabled && onTogglePrimaryArrows && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              style={{ padding: "3px 5px" }}
+              onClick={onTogglePrimaryArrows}
+              title={
+                showPrimaryArrows
+                  ? tr("Ocultar setas da Engine Principal", "Hide Primary Engine arrows")
+                  : tr("Mostrar setas da Engine Principal", "Show Primary Engine arrows")
+              }
+            >
+              {showPrimaryArrows ? <Eye size={12} /> : <EyeOff size={12} />}
+            </button>
+          )}
+
+          {/* Discreet colorless Pin button (ON by default) */}
+          {onTogglePinned && (
+            <button
+              type="button"
+              className={`engine-pin-btn ${pinned ? "pinned" : ""}`}
+              onClick={onTogglePinned}
+              title={
+                pinned
+                  ? tr("Engine fixada (clique para desafixar e rolar junto com os lances)", "Engine pinned (click to unpin and scroll with moves)")
+                  : tr("Engine desafixada (clique para fixar na tela)", "Engine unpinned (click to pin in view)")
+              }
+            >
+              {pinned ? <Pin size={13} /> : <PinOff size={13} />}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Row 2: Clean aligned Analysis Tools Bar */}
+      <div className="engine-tools-row">
+        <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
           <button
             type="button"
             className={`btn btn-sm ${showTablebase ? "btn-active" : "btn-ghost"}`}
@@ -405,7 +555,7 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
             </button>
 
             {showLegend && (
-              <div className="engine-legend-popover">
+              <div className="engine-legend-popover" style={{ left: 0, right: "auto" }}>
                 <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 7, color: "var(--text-primary)" }}>
                   {tr("Legenda da Avaliação em Tempo Real", "Live Evaluation Legend")}
                 </div>
@@ -473,9 +623,32 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
               {tr("Comparar", "Compare")}
             </button>
           )}
+        </div>
 
-          <button className="btn btn-sm" onClick={onOpenManager} title={tr("Baixar ou importar engines UCI", "Download or import UCI engines")}>
-            <Settings2 size={13} /> Engines
+        <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+          {onSwapAnalysisOrder && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              style={{ padding: "3px 6px", fontSize: 11 }}
+              onClick={onSwapAnalysisOrder}
+              title={
+                pinPosition === "top"
+                  ? tr("Mover painel da Engine para baixo dos Lances", "Move Engine panel below Moves")
+                  : tr("Mover painel da Engine para cima dos Lances", "Move Engine panel above Moves")
+              }
+            >
+              <ArrowUpDown size={12} />
+            </button>
+          )}
+
+          <button
+            className="btn btn-sm"
+            style={{ padding: "3px 8px", fontSize: 11 }}
+            onClick={onOpenManager}
+            title={tr("Baixar ou importar engines UCI", "Download or import UCI engines")}
+          >
+            <Settings2 size={12} /> Engines
           </button>
         </div>
       </div>
@@ -727,7 +900,7 @@ export const EngineStrip: React.FC<EngineStripProps> = ({
                       gap: 6,
                     }}
                   >
-                    {SECONDARY_COLOR_PRESETS.map((hex) => (
+                    {ARROW_COLOR_PRESETS.map((hex) => (
                       <button
                         key={hex}
                         type="button"

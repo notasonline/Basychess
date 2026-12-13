@@ -9,6 +9,7 @@ import {
   CopyPlus,
   Eraser,
   GitBranch,
+  GripVertical,
   MessageSquare,
   Redo2,
   Save,
@@ -66,6 +67,9 @@ interface NotationPanelProps {
   onNotify: (msg: string) => void;
   fontSize?: number;
   onChangeFontSize?: (size: number) => void;
+  onDragHandleStart?: (e: React.DragEvent) => void;
+  onDragHandleEnd?: () => void;
+  onSwapAnalysisOrder?: () => void;
 }
 
 function getMovePrefix(parentFen: string): { num: number; isWhite: boolean } {
@@ -120,6 +124,9 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
   onNotify,
   fontSize = 13,
   onChangeFontSize,
+  onDragHandleStart,
+  onDragHandleEnd,
+  onSwapAnalysisOrder,
 }) => {
   const { lang, isEn, tr } = useI18n();
   const [showHeaders, setShowHeaders] = useState(false);
@@ -542,16 +549,33 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
       {/* Game Actions & Collapsible Headers */}
       <div className="card-panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-          <button
-            className="btn btn-sm btn-ghost"
-            onClick={() => setShowHeaders((v) => !v)}
-            style={{ fontWeight: 600 }}
-          >
-            {showHeaders ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            {tr("Metadados", "Metadata")} (
-            {isEn && headers.White === "Brancas" ? "White" : headers.White} vs{" "}
-            {isEn && headers.Black === "Pretas" ? "Black" : headers.Black})
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            {onDragHandleStart && (
+              <span
+                className="analysis-drag-handle"
+                draggable
+                onDragStart={onDragHandleStart}
+                onDragEnd={onDragHandleEnd}
+                onDoubleClick={onSwapAnalysisOrder}
+                title={tr(
+                  "Arraste para trocar Lances e Engine de lugar (duplo clique inverte)",
+                  "Drag to swap Moves and Engine order (double-click to toggle)"
+                )}
+              >
+                <GripVertical size={13} />
+              </span>
+            )}
+            <button
+              className="btn btn-sm btn-ghost"
+              onClick={() => setShowHeaders((v) => !v)}
+              style={{ fontWeight: 600 }}
+            >
+              {showHeaders ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              {tr("Metadados", "Metadata")} (
+              {isEn && headers.White === "Brancas" ? "White" : headers.White} vs{" "}
+              {isEn && headers.Black === "Pretas" ? "Black" : headers.Black})
+            </button>
+          </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
             <button
