@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ChevronLeft,
   ChevronRight,
@@ -120,9 +121,11 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
       if (e.key === "Escape") setCtxMenu(null);
     };
     window.addEventListener("click", close);
+    window.addEventListener("scroll", close, true);
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("click", close);
+      window.removeEventListener("scroll", close, true);
       window.removeEventListener("keydown", onKey);
     };
   }, [ctxMenu]);
@@ -962,9 +965,12 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
                   onClick={() => onOpenGame(g.id)}
                   onContextMenu={(e) => {
                     e.preventDefault();
+                    e.stopPropagation();
+                    const menuW = 248;
+                    const menuH = 265;
                     setCtxMenu({
-                      x: Math.min(e.clientX, window.innerWidth - 230),
-                      y: Math.min(e.clientY, window.innerHeight - 240),
+                      x: Math.max(8, Math.min(e.clientX, window.innerWidth - menuW - 8)),
+                      y: Math.max(8, Math.min(e.clientY, window.innerHeight - menuH - 8)),
                       game: g,
                     });
                   }}
@@ -1046,107 +1052,132 @@ export const DatabasePanel: React.FC<DatabasePanelProps> = ({
         </table>
       </div>
 
-      {/* Right-Click Context Menu for Database Game Row */}
-      {ctxMenu && (
-        <div
-          className="move-ctx-menu"
-          style={{ left: ctxMenu.x, top: ctxMenu.y, minWidth: 215 }}
-          onClick={(e) => e.stopPropagation()}
-        >
+      {/* Right-Click Floating Context Menu for Database Game Row (rendered via Portal at cursor) */}
+      {ctxMenu &&
+        createPortal(
           <div
-            style={{
-              padding: "4px 8px 6px",
-              borderBottom: "1px solid var(--border-subtle)",
-              fontSize: 11,
-              fontWeight: 700,
-              color: "var(--text-secondary)",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
+            className="move-context-menu"
+            style={{ left: ctxMenu.x, top: ctxMenu.y, minWidth: 238, maxWidth: 280 }}
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
           >
-            {ctxMenu.game.white} vs {ctxMenu.game.black}
-          </div>
-          <button
-            className="move-ctx-item"
-            onClick={() => {
-              const id = ctxMenu.game.id;
-              setCtxMenu(null);
-              onOpenGame(id);
-            }}
-          >
-            <ExternalLink size={12} /> {tr("Abrir partida", "Open game")}
-          </button>
-          {onOpenGameInNewTab && (
+            <div
+              style={{
+                padding: "5px 10px 6px",
+                borderBottom: "1px solid var(--border-subtle)",
+                marginBottom: 2,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  color: "var(--text-primary)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+                title={`${ctxMenu.game.white} vs ${ctxMenu.game.black}`}
+              >
+                {ctxMenu.game.white} vs {ctxMenu.game.black}
+              </span>
+              <span
+                className="mono"
+                style={{ fontSize: 10.5, color: "var(--text-muted)", flexShrink: 0 }}
+              >
+                {ctxMenu.game.result}
+              </span>
+            </div>
             <button
-              className="move-ctx-item"
+              className="move-context-item"
               onClick={() => {
                 const id = ctxMenu.game.id;
                 setCtxMenu(null);
-                onOpenGameInNewTab(id);
+                onOpenGame(id);
               }}
             >
-              <Plus size={12} /> {tr("Abrir em nova aba", "Open in new tab")}
+              <ExternalLink size={13} /> {tr("Abrir partida", "Open game")}
             </button>
-          )}
-          {onRunReportForGame && (
+            {onOpenGameInNewTab && (
+              <button
+                className="move-context-item"
+                onClick={() => {
+                  const id = ctxMenu.game.id;
+                  setCtxMenu(null);
+                  onOpenGameInNewTab(id);
+                }}
+              >
+                <Plus size={13} /> {tr("Abrir em nova aba", "Open in new tab")}
+              </button>
+            )}
+            {onRunReportForGame && (
+              <button
+                className="move-context-item"
+                onClick={() => {
+                  const id = ctxMenu.game.id;
+                  setCtxMenu(null);
+                  onRunReportForGame(id);
+                }}
+              >
+                <Sparkles size={13} style={{ color: "var(--accent)" }} />{" "}
+                {tr("Gerar relatório da partida", "Generate game report")}
+              </button>
+            )}
             <button
-              className="move-ctx-item"
+              className="move-context-item"
               onClick={() => {
                 const id = ctxMenu.game.id;
                 setCtxMenu(null);
-                onRunReportForGame(id);
+                void handleCopyGamePgn(id);
               }}
             >
-              <Sparkles size={12} style={{ color: "var(--accent)" }} /> {tr("Gerar relatório da partida", "Generate game report")}
+              <Copy size={13} /> {tr("Copiar PGN da partida", "Copy game PGN")}
             </button>
-          )}
-          <button
-            className="move-ctx-item"
-            onClick={() => {
-              const id = ctxMenu.game.id;
-              setCtxMenu(null);
-              void handleCopyGamePgn(id);
-            }}
-          >
-            <Copy size={12} /> {tr("Copiar PGN da partida", "Copy game PGN")}
-          </button>
-          <button
-            className="move-ctx-item"
-            onClick={() => {
-              const g = ctxMenu.game;
-              setCtxMenu(null);
-              setCopyingGameId(g.id);
-              setCopyTargetDb(databases.find((d) => d.id !== g.databaseId)?.id || databases[0]?.id || "");
-            }}
-          >
-            <FolderPlus size={12} /> {tr("Copiar para outra base...", "Copy to another database...")}
-          </button>
-          <div style={{ borderTop: "1px solid var(--border-subtle)", margin: "4px 0" }} />
-          {selectedGameIds.length > 1 && selectedGameIds.includes(ctxMenu.game.id) ? (
             <button
-              className="move-ctx-item danger"
+              className="move-context-item"
               onClick={() => {
+                const g = ctxMenu.game;
                 setCtxMenu(null);
-                void handleBatchDeleteSelected();
+                setCopyingGameId(g.id);
+                setCopyTargetDb(
+                  databases.find((d) => d.id !== g.databaseId)?.id || databases[0]?.id || ""
+                );
               }}
             >
-              <Trash2 size={12} /> {tr("Excluir", "Delete")} {selectedGameIds.length} {tr("selecionadas", "selected")}
+              <FolderPlus size={13} /> {tr("Copiar para outra base...", "Copy to another database...")}
             </button>
-          ) : (
-            <button
-              className="move-ctx-item danger"
-              onClick={() => {
-                const id = ctxMenu.game.id;
-                setCtxMenu(null);
-                void onDeleteGame(id);
-              }}
-            >
-              <Trash2 size={12} /> {tr("Excluir partida (Ctrl+Z desfaz)", "Delete game (Ctrl+Z to undo)")}
-            </button>
-          )}
-        </div>
-      )}
+            <div className="move-context-sep" />
+            {selectedGameIds.length > 1 && selectedGameIds.includes(ctxMenu.game.id) ? (
+              <button
+                className="move-context-item danger"
+                onClick={() => {
+                  setCtxMenu(null);
+                  void handleBatchDeleteSelected();
+                }}
+              >
+                <Trash2 size={13} /> {tr("Excluir", "Delete")} {selectedGameIds.length}{" "}
+                {tr("selecionadas", "selected")}
+              </button>
+            ) : (
+              <button
+                className="move-context-item danger"
+                onClick={() => {
+                  const id = ctxMenu.game.id;
+                  setCtxMenu(null);
+                  void onDeleteGame(id);
+                }}
+              >
+                <Trash2 size={13} />{" "}
+                {tr("Excluir partida (Ctrl+Z desfaz)", "Delete game (Ctrl+Z to undo)")}
+              </button>
+            )}
+          </div>,
+          document.body
+        )}
 
       {/* Inline Copy-to-DB bar */}
       {copyingGameId !== null && (
