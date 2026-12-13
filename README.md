@@ -1,6 +1,6 @@
 # ♟️ BasyChess
 
-**Software desktop gratuito e moderno de base de dados, repertório e análise de xadrez em português.**
+**Software desktop gratuito e moderno de base de dados, repertório e análise de xadrez em português e inglês.**
 
 Construído com uma arquitetura híbrida de alta performance (**Motor Nativo C++20 `.bc4`** + **Interface React/Electron**), o BasyChess foi criado para lidar com MegaBases de milhões de partidas sem travar, reunindo estudo de aberturas, análise com engines UCI, dossiê de jogadores e treinamento em um único aplicativo.
 
