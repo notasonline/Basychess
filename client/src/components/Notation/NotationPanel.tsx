@@ -8,7 +8,6 @@ import {
   Copy,
   CopyPlus,
   Eraser,
-  GitBranch,
   GripVertical,
   MessageSquare,
   Redo2,
@@ -48,10 +47,6 @@ interface NotationPanelProps {
   evaluatingLiveMove?: boolean;
   openCommentRequest?: { seq: number; nodeId: string } | null;
   onConsumeCommentRequest?: () => void;
-  variationChoices?: MoveNode[] | null;
-  variationParentFen?: string;
-  onChooseVariation?: (nodeId: string) => void;
-  onCloseVariationChoices?: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onSelectNode: (nodeId: string) => void;
@@ -80,18 +75,6 @@ function getMovePrefix(parentFen: string): { num: number; isWhite: boolean } {
   };
 }
 
-function buildMovePreview(node: MoveNode, maxExtra = 3): string {
-  const parts: string[] = [];
-  let curr: MoveNode | undefined = node.children[0];
-  for (let i = 0; i < maxExtra && curr; i++) {
-    const prevFen: string = i === 0 ? node.fen : (parts.length > 0 ? curr.fen : node.fen);
-    void prevFen;
-    parts.push(curr.san || "");
-    curr = curr.children[0];
-  }
-  return parts.filter(Boolean).join(" ");
-}
-
 export const NotationPanel: React.FC<NotationPanelProps> = ({
   root,
   currentNode,
@@ -105,10 +88,6 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
   evaluatingLiveMove = false,
   openCommentRequest = null,
   onConsumeCommentRequest,
-  variationChoices = null,
-  variationParentFen = "",
-  onChooseVariation,
-  onCloseVariationChoices,
   onUndo,
   onRedo,
   onSelectNode,
@@ -149,13 +128,8 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
   } | null>(null);
   const dialogTextareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Variation Picker highlighted index
-  const [pickerIdx, setPickerIdx] = useState(0);
+  // Variation Picker is rendered & keyboard-handled centrally as a floating portal in App.tsx
   const notationBoxRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setPickerIdx(0);
-  }, [variationChoices]);
 
   // Open discreet Comment Dialog immediately when triggered by keyboard shortcut (e.g. 'c')
   useEffect(() => {
@@ -190,41 +164,6 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
     }, 20);
     return () => clearTimeout(t);
   }, [commentDialog?.nodeId]);
-
-  // Keyboard navigation for ChessBase-style Variation Picker
-  useEffect(() => {
-    if (!variationChoices || variationChoices.length < 2) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (commentDialog) return;
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        e.stopPropagation();
-        setPickerIdx((i) => (i + 1) % variationChoices.length);
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        e.stopPropagation();
-        setPickerIdx((i) => (i - 1 + variationChoices.length) % variationChoices.length);
-      } else if (e.key === "Enter" || e.key === "ArrowRight") {
-        e.preventDefault();
-        e.stopPropagation();
-        const chosen = variationChoices[pickerIdx] || variationChoices[0];
-        if (chosen) onChooseVariation?.(chosen.id);
-      } else if (e.key === "Escape" || e.key === "ArrowLeft") {
-        e.preventDefault();
-        e.stopPropagation();
-        onCloseVariationChoices?.();
-      } else if (e.key >= "1" && e.key <= "9") {
-        const idx = parseInt(e.key, 10) - 1;
-        if (idx >= 0 && idx < variationChoices.length) {
-          e.preventDefault();
-          e.stopPropagation();
-          onChooseVariation?.(variationChoices[idx].id);
-        }
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [variationChoices, pickerIdx, commentDialog, onChooseVariation, onCloseVariationChoices]);
 
   // Keep active move smoothly scrolled ONLY inside .notation-box (never scrolls outer .studio-tab-body!)
   useEffect(() => {
@@ -536,13 +475,6 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
   const moveNags = CHESS_NAGS.filter((n) => n.category === "move");
   const evalNags = CHESS_NAGS.filter((n) => n.category === "eval" || n.category === "positional");
   const currentInVariation = currentNode.parentId !== null && isNodeInVariation(root, currentNode.id);
-
-  const pickerPrefix = variationParentFen
-    ? (() => {
-        const p = getMovePrefix(variationParentFen);
-        return p.isWhite ? `${p.num}.` : `${p.num}...`;
-      })()
-    : "";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -875,89 +807,6 @@ export const NotationPanel: React.FC<NotationPanelProps> = ({
             )}
           </div>
         </div>
-
-        {/* Variation Picker when stepping forward at a branch */}
-        {variationChoices && variationChoices.length > 1 && (
-          <div className="variation-picker-card">
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-              <strong style={{ fontSize: 11.5, display: "inline-flex", alignItems: "center", gap: 5, color: "#a78bfa" }}>
-                <GitBranch size={13} /> {tr("Escolher continuação", "Choose continuation")}
-              </strong>
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ fontSize: 10, color: "var(--text-muted)" }}>↑↓ Enter · 1–9 · Esc</span>
-                <button
-                  className="btn btn-icon btn-ghost"
-                  style={{ width: 22, height: 22, padding: 2 }}
-                  onClick={() => onCloseVariationChoices?.()}
-                  title={tr("Fechar (Esc)", "Close (Esc)")}
-                >
-                  <X size={12} />
-                </button>
-              </div>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              {variationChoices.map((ch, idx) => {
-                const cMeta = ch.classification ? CLASSIFICATION_META[ch.classification] : null;
-                const preview = buildMovePreview(ch, 3);
-                const selected = idx === pickerIdx;
-                return (
-                  <button
-                    key={ch.id}
-                    className={`variation-picker-item ${selected ? "selected" : ""}`}
-                    onMouseEnter={() => setPickerIdx(idx)}
-                    onClick={() => onChooseVariation?.(ch.id)}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
-                      <span
-                        className="mono"
-                        style={{
-                          fontSize: 10.5,
-                          fontWeight: 800,
-                          padding: "1px 5px",
-                          borderRadius: 4,
-                          background: idx === 0 ? "rgba(34, 197, 94, 0.2)" : "rgba(139, 109, 247, 0.2)",
-                          color: idx === 0 ? "#4ade80" : "#c4b5fd",
-                          flexShrink: 0,
-                        }}
-                      >
-                        {idx + 1}
-                      </span>
-                      <span className="mono" style={{ fontWeight: 700, fontSize: 12.5, flexShrink: 0 }}>
-                        {pickerPrefix} {ch.san}
-                      </span>
-                      {cMeta && <img src={cMeta.icon} alt="" style={{ width: 13, height: 13, flexShrink: 0 }} />}
-                      {preview && (
-                        <span
-                          className="mono"
-                          style={{
-                            fontSize: 11,
-                            color: "var(--text-muted)",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {preview}
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      style={{
-                        fontSize: 10.5,
-                        color: idx === 0 ? "#4ade80" : "var(--text-muted)",
-                        fontWeight: 600,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {idx === 0 ? tr("Principal", "Mainline") : `${tr("Variante", "Variation")} ${idx}`}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
 
         {root.comment && (
           <div className="notation-comment-row" style={{ marginLeft: 0, marginBottom: 6 }}>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Chess } from "chess.js";
 import {
   BarChart3,
@@ -18,6 +19,7 @@ import {
   Eraser,
   Eye,
   Filter,
+  GitBranch,
   Globe,
   GraduationCap,
   Grid,
@@ -49,6 +51,7 @@ import {
   BoardArrow,
   BoardCircle,
   BoardFeedbackOverlay,
+  CLASSIFICATION_META,
   Classification,
   DEFAULT_APP_SETTINGS,
   DatabaseInfo,
@@ -206,6 +209,23 @@ function pickDistinctArrowColor(primaryHex: string, currentSecondaryHex?: string
     }
   }
   return best;
+}
+
+function getVariationMovePrefix(parentFen: string): string {
+  const parts = (parentFen || "").split(" ");
+  const isWhite = parts[1] !== "b";
+  const num = parseInt(parts[5] || "1", 10) || 1;
+  return isWhite ? `${num}.` : `${num}...`;
+}
+
+function buildVariationPreview(node: MoveNode, maxExtra = 4): string {
+  const parts: string[] = [];
+  let curr: MoveNode | undefined = node.children[0];
+  for (let i = 0; i < maxExtra && curr; i++) {
+    if (curr.san) parts.push(curr.san);
+    curr = curr.children[0];
+  }
+  return parts.join(" ");
 }
 
 const DEFAULT_FILTER: GameFilter = {
@@ -375,6 +395,7 @@ export const App: React.FC = () => {
   const [trainerGuideCircles, setTrainerGuideCircles] = useState<BoardCircle[]>([]);
   const [boardFeedback, setBoardFeedback] = useState<BoardFeedbackOverlay | null>(null);
   const [variationChoiceNodeId, setVariationChoiceNodeId] = useState<string | null>(null);
+  const [variationPickerIdx, setVariationPickerIdx] = useState<number>(0);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trainerNavTimerRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -2379,6 +2400,14 @@ export const App: React.FC = () => {
     return found && found.children.length > 1 ? found : null;
   }, [variationChoiceNodeId, activeTab.moveTree]);
 
+  // Clamp picker index ONLY if children shrink (NEVER reset on live-evaluation moveTree clones!)
+  useEffect(() => {
+    if (!activeVariationNode) return;
+    if (variationPickerIdx >= activeVariationNode.children.length) {
+      setVariationPickerIdx(0);
+    }
+  }, [activeVariationNode, variationPickerIdx]);
+
   const handleChooseVariation = useCallback(
     (childId: string) => {
       const target = findNodeById(activeTabRef.current.moveTree, childId);
@@ -2396,15 +2425,14 @@ export const App: React.FC = () => {
   );
 
   const goNext = useCallback(() => {
-    const panelVisible = zenMode || !hideRightPanel;
     const tabNow = activeTabRef.current;
     const cur = findNodeById(tabNow.moveTree, tabNow.currentNodeId);
     if (!cur || cur.children.length === 0) return;
 
-    if (cur.children.length > 1 && panelVisible && variationChoiceNodeId !== cur.id) {
-      if (!zenMode && rightTab !== "notation") {
-        setRightTab("notation");
-      }
+    // Always open the floating Variation Picker whenever a branch has 2+ continuations
+    // (works equally for PGN variations, Studies, and newly simulated moves on ANY tab!)
+    if (cur.children.length > 1 && variationChoiceNodeId !== cur.id) {
+      setVariationPickerIdx(0);
       setVariationChoiceNodeId(cur.id);
       return;
     }
@@ -2418,7 +2446,7 @@ export const App: React.FC = () => {
       draftCircles: [],
     }));
     playMoveSound(next.san || "move", settings.enableSounds);
-  }, [variationChoiceNodeId, hideRightPanel, zenMode, rightTab, settings.enableSounds, updateActiveTab]);
+  }, [variationChoiceNodeId, settings.enableSounds, updateActiveTab]);
 
   const goLast = useCallback(() => {
     setVariationChoiceNodeId(null);
@@ -2659,6 +2687,41 @@ export const App: React.FC = () => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
+      // Single-source-of-truth keyboard handling for the Floating Variation Picker
+      // (intercepted BEFORE global shortcuts so ArrowDown/ArrowUp can NEVER leak to goLast/goFirst!)
+      if (activeVariationNode && activeVariationNode.children.length > 1) {
+        const choices = activeVariationNode.children;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          setVariationPickerIdx((i) => (i + 1) % choices.length);
+          return;
+        }
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          setVariationPickerIdx((i) => (i - 1 + choices.length) % choices.length);
+          return;
+        }
+        if (e.key === "Enter" || e.key === "ArrowRight") {
+          e.preventDefault();
+          const chosen = choices[variationPickerIdx] || choices[0];
+          if (chosen) handleChooseVariation(chosen.id);
+          return;
+        }
+        if (e.key === "Escape" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          setVariationChoiceNodeId(null);
+          return;
+        }
+        if (e.key >= "1" && e.key <= "9" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+          const idx = parseInt(e.key, 10) - 1;
+          if (idx >= 0 && idx < choices.length) {
+            e.preventDefault();
+            handleChooseVariation(choices[idx].id);
+            return;
+          }
+        }
+      }
+
       if (e.key === "Escape" && zenMode) {
         e.preventDefault();
         setZenMode(false);
@@ -2716,6 +2779,16 @@ export const App: React.FC = () => {
         (effectiveShortcuts.lastMove === "End" && e.key === "ArrowDown" && !e.ctrlKey && !e.altKey)
       ) {
         e.preventDefault();
+        // Smart ArrowDown on a branch: open Variation Picker pre-highlighting the 1st variation instead of jumping to end of game!
+        if (e.key === "ArrowDown") {
+          const tabNow = activeTabRef.current;
+          const cur = findNodeById(tabNow.moveTree, tabNow.currentNodeId);
+          if (cur && cur.children.length > 1) {
+            setVariationPickerIdx(1);
+            setVariationChoiceNodeId(cur.id);
+            return;
+          }
+        }
         goLast();
       } else if (matchesShortcut(e, effectiveShortcuts.toggleEngine)) {
         if (activeTab.setupMode || playState.active || trainerSession) return;
@@ -2742,6 +2815,9 @@ export const App: React.FC = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, [
     showShortcutsModal,
+    activeVariationNode,
+    variationPickerIdx,
+    handleChooseVariation,
     effectiveShortcuts,
     zenMode,
     rightTab,
@@ -4710,10 +4786,6 @@ export const App: React.FC = () => {
                             evaluatingLiveMove={evaluatingLiveMove}
                             openCommentRequest={openCommentRequest}
                             onConsumeCommentRequest={() => setOpenCommentRequest(null)}
-                            variationChoices={activeVariationNode ? activeVariationNode.children : null}
-                            variationParentFen={activeVariationNode ? activeVariationNode.fen : ""}
-                            onChooseVariation={handleChooseVariation}
-                            onCloseVariationChoices={() => setVariationChoiceNodeId(null)}
                             onUndo={handleUndo}
                             onRedo={handleRedo}
                             onSelectNode={(id) => {
@@ -5158,6 +5230,99 @@ export const App: React.FC = () => {
           onClose={() => setShowShortcutsModal(false)}
         />
       )}
+
+      {activeVariationNode &&
+        activeVariationNode.children.length > 1 &&
+        createPortal(
+          <div
+            className="variation-picker-card"
+            role="dialog"
+            aria-label={tr("Escolher continuação", "Choose continuation")}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+              <strong style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 5, color: "#a78bfa" }}>
+                <GitBranch size={13} /> {tr("Escolher continuação", "Choose continuation")}
+              </strong>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <span style={{ fontSize: 10, color: "var(--text-muted)" }}>↑↓ Enter/→ · 1–9 · Esc</span>
+                <button
+                  type="button"
+                  className="btn btn-icon btn-ghost"
+                  style={{ width: 22, height: 22, padding: 2 }}
+                  onClick={() => setVariationChoiceNodeId(null)}
+                  title={tr("Fechar (Esc)", "Close (Esc)")}
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              {activeVariationNode.children.map((ch, idx) => {
+                const cMeta = ch.classification ? CLASSIFICATION_META[ch.classification] : null;
+                const prefix = getVariationMovePrefix(activeVariationNode.fen);
+                const preview = buildVariationPreview(ch, 4);
+                const selected = idx === variationPickerIdx;
+                return (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    className={`variation-picker-item ${selected ? "selected" : ""}`}
+                    onMouseEnter={() => setVariationPickerIdx(idx)}
+                    onClick={() => handleChooseVariation(ch.id)}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
+                      <span
+                        className="mono"
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                          padding: "1px 5px",
+                          borderRadius: 4,
+                          background: idx === 0 ? "rgba(34, 197, 94, 0.2)" : "rgba(139, 109, 247, 0.2)",
+                          color: idx === 0 ? "#4ade80" : "#c4b5fd",
+                          flexShrink: 0,
+                        }}
+                      >
+                        {idx + 1}
+                      </span>
+                      <span className="mono" style={{ fontWeight: 700, fontSize: 12.5, flexShrink: 0 }}>
+                        {prefix} {ch.san}
+                      </span>
+                      {cMeta && <img src={cMeta.icon} alt="" style={{ width: 13, height: 13, flexShrink: 0 }} />}
+                      {preview && (
+                        <span
+                          className="mono"
+                          style={{
+                            fontSize: 11,
+                            color: "var(--text-muted)",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {preview}
+                        </span>
+                      )}
+                    </div>
+                    <span
+                      style={{
+                        fontSize: 10.5,
+                        color: idx === 0 ? "#4ade80" : "var(--text-muted)",
+                        fontWeight: 600,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {idx === 0 ? tr("Principal", "Mainline") : `${tr("Variante", "Variation")} ${idx}`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>,
+          document.body
+        )}
 
       {toast && <div className="toast-banner">{toast}</div>}
     </div>

@@ -1026,20 +1026,24 @@ textarea:focus {
   text-decoration-color: rgba(255, 255, 255, 0.85);
 }
 
-/* Variation Picker Dialog (when stepping into a branch) */
+/* Floating Variation Picker Dialog (always visible via Portal, never hidden behind Engine or scroll) */
 .variation-picker-card {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  margin-bottom: 8px;
-  padding: 8px 10px;
-  border-radius: 9px;
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 350px;
+  max-width: calc(100vw - 32px);
+  max-height: 55vh;
+  overflow-y: auto;
+  z-index: 260;
+  padding: 10px 12px;
+  border-radius: 11px;
   background: var(--bg-surface);
   border: 1.5px solid #8b6df7;
-  box-shadow: var(--shadow-lg);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(139, 109, 247, 0.2);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 .variation-picker-item {
   display: flex;
