@@ -115,6 +115,12 @@ export function getExpectedPointsLoss(
   return Math.max(0, (prevPts - currPts) * (moveColour === "w" ? 1 : -1));
 }
 
+/** Expected points (0..1) from the perspective of `color` (1 = winning, 0.5 = equal, 0 = losing) */
+function getMoverExpectedPoints(evaluation: Evaluation, color: PieceColor): number {
+  const whitePts = getExpectedPoints(evaluation, color);
+  return color === "w" ? whitePts : 1 - whitePts;
+}
+
 export function getMoveAccuracy(
   previousEvaluation: Evaluation,
   currentEvaluation: Evaluation,
@@ -549,6 +555,158 @@ function considerBrilliant(prev: ExtractedNode, curr: ExtractedNode): boolean {
   return currUnsafe.length > 0;
 }
 
+/**
+ * Detect Interesting / Risky (`!?`, NAG `$5`) moves:
+ * Suboptimal objectively (excellent/okay/inaccuracy, never a mistake/blunder) yet still playable (eval >= -1.50),
+ * triggered by EITHER:
+ *  1) Speculative sacrifice / exposed piece (leaves a piece en prise seeking dynamic compensation), OR
+ *  2) Sharp practical trap (forcing/active move where opponent's 2nd best reply drops >= 0.14 expected points).
+ */
+function considerRisky(
+  prev: ExtractedNode,
+  curr: ExtractedNode,
+  baseClass: Classification,
+  pointLoss: number,
+  thresholds: ReportThresholds
+): boolean {
+  if (!curr.playedMove) return false;
+  if (baseClass !== "excellent" && baseClass !== "okay" && baseClass !== "inaccuracy") {
+    return false;
+  }
+  if (pointLoss < 0.015 || pointLoss >= thresholds.mistake) return false;
+  if (curr.playedMove.promotion === QUEEN) return false;
+  if (prev.board.isCheck()) return false;
+
+  const color = curr.playedMove.color as PieceColor;
+  const prevSubj = getSubjectiveEvaluation(prev.evaluation, color);
+  const currSubj = curr.subjectiveEvaluation;
+
+  // Must not already be trivially won before (+6.00 / mate) and must remain playable after (>= -1.50, not getting mated)
+  if (prevSubj.type === "mate" && prevSubj.value > 0) return false;
+  if (prevSubj.type === "centipawn" && prevSubj.value >= 600) return false;
+  if (currSubj.type === "mate" && currSubj.value < 0) return false;
+  if (currSubj.type === "centipawn" && currSubj.value < -150) return false;
+
+  // Pattern 1: Speculative sacrifice / leaving a non-pawn piece tactically unsafe with dynamic compensation
+  if (!curr.playedMove.promotion) {
+    const prevUnsafe = getUnsafePieces(prev.board, color);
+    const currUnsafe = getUnsafePieces(curr.board, color, curr.playedMove);
+    const hasNewUnsafe =
+      currUnsafe.length > 0 && (curr.board.isCheck() || currUnsafe.length >= prevUnsafe.length);
+    if (hasNewUnsafe) {
+      const dangerProtected = currUnsafe.every((u) => {
+        const attacks = getAttackingMoves(curr.board, u, false);
+        return attacks.length > 0 && attacks.every((atk) => moveLeavesGreaterThreat(curr.board, u, atk));
+      });
+      if (!dangerProtected) {
+        const prevTrapped = prevUnsafe.filter((u) => isPieceTrapped(prev.board, u));
+        const currTrapped = currUnsafe.filter((u) => isPieceTrapped(curr.board, u));
+        const movedPieceTrapped = prevTrapped.some((t) => t.square === curr.playedMove!.from);
+        if (
+          currTrapped.length !== currUnsafe.length &&
+          !movedPieceTrapped &&
+          currTrapped.length >= prevTrapped.length
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+
+  // Pattern 2: Sharp trap / narrow refutation (opponent's 2nd best reply collapses by >= 0.14 expected pts)
+  if (
+    (baseClass === "okay" || baseClass === "inaccuracy") &&
+    pointLoss >= 0.03 &&
+    curr.secondTopLine?.evaluation
+  ) {
+    const oppColor = flipColor(color);
+    const oppSecondLoss = getExpectedPointsLoss(
+      curr.evaluation,
+      curr.secondTopLine.evaluation,
+      oppColor
+    );
+    if (oppSecondLoss >= 0.14) {
+      const targetRank = parseInt(curr.playedMove.to[1], 10);
+      const entersEnemyHalf =
+        (color === "w" && targetRank >= 5) || (color === "b" && targetRank <= 4);
+      const enemyUnsafeBefore = getUnsafePieces(prev.board, oppColor).length;
+      const enemyUnsafeAfter = getUnsafePieces(curr.board, oppColor).length;
+      const isSharpForcing =
+        curr.board.isCheck() ||
+        Boolean(curr.playedMove.captured) ||
+        entersEnemyHalf ||
+        enemyUnsafeAfter > enemyUnsafeBefore;
+      if (isSharpForcing) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Detect Missed Win / Missed Tactical Opportunity (`miss`, icon `✕`):
+ * Player had a clear winning or punishing opportunity before moving, failed to capitalize
+ * (slipping back into equality/unclear play instead of hanging a completely lost blunder).
+ */
+function considerMiss(
+  prev: ExtractedNode,
+  curr: ExtractedNode,
+  baseClass: Classification,
+  pointLoss: number,
+  thresholds: ReportThresholds,
+  prevMoveClass?: Classification
+): boolean {
+  if (!curr.playedMove) return false;
+  const color = curr.playedMove.color as PieceColor;
+  const prevSubj = getSubjectiveEvaluation(prev.evaluation, color);
+  const currSubj = curr.subjectiveEvaluation;
+
+  // If the mover blundered into getting checkmated or a completely lost position (worse than ~-2.40), keep it as Blunder!
+  if (currSubj.type === "mate" && currSubj.value < 0) return false;
+  const prevMoverPts = getMoverExpectedPoints(prev.evaluation, color);
+  const currMoverPts = getMoverExpectedPoints(curr.evaluation, color);
+  if (currMoverPts < 0.3) return false;
+
+  // Case A: Missed a forced checkmate and dropped below +4.00 (no longer forced mate)
+  if (
+    prevSubj.type === "mate" &&
+    prevSubj.value > 0 &&
+    currSubj.type === "centipawn" &&
+    currSubj.value < 400
+  ) {
+    return baseClass === "inaccuracy" || baseClass === "mistake" || baseClass === "blunder";
+  }
+
+  // Case B: Missed a clear winning/punishing shot (e.g., right after opponent blunder/mistake or >= +2.70 advantage)
+  if (baseClass !== "mistake" && baseClass !== "blunder") return false;
+  if (pointLoss < Math.max(0.18, thresholds.inaccuracy)) return false;
+
+  const opponentJustErred =
+    prevMoveClass === "mistake" || prevMoveClass === "blunder" || prevMoveClass === "miss";
+  const hadClearOpportunity =
+    prevMoverPts >= 0.72 || (opponentJustErred && prevMoverPts >= 0.65);
+  if (!hadClearOpportunity) return false;
+
+  // Must actually drop out of a clear winning advantage (down to <= ~+1.40)
+  if (currMoverPts > 0.62) return false;
+
+  // If MultiPV >= 2 is available, confirm there was a concrete tactical punishment (or a steep >= 0.22 point drop)
+  if (prev.secondTopLine?.evaluation) {
+    const secondLoss = getExpectedPointsLoss(
+      prev.evaluation,
+      prev.secondTopLine.evaluation,
+      color
+    );
+    if (secondLoss < 0.08 && pointLoss < 0.22) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 function pointLossClassify(
   prev: ExtractedNode,
   curr: ExtractedNode,
@@ -596,7 +754,8 @@ function pointLossClassify(
 export function classifyMoveNode(
   parentNode: MoveNode,
   currentNode: MoveNode,
-  settings: Partial<ReportSettings> = {}
+  settings: Partial<ReportSettings> = {},
+  prevMoveClass?: Classification
 ): { classification?: Classification; accuracy?: number; pointLoss?: number } {
   const opts: ReportSettings = {
     ...DEFAULT_REPORT_SETTINGS,
@@ -650,6 +809,20 @@ export function classifyMoveNode(
     classification = "brilliant";
   }
 
+  if (
+    opts.includeRisky !== false &&
+    considerRisky(prev, curr, classification, pointLoss, opts.thresholds)
+  ) {
+    classification = "risky";
+  }
+
+  if (
+    opts.includeMiss !== false &&
+    considerMiss(prev, curr, classification, pointLoss, opts.thresholds, prevMoveClass)
+  ) {
+    classification = "miss";
+  }
+
   return { classification, accuracy, pointLoss };
 }
 
@@ -662,6 +835,7 @@ function emptyCounts(): Record<Classification, number> {
     okay: 0,
     inaccuracy: 0,
     mistake: 0,
+    miss: 0,
     blunder: 0,
     theory: 0,
     forced: 0,
@@ -700,13 +874,20 @@ export function buildGameReport(
   const blackAccs: number[] = [];
   const moves: GameReportMoveSummary[] = [];
 
+  let prevMoveClass: Classification | undefined;
   for (let i = 1; i < chain.length; i++) {
     const parent = chain[i - 1];
     const node = chain[i];
     const opening = getOpeningName(node.fen);
     if (opening) node.opening = opening;
 
-    const { classification, accuracy, pointLoss } = classifyMoveNode(parent, node, opts);
+    const { classification, accuracy, pointLoss } = classifyMoveNode(
+      parent,
+      node,
+      opts,
+      prevMoveClass
+    );
+    prevMoveClass = classification;
     if (classification) {
       node.classification = classification;
       if (opts.annotatePgnNags) {
@@ -736,7 +917,10 @@ export function buildGameReport(
     if (
       opts.annotatePgnComments &&
       classification &&
-      (classification === "blunder" || classification === "mistake" || classification === "inaccuracy") &&
+      (classification === "blunder" ||
+        classification === "mistake" ||
+        classification === "miss" ||
+        classification === "inaccuracy") &&
       parentTop?.moves[0]?.san &&
       parentTop.moves[0].san !== node.san
     ) {

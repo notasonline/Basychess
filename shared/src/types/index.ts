@@ -8,6 +8,7 @@ export type Classification =
   | "okay"
   | "inaccuracy"
   | "mistake"
+  | "miss"
   | "blunder"
   | "theory"
   | "forced"
@@ -473,6 +474,8 @@ export interface ReportSettings {
   multiPv: number;
   includeBrilliant: boolean;
   includeCritical: boolean;
+  includeRisky?: boolean;
+  includeMiss?: boolean;
   includeTheory: boolean;
   thresholds: ReportThresholds;
   annotatePgnComments: boolean;

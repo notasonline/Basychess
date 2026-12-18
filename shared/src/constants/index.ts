@@ -114,7 +114,7 @@ export const CLASSIFICATION_META: Record<
     nag: "$5",
     color: "#a474d6",
     bg: "rgba(164, 116, 214, 0.16)",
-    icon: "/classifications/risky.png",
+    icon: "/classifications/interesting.png",
     rank: 2,
   },
   inaccuracy: {
@@ -139,6 +139,18 @@ export const CLASSIFICATION_META: Record<
     color: "#e6912c",
     bg: "rgba(230, 145, 44, 0.16)",
     icon: "/classifications/mistake.png",
+    rank: 1,
+  },
+  miss: {
+    label: "Chance Perdida",
+    labelEn: "Miss",
+    shortLabel: "Chance Perdida",
+    shortLabelEn: "Miss",
+    symbol: "✕",
+    nag: "$2",
+    color: "#ef6c60",
+    bg: "rgba(239, 108, 96, 0.17)",
+    icon: "/classifications/miss.png",
     rank: 1,
   },
   blunder: {
@@ -166,6 +178,7 @@ export const CLASSIFICATION_ORDER: Classification[] = [
   "risky",
   "inaccuracy",
   "mistake",
+  "miss",
   "blunder",
 ];
 
@@ -476,6 +489,8 @@ export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
   multiPv: 2,
   includeBrilliant: true,
   includeCritical: true,
+  includeRisky: true,
+  includeMiss: true,
   includeTheory: true,
   thresholds: {
     best: 0.01,

@@ -314,6 +314,24 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                 />
                 {tr("Detectar Grandes Lances (!)", "Detect Great Moves (!)")}
               </label>
+              <label className={`pill-tag ${reportSettings.includeRisky !== false ? "active" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={reportSettings.includeRisky !== false}
+                  onChange={(e) => onUpdateReportSettings({ includeRisky: e.target.checked })}
+                  style={{ display: "none" }}
+                />
+                {tr("Detectar Interessantes (!?)", "Detect Interesting (!?)")}
+              </label>
+              <label className={`pill-tag ${reportSettings.includeMiss !== false ? "active" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={reportSettings.includeMiss !== false}
+                  onChange={(e) => onUpdateReportSettings({ includeMiss: e.target.checked })}
+                  style={{ display: "none" }}
+                />
+                {tr("Detectar Chances Perdidas (✕)", "Detect Misses (✕)")}
+              </label>
               <label className={`pill-tag ${reportSettings.includeTheory ? "active" : ""}`}>
                 <input
                   type="checkbox"
@@ -599,6 +617,8 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                       const highlightDot =
                         isCurr ||
                         p.m.classification === "brilliant" ||
+                        p.m.classification === "risky" ||
+                        p.m.classification === "miss" ||
                         p.m.classification === "blunder" ||
                         p.m.classification === "mistake";
                       if (!isCurr && !highlightDot) return null;
