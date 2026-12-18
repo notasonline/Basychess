@@ -16,6 +16,7 @@ import {
   Copy,
   Cpu,
   Database,
+  Download,
   Eraser,
   Eye,
   Filter,
@@ -24,6 +25,7 @@ import {
   GraduationCap,
   Grid,
   GripHorizontal,
+  HelpCircle,
   Keyboard,
   Languages,
   Link2,
@@ -48,6 +50,8 @@ import {
 } from "lucide-react";
 import {
   AppSettings,
+  AppUpdateInfo,
+  AppUpdateProgress,
   BoardArrow,
   BoardCircle,
   BoardFeedbackOverlay,
@@ -128,6 +132,7 @@ import {
 } from "./components/ImportExport/ImportModals";
 import { DesignSettingsModal } from "./components/Settings/DesignSettingsModal";
 import { ShortcutsModal } from "./components/Settings/ShortcutsModal";
+import { AboutHelpModal } from "./components/Help/AboutHelpModal";
 import { matchesShortcut, resolveShortcuts } from "./services/shortcuts";
 import { I18nProvider } from "./i18n";
 
@@ -137,6 +142,22 @@ declare global {
       isElectron: boolean;
       setLanguage?: (lang: "pt" | "en") => void;
       onMenuAction: (cb: (action: string) => void) => () => void;
+      getAppInfo?: () => Promise<{
+        version: string;
+        installMode: string;
+        platform: string;
+        githubUrl: string;
+        releasesUrl: string;
+      }>;
+      checkForUpdates?: () => Promise<AppUpdateInfo>;
+      downloadAndInstallUpdate?: (payload: {
+        downloadUrl: string | null;
+        assetName: string | null;
+        releaseUrl: string;
+      }) => Promise<{ ok: boolean; mode?: string; canceled?: boolean }>;
+      cancelUpdateDownload?: () => Promise<{ ok: boolean }>;
+      openExternal?: (url: string) => Promise<{ ok: boolean }>;
+      onUpdateProgress?: (cb: (progress: AppUpdateProgress) => void) => () => void;
     };
   }
 }
@@ -406,6 +427,14 @@ export const App: React.FC = () => {
   const [showEngineModal, setShowEngineModal] = useState(false);
   const [showDesignModal, setShowDesignModal] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
+  const [showHelpModal, setShowHelpModal] = useState(false);
+  const [appVersion, setAppVersion] = useState("1.4.0");
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<AppUpdateProgress | null>(null);
+  const [downloadingUpdate, setDownloadingUpdate] = useState(false);
+  const notifiedUpdateVersionRef = useRef<string | null>(null);
   const [showDbManagerModal, setShowDbManagerModal] = useState(false);
   const [openCommentRequest, setOpenCommentRequest] = useState<{
     seq: number;
@@ -2841,6 +2870,115 @@ export const App: React.FC = () => {
     togglePlayVsEngine,
   ]);
 
+  // === App Updates & External Links ===
+  const handleOpenExternalUrl = useCallback((url: string) => {
+    if (window.basychessDesktop?.openExternal) {
+      void window.basychessDesktop.openExternal(url);
+    } else {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+  }, []);
+
+  const handleCheckUpdates = useCallback(
+    async (silent = false) => {
+      setCheckingUpdate(true);
+      setUpdateError(null);
+      try {
+        const info = window.basychessDesktop?.checkForUpdates
+          ? await window.basychessDesktop.checkForUpdates()
+          : await api.checkAppUpdates();
+        setUpdateInfo(info);
+        if (info.currentVersion) setAppVersion(info.currentVersion);
+        if (info.hasUpdate && notifiedUpdateVersionRef.current !== info.latestVersion) {
+          notifiedUpdateVersionRef.current = info.latestVersion;
+          notify(
+            tr(
+              `Nova versão v${info.latestVersion} disponível! Clique no aviso verde no topo para atualizar.`,
+              `New version v${info.latestVersion} available! Click the green badge in the top bar to update.`
+            )
+          );
+        } else if (!silent && !info.hasUpdate) {
+          notify(
+            tr(
+              `Você já está na versão mais recente (v${info.currentVersion}).`,
+              `You are already on the latest version (v${info.currentVersion}).`
+            )
+          );
+        }
+      } catch (err: any) {
+        if (!silent) {
+          setUpdateError(
+            err?.message || tr("Não foi possível verificar atualizações no GitHub.", "Could not check GitHub for updates.")
+          );
+        }
+      } finally {
+        setCheckingUpdate(false);
+      }
+    },
+    [notify, tr]
+  );
+
+  const handleDownloadAndInstallUpdate = useCallback(async () => {
+    if (!updateInfo) return;
+    if (!window.basychessDesktop?.downloadAndInstallUpdate) {
+      handleOpenExternalUrl(updateInfo.releaseUrl);
+      return;
+    }
+    setDownloadingUpdate(true);
+    setUpdateError(null);
+    setUpdateProgress({
+      stage: "downloading",
+      percent: 1,
+      downloadedBytes: 0,
+      totalBytes: updateInfo.assetSizeBytes || 0,
+      message: tr("Iniciando download...", "Starting download..."),
+    });
+    try {
+      const res = await window.basychessDesktop.downloadAndInstallUpdate({
+        downloadUrl: updateInfo.assetDownloadUrl,
+        assetName: updateInfo.assetName,
+        releaseUrl: updateInfo.releaseUrl,
+      });
+      if (res?.mode === "external" || res?.mode === "linux-deb" || res?.canceled) {
+        setDownloadingUpdate(false);
+      }
+    } catch (err: any) {
+      setDownloadingUpdate(false);
+      setUpdateError(err?.message || tr("Falha ao baixar atualização.", "Failed to download update."));
+    }
+  }, [updateInfo, handleOpenExternalUrl, tr]);
+
+  const handleCancelUpdateDownload = useCallback(() => {
+    void window.basychessDesktop?.cancelUpdateDownload?.();
+    setDownloadingUpdate(false);
+  }, []);
+
+  // Load current version & run silent startup update check once
+  useEffect(() => {
+    if (window.basychessDesktop?.getAppInfo) {
+      window.basychessDesktop
+        .getAppInfo()
+        .then((info) => {
+          if (info?.version) setAppVersion(info.version);
+        })
+        .catch(() => {});
+    }
+    const unsubProg = window.basychessDesktop?.onUpdateProgress?.((prog) => {
+      setUpdateProgress(prog);
+      if (prog.stage === "error" || prog.stage === "canceled" || prog.stage === "ready") {
+        setDownloadingUpdate(false);
+        if (prog.stage === "error") setUpdateError(prog.message);
+      }
+    });
+    const timer = window.setTimeout(() => {
+      void handleCheckUpdates(true);
+    }, 3500);
+    return () => {
+      window.clearTimeout(timer);
+      unsubProg?.();
+    };
+  }, [handleCheckUpdates]);
+
   // === Electron Native Desktop Menu Actions ===
   useEffect(() => {
     if (!window.basychessDesktop?.onMenuAction) return;
@@ -2855,12 +2993,17 @@ export const App: React.FC = () => {
       else if (action === "open-online") setShowOnlineModal(true);
       else if (action === "open-engines") setShowEngineModal(true);
       else if (action === "open-design") setShowDesignModal(true);
+      else if (action === "open-help") setShowHelpModal(true);
+      else if (action === "open-updates") {
+        setShowHelpModal(true);
+        void handleCheckUpdates(false);
+      }
       else if (action === "save-game") void handleSaveGame();
       else if (action === "toggle-theme") {
         updateSettings({ uiTheme: settings.uiTheme === "dark" ? "light" : "dark" });
       }
     });
-  }, [openFreeBoardTab, handleSaveGame, updateSettings, settings.uiTheme]);
+  }, [openFreeBoardTab, handleSaveGame, handleCheckUpdates, updateSettings, settings.uiTheme]);
 
   // === Full Game Report (ZERO auto arrows!) ===
   const handleRunGameReport = async () => {
@@ -3358,7 +3501,7 @@ export const App: React.FC = () => {
       ) {
         return;
       }
-      if (showImportModal || showOnlineModal || showPublicCatalogModal || showShortcutsModal || showDesignModal || showEngineModal || showDbManagerModal) {
+      if (showImportModal || showOnlineModal || showPublicCatalogModal || showShortcutsModal || showHelpModal || showDesignModal || showEngineModal || showDbManagerModal) {
         return;
       }
       const text = e.clipboardData?.getData("text/plain") || "";
@@ -3381,7 +3524,7 @@ export const App: React.FC = () => {
       }
       const sel = window.getSelection?.()?.toString() || "";
       if (sel.trim().length > 0) return; // Respect user's explicit text selection!
-      if (showImportModal || showOnlineModal || showPublicCatalogModal || showShortcutsModal || showDesignModal || showEngineModal || showDbManagerModal) {
+      if (showImportModal || showOnlineModal || showPublicCatalogModal || showShortcutsModal || showHelpModal || showDesignModal || showEngineModal || showDbManagerModal) {
         return;
       }
       e.preventDefault();
@@ -3401,6 +3544,7 @@ export const App: React.FC = () => {
     showOnlineModal,
     showPublicCatalogModal,
     showShortcutsModal,
+    showHelpModal,
     showDesignModal,
     showEngineModal,
     showDbManagerModal,
@@ -4040,6 +4184,21 @@ export const App: React.FC = () => {
               )}
             </div>
 
+            {updateInfo?.hasUpdate && (
+              <button
+                type="button"
+                className="update-notify-pill"
+                onClick={() => setShowHelpModal(true)}
+                title={tr(
+                  `Nova versão v${updateInfo.latestVersion} disponível! Clique para atualizar.`,
+                  `New version v${updateInfo.latestVersion} available! Click to update.`
+                )}
+              >
+                <Download size={12} />
+                {tr(`Atualizar v${updateInfo.latestVersion}`, `Update v${updateInfo.latestVersion}`)}
+              </button>
+            )}
+
             <button
               className="btn btn-icon"
               onClick={() => setZenMode(true)}
@@ -4060,6 +4219,14 @@ export const App: React.FC = () => {
               }
             >
               {settings.uiTheme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+
+            <button
+              className="btn btn-icon"
+              onClick={() => setShowHelpModal(true)}
+              title={tr("Ajuda, Sobre o BasyChess e Atualizações", "Help, About BasyChess and Updates")}
+            >
+              <HelpCircle size={15} />
             </button>
           </div>
         </header>
@@ -5217,6 +5384,23 @@ export const App: React.FC = () => {
           settings={settings}
           onUpdate={updateSettings}
           onClose={() => setShowDesignModal(false)}
+        />
+      )}
+
+      {showHelpModal && (
+        <AboutHelpModal
+          currentVersion={appVersion}
+          updateInfo={updateInfo}
+          checkingUpdate={checkingUpdate}
+          updateError={updateError}
+          updateProgress={updateProgress}
+          downloadingUpdate={downloadingUpdate}
+          onCheckUpdates={() => void handleCheckUpdates(false)}
+          onDownloadAndInstall={() => void handleDownloadAndInstallUpdate()}
+          onCancelDownload={handleCancelUpdateDownload}
+          onOpenExternal={handleOpenExternalUrl}
+          onOpenShortcuts={() => setShowShortcutsModal(true)}
+          onClose={() => setShowHelpModal(false)}
         />
       )}
 

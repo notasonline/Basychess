@@ -1,5 +1,6 @@
 import type {
   AppSettings,
+  AppUpdateInfo,
   DatabaseInfo,
   EngineCatalogItem,
   EngineInfo,
@@ -441,6 +442,9 @@ export const api = {
     req<{ ok: boolean }>(`/api/engines/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
+
+  // App Updates (fallback when running in browser mode)
+  checkAppUpdates: () => req<AppUpdateInfo>("/api/app/update-check"),
 };
 
 export function getWsUrl(): string {

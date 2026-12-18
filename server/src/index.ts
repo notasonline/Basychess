@@ -1178,6 +1178,61 @@ export async function startBasychessServer(
     res.json({ ok: engineManager.removeEngine(req.params.id) });
   });
 
+  // === App Version & Update Check (Web / Non-Electron fallback) ===
+
+  app.get("/api/app/update-check", async (_req, res) => {
+    try {
+      let currentVersion = "1.4.0";
+      try {
+        const pkgPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "package.json");
+        if (fs.existsSync(pkgPath)) {
+          const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+          if (pkg?.version) currentVersion = String(pkg.version);
+        }
+      } catch {}
+
+      const ghRes = await fetch("https://api.github.com/repos/notasonline/Basychess/releases/latest", {
+        headers: {
+          "User-Agent": `BasyChess/${currentVersion}`,
+          Accept: "application/vnd.github+json",
+        },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!ghRes.ok) {
+        return res.status(502).json({ error: `GitHub Releases HTTP ${ghRes.status}` });
+      }
+      const rel = (await ghRes.json()) as any;
+      const latestVersion = String(rel.tag_name || "").replace(/^v/i, "") || currentVersion;
+      const parseV = (v: string) =>
+        v.replace(/^v/i, "").split("-")[0].split(".").map((n) => parseInt(n, 10) || 0);
+      const a = parseV(latestVersion);
+      const b = parseV(currentVersion);
+      let hasUpdate = false;
+      for (let i = 0; i < 3; i++) {
+        if ((a[i] || 0) > (b[i] || 0)) { hasUpdate = true; break; }
+        if ((a[i] || 0) < (b[i] || 0)) { hasUpdate = false; break; }
+      }
+      const assets = Array.isArray(rel.assets) ? rel.assets : [];
+      const winAsset = assets.find((x: any) => /setup.*\.exe$/i.test(x.name)) || assets[0] || null;
+      res.json({
+        currentVersion,
+        latestVersion,
+        hasUpdate,
+        releaseName: String(rel.name || `BasyChess v${latestVersion}`),
+        releaseNotes: String(rel.body || "").trim(),
+        publishedAt: String(rel.published_at || ""),
+        releaseUrl: String(rel.html_url || "https://github.com/notasonline/Basychess/releases/latest"),
+        installMode: "web",
+        assetName: winAsset?.name || null,
+        assetSizeBytes: Number(winAsset?.size || 0),
+        assetDownloadUrl: winAsset?.browser_download_url || null,
+        checkedAt: new Date().toISOString(),
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || "Falha ao verificar atualizações." });
+    }
+  });
+
   // === Static Client ===
 
   if (fs.existsSync(CLIENT_DIST)) {

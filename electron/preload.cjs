@@ -8,4 +8,14 @@ contextBridge.exposeInMainWorld("basychessDesktop", {
     ipcRenderer.on("basychess:menu-action", listener);
     return () => ipcRenderer.removeListener("basychess:menu-action", listener);
   },
+  getAppInfo: () => ipcRenderer.invoke("basychess:get-app-info"),
+  checkForUpdates: () => ipcRenderer.invoke("basychess:check-updates"),
+  downloadAndInstallUpdate: (payload) => ipcRenderer.invoke("basychess:download-install-update", payload),
+  cancelUpdateDownload: () => ipcRenderer.invoke("basychess:cancel-update"),
+  openExternal: (url) => ipcRenderer.invoke("basychess:open-external", url),
+  onUpdateProgress: (callback) => {
+    const listener = (_event, progress) => callback(progress);
+    ipcRenderer.on("basychess:update-progress", listener);
+    return () => ipcRenderer.removeListener("basychess:update-progress", listener);
+  },
 });

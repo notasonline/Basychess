@@ -657,3 +657,34 @@ export interface RepertoireCourseFull extends RepertoireCourseSummary {
   pgn: string;
   progress: Record<string, RepertoirePositionProgress>;
 }
+
+export type AppInstallMode =
+  | "win-setup"
+  | "win-portable"
+  | "linux-appimage"
+  | "linux-deb"
+  | "dev"
+  | "web";
+
+export interface AppUpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  releaseName: string;
+  releaseNotes: string;
+  publishedAt: string;
+  releaseUrl: string;
+  installMode: AppInstallMode;
+  assetName: string | null;
+  assetSizeBytes: number;
+  assetDownloadUrl: string | null;
+  checkedAt: string;
+}
+
+export interface AppUpdateProgress {
+  stage: "downloading" | "installing" | "ready" | "canceled" | "error";
+  percent: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  message: string;
+}
