@@ -1173,18 +1173,20 @@ textarea:focus {
 }
 
 /* Interactive Game Report Classification Breakdown */
-.report-class-cell {
-  display: flex;
+.report-class-inner {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
   font-weight: 600;
-}
-.report-class-cell.clickable {
-  cursor: pointer;
-  border-radius: 5px;
+  padding: 2px 6px;
+  margin: -2px -6px;
+  border-radius: 6px;
   transition: background 0.12s;
 }
-.report-class-cell.clickable:hover {
+.report-class-inner.clickable {
+  cursor: pointer;
+}
+.report-class-inner.clickable:hover {
   background: var(--bg-hover);
 }
 .report-count-btn {

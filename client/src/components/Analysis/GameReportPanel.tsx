@@ -838,25 +838,26 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
 
                   return (
                     <tr key={c} style={{ cursor: "default" }}>
-                      <td
-                        className={`report-class-cell ${allList.length > 0 ? "clickable" : ""}`}
-                        style={cssColor}
-                        onClick={
-                          allList.length > 0
-                            ? () => handleCycleClassification(c, "all")
-                            : undefined
-                        }
-                        title={buildMovesTooltip(allList)}
-                      >
-                        <img src={meta.icon} alt="" style={{ width: 18, height: 18 }} />
-                        <span style={{ color: meta.color }}>
-                          {isEn ? meta.labelEn : meta.label}
-                        </span>
-                        {isAllActive && allList.length > 1 && activeCycle && (
-                          <span className="report-cycle-tag">
-                            {activeCycle.idx + 1}/{allList.length}
+                      <td style={cssColor}>
+                        <div
+                          className={`report-class-inner ${allList.length > 0 ? "clickable" : ""}`}
+                          onClick={
+                            allList.length > 0
+                              ? () => handleCycleClassification(c, "all")
+                              : undefined
+                          }
+                          title={buildMovesTooltip(allList)}
+                        >
+                          <img src={meta.icon} alt="" style={{ width: 18, height: 18, flexShrink: 0 }} />
+                          <span style={{ color: meta.color }}>
+                            {isEn ? meta.labelEn : meta.label}
                           </span>
-                        )}
+                          {isAllActive && allList.length > 1 && activeCycle && (
+                            <span className="report-cycle-tag">
+                              {activeCycle.idx + 1}/{allList.length}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="mono" style={{ textAlign: "center", ...cssColor }}>
                         {wCount > 0 && wList.length > 0 ? (
