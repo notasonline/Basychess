@@ -1172,6 +1172,57 @@ textarea:focus {
   background: var(--accent-soft);
 }
 
+/* Interactive Game Report Classification Breakdown */
+.report-class-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.report-class-cell.clickable {
+  cursor: pointer;
+  border-radius: 5px;
+  transition: background 0.12s;
+}
+.report-class-cell.clickable:hover {
+  background: var(--bg-hover);
+}
+.report-count-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 34px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: rgba(148, 163, 184, 0.1);
+  color: var(--text-primary);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, transform 0.08s;
+}
+.report-count-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+  transform: translateY(-0.5px);
+}
+.report-count-btn.active {
+  background: color-mix(in srgb, var(--cls-color, var(--accent)) 22%, transparent);
+  border-color: var(--cls-color, var(--accent));
+}
+.report-cycle-tag {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cls-color, var(--accent)) 22%, transparent);
+  color: var(--cls-color, var(--accent));
+}
+
 /* W/D/L Stacked Bar */
 .wdl-bar {
   display: flex;

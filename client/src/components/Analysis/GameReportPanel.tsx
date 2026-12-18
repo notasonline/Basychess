@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3,
   Play,
@@ -11,10 +11,12 @@ import {
   BOARD_THEMES,
   CLASSIFICATION_META,
   CLASSIFICATION_ORDER,
+  Classification,
   EngineInfo,
   Evaluation,
   GameHeaders,
   GameReport,
+  GameReportMoveSummary,
   MoveNode,
   ReportSettings,
   stringifyEvaluation,
@@ -164,7 +166,63 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
   const { isEn, tr } = useI18n();
   const [showConfig, setShowConfig] = useState(false);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [activeCycle, setActiveCycle] = useState<{
+    cls: Classification;
+    side: "all" | "w" | "b";
+    idx: number;
+  } | null>(null);
   const graphWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setActiveCycle(null);
+  }, [report?.generatedAt]);
+
+  const movesByClass = useMemo(() => {
+    const map: Record<
+      Classification,
+      { all: GameReportMoveSummary[]; w: GameReportMoveSummary[]; b: GameReportMoveSummary[] }
+    > = {} as any;
+    for (const cls of CLASSIFICATION_ORDER) {
+      map[cls] = { all: [], w: [], b: [] };
+    }
+    if (report) {
+      for (const m of report.moves) {
+        if (!m.classification || !map[m.classification]) continue;
+        map[m.classification].all.push(m);
+        if (m.color === "w") map[m.classification].w.push(m);
+        else map[m.classification].b.push(m);
+      }
+    }
+    return map;
+  }, [report]);
+
+  const formatMoveShort = (m: GameReportMoveSummary) => {
+    const num = Math.ceil(m.ply / 2);
+    return `${num}${m.color === "w" ? "." : "..."}${m.san}`;
+  };
+
+  const buildMovesTooltip = (list: GameReportMoveSummary[]) => {
+    if (list.length === 0) return undefined;
+    const preview = list.slice(0, 6).map(formatMoveShort).join(", ");
+    const suffix = list.length > 6 ? ` (+${list.length - 6})` : "";
+    return `${tr("Clique para navegar", "Click to cycle")}: ${preview}${suffix}`;
+  };
+
+  const handleCycleClassification = (cls: Classification, side: "all" | "w" | "b") => {
+    const list = movesByClass[cls]?.[side] || [];
+    if (list.length === 0) return;
+
+    let nextIdx = 0;
+    if (activeCycle && activeCycle.cls === cls && activeCycle.side === side) {
+      nextIdx = (activeCycle.idx + 1) % list.length;
+    } else {
+      const currMatch = list.findIndex((m) => m.ply === currentNode.ply);
+      nextIdx = currMatch >= 0 ? (currMatch + 1) % list.length : 0;
+    }
+
+    setActiveCycle({ cls, side, idx: nextIdx });
+    onJumpToPly(list[nextIdx].ply);
+  };
 
   const nodeByPly = useMemo(() => {
     const map = new Map<number, MoveNode>();
@@ -756,19 +814,89 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
               <tbody>
                 {CLASSIFICATION_ORDER.map((c) => {
                   const meta = CLASSIFICATION_META[c];
+                  const bucket = movesByClass[c];
+                  const allList = bucket?.all || [];
+                  const wList = bucket?.w || [];
+                  const bList = bucket?.b || [];
                   const wCount = report.counts.white[c] || 0;
                   const bCount = report.counts.black[c] || 0;
+
+                  const isAllActive =
+                    activeCycle?.cls === c &&
+                    activeCycle.side === "all" &&
+                    allList[activeCycle.idx]?.ply === currentNode.ply;
+                  const isWActive =
+                    activeCycle?.cls === c &&
+                    activeCycle.side === "w" &&
+                    wList[activeCycle.idx]?.ply === currentNode.ply;
+                  const isBActive =
+                    activeCycle?.cls === c &&
+                    activeCycle.side === "b" &&
+                    bList[activeCycle.idx]?.ply === currentNode.ply;
+
+                  const cssColor = { "--cls-color": meta.color } as React.CSSProperties;
+
                   return (
                     <tr key={c} style={{ cursor: "default" }}>
-                      <td style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
+                      <td
+                        className={`report-class-cell ${allList.length > 0 ? "clickable" : ""}`}
+                        style={cssColor}
+                        onClick={
+                          allList.length > 0
+                            ? () => handleCycleClassification(c, "all")
+                            : undefined
+                        }
+                        title={buildMovesTooltip(allList)}
+                      >
                         <img src={meta.icon} alt="" style={{ width: 18, height: 18 }} />
-                        <span style={{ color: meta.color }}>{isEn ? meta.labelEn : meta.label}</span>
+                        <span style={{ color: meta.color }}>
+                          {isEn ? meta.labelEn : meta.label}
+                        </span>
+                        {isAllActive && allList.length > 1 && activeCycle && (
+                          <span className="report-cycle-tag">
+                            {activeCycle.idx + 1}/{allList.length}
+                          </span>
+                        )}
                       </td>
-                      <td className="mono" style={{ textAlign: "center", fontWeight: wCount > 0 ? 700 : 400 }}>
-                        {wCount}
+                      <td className="mono" style={{ textAlign: "center", ...cssColor }}>
+                        {wCount > 0 && wList.length > 0 ? (
+                          <button
+                            type="button"
+                            className={`report-count-btn ${isWActive ? "active" : ""}`}
+                            style={cssColor}
+                            onClick={() => handleCycleClassification(c, "w")}
+                            title={buildMovesTooltip(wList)}
+                          >
+                            <span>{wCount}</span>
+                            {isWActive && wList.length > 1 && activeCycle && (
+                              <span style={{ fontSize: 10, color: meta.color }}>
+                                {activeCycle.idx + 1}/{wList.length}
+                              </span>
+                            )}
+                          </button>
+                        ) : (
+                          <span style={{ color: "var(--text-muted)" }}>{wCount}</span>
+                        )}
                       </td>
-                      <td className="mono" style={{ textAlign: "center", fontWeight: bCount > 0 ? 700 : 400 }}>
-                        {bCount}
+                      <td className="mono" style={{ textAlign: "center", ...cssColor }}>
+                        {bCount > 0 && bList.length > 0 ? (
+                          <button
+                            type="button"
+                            className={`report-count-btn ${isBActive ? "active" : ""}`}
+                            style={cssColor}
+                            onClick={() => handleCycleClassification(c, "b")}
+                            title={buildMovesTooltip(bList)}
+                          >
+                            <span>{bCount}</span>
+                            {isBActive && bList.length > 1 && activeCycle && (
+                              <span style={{ fontSize: 10, color: meta.color }}>
+                                {activeCycle.idx + 1}/{bList.length}
+                              </span>
+                            )}
+                          </button>
+                        ) : (
+                          <span style={{ color: "var(--text-muted)" }}>{bCount}</span>
+                        )}
                       </td>
                     </tr>
                   );
