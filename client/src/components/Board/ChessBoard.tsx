@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Chess, Square } from "chess.js";
 import {
   BOARD_THEMES,
@@ -179,6 +179,25 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     to: string;
     color: "w" | "b";
   } | null>(null);
+
+  // Auto-cancel pending promotion if board position or setup mode changes
+  useEffect(() => {
+    setPendingPromotion(null);
+  }, [fen, setupMode]);
+
+  // Allow Escape key to cancel promotion cleanly before any other shortcut
+  useEffect(() => {
+    if (!pendingPromotion) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setPendingPromotion(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [pendingPromotion]);
 
   const theme = useMemo(
     () => BOARD_THEMES.find((t) => t.id === boardThemeId) || BOARD_THEMES[0],
@@ -420,8 +439,11 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
         .moves({ square: from as Square, verbose: true })
         .some((m) => m.to === to);
       if (legal) {
-        setPendingPromotion({ from, to, color: piece.color });
+        justDraggedDropRef.current = false;
+        setDragging(null);
+        setRightDragStart(null);
         setSelectedSq(null);
+        setPendingPromotion({ from, to, color: piece.color });
         return true;
       }
       return false;
@@ -433,6 +455,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent) => {
+    if (pendingPromotion) return;
     const sq = getSquareAtPoint(e.clientX, e.clientY);
     if (!sq) return;
 
@@ -487,6 +510,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
+    if (pendingPromotion) return;
     if (dragging) {
       setDragging((prev) => (prev ? { ...prev, x: e.clientX, y: e.clientY } : null));
     }
@@ -499,6 +523,11 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   };
 
   const handlePointerUp = (e: React.PointerEvent) => {
+    if (pendingPromotion) {
+      setDragging(null);
+      setRightDragStart(null);
+      return;
+    }
     if (e.button === 2 && rightDragStart) {
       const endSq = getSquareAtPoint(e.clientX, e.clientY) || rightDragStart.currentSq;
       if (endSq === rightDragStart.sq) {
@@ -843,52 +872,100 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
         />
       )}
 
-      {/* Promotion Picker Overlay */}
-      {pendingPromotion && (
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            background: "rgba(0,0,0,0.55)",
-            zIndex: 20,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-          onClick={() => setPendingPromotion(null)}
-        >
+      {/* Promotion Picker Overlay (Lichess / Chess.com style anchored column, fully event-isolated) */}
+      {pendingPromotion && (() => {
+        const promoFileIdx = pendingPromotion.to.charCodeAt(0) - 97;
+        const promoRankIdx = 8 - parseInt(pendingPromotion.to[1], 10);
+        const promoCol = flipped ? 7 - promoFileIdx : promoFileIdx;
+        const promoRow = flipped ? 7 - promoRankIdx : promoRankIdx;
+        const opensDown = promoRow <= 3;
+
+        const commitPromotion = (p: "q" | "r" | "b" | "n") => {
+          const { from, to } = pendingPromotion;
+          setPendingPromotion(null);
+          onMove(from, to, p);
+        };
+
+        return (
           <div
-            style={{
-              background: "var(--bg-surface)",
-              border: "1px solid var(--border-strong)",
-              borderRadius: 12,
-              padding: 12,
-              display: "flex",
-              gap: 10,
-              boxShadow: "var(--shadow-lg)",
+            className="promotion-overlay"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              setPendingPromotion(null);
             }}
+            onPointerMove={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setPendingPromotion(null);
+            }}
           >
-            {(["q", "r", "b", "n"] as const).map((p) => (
+            <div
+              className={`promotion-column ${opensDown ? "opens-down" : "opens-up"}`}
+              style={{
+                left: `${promoCol * 12.5}%`,
+                ...(opensDown ? { top: 0 } : { bottom: 0 }),
+              }}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                if (e.button === 2) {
+                  e.preventDefault();
+                  setPendingPromotion(null);
+                }
+              }}
+              onPointerUp={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {(["q", "r", "b", "n"] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  className="promotion-piece-btn"
+                  aria-label={p === "q" ? "Queen" : p === "r" ? "Rook" : p === "b" ? "Bishop" : "Knight"}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    if (e.button === 0) {
+                      commitPromotion(p);
+                    } else if (e.button === 2) {
+                      setPendingPromotion(null);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      commitPromotion(p);
+                    }
+                  }}
+                >
+                  <img
+                    src={`/pieces/${pieceSetId}/${pieceCode(pendingPromotion.color, p)}.svg`}
+                    alt={p}
+                    draggable={false}
+                  />
+                </button>
+              ))}
               <button
-                key={p}
-                className="btn"
-                style={{ width: 62, height: 62, padding: 6 }}
-                onClick={() => {
-                  onMove(pendingPromotion.from, pendingPromotion.to, p);
+                type="button"
+                className="promotion-cancel-btn"
+                aria-label="Cancel promotion"
+                title="Esc"
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
                   setPendingPromotion(null);
                 }}
               >
-                <img
-                  src={`/pieces/${pieceSetId}/${pieceCode(pendingPromotion.color, p)}.svg`}
-                  alt={p}
-                  style={{ width: "100%", height: "100%" }}
-                />
+                ✕
               </button>
-            ))}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

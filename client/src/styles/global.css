@@ -1893,3 +1893,106 @@ textarea:focus {
   pointer-events: none;
   z-index: 4;
 }
+
+/* === Anchored Promotion Picker (Lichess / Chess.com style) === */
+.promotion-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.44);
+  z-index: 30;
+  touch-action: none;
+  user-select: none;
+}
+
+.promotion-column {
+  position: absolute;
+  width: 12.5%;
+  display: flex;
+  flex-direction: column;
+  background: #e2e8f0;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(15, 23, 42, 0.45);
+  animation: promotionPopIn 0.12s cubic-bezier(0.2, 0.85, 0.25, 1);
+}
+
+.promotion-column.opens-down {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  flex-direction: column;
+}
+
+.promotion-column.opens-up {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  flex-direction: column-reverse;
+}
+
+@keyframes promotionPopIn {
+  from {
+    opacity: 0.55;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.promotion-piece-btn {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 8%;
+  border: none;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.12);
+  background: radial-gradient(circle at 50% 45%, #f8fafc 0%, #dbe3ec 100%);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.1s ease, transform 0.1s ease;
+}
+
+.promotion-column.opens-up .promotion-piece-btn {
+  border-bottom: none;
+  border-top: 1px solid rgba(15, 23, 42, 0.12);
+}
+
+.promotion-piece-btn img {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: transform 0.12s ease;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.22));
+}
+
+.promotion-piece-btn:hover,
+.promotion-piece-btn:focus-visible {
+  background: radial-gradient(circle at 50% 45%, #fff7ed 0%, #fed7aa 100%);
+  outline: none;
+}
+
+.promotion-piece-btn:hover img,
+.promotion-piece-btn:focus-visible img {
+  transform: scale(1.1);
+}
+
+.promotion-cancel-btn {
+  width: 100%;
+  height: 28px;
+  border: none;
+  background: #cbd5e1;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.promotion-cancel-btn:hover {
+  background: #ef4444;
+  color: #ffffff;
+}
