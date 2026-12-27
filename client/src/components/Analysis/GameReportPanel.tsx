@@ -22,6 +22,7 @@ import {
   stringifyEvaluation,
 } from "@basychess/shared";
 import { NumericInput } from "../Common/NumericInput";
+import { MoveCoachCard } from "./MoveCoachCard";
 import { useI18n } from "../../i18n";
 
 interface GameReportPanelProps {
@@ -34,11 +35,14 @@ interface GameReportPanelProps {
   flipped: boolean;
   engines: EngineInfo[];
   reportSettings: ReportSettings;
+  showMoveCoach: boolean;
   analyzing: boolean;
   progress: { done: number; total: number };
   onRunReport: () => void;
   onCancelReport: () => void;
   onUpdateReportSettings: (patch: Partial<ReportSettings>) => void;
+  onToggleMoveCoach: (enabled: boolean) => void;
+  onTryBestMove?: (parentNodeId: string, bestUci: string) => void;
   onJumpToPly: (ply: number) => void;
   onSaveReportToGame: () => void;
 }
@@ -155,11 +159,14 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
   flipped,
   engines,
   reportSettings,
+  showMoveCoach,
   analyzing,
   progress,
   onRunReport,
   onCancelReport,
   onUpdateReportSettings,
+  onToggleMoveCoach,
+  onTryBestMove,
   onJumpToPly,
   onSaveReportToGame,
 }) => {
@@ -259,6 +266,16 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
             >
               <Settings size={13} /> {tr("Configurar Análise", "Analysis Settings")}
             </button>
+
+            {report && !analyzing && !showMoveCoach && (
+              <button
+                className="btn btn-sm"
+                onClick={() => onToggleMoveCoach(true)}
+                title={tr("Reativar explicações do Professor Tal", "Re-enable Coach Tal move explanations")}
+              >
+                <Sparkles size={13} /> {tr("Ativar Prof. Tal", "Enable Coach Tal")}
+              </button>
+            )}
           </div>
 
           {report && !analyzing && (
@@ -417,6 +434,15 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                 />
                 {tr("Adicionar Comentário nos Erros", "Add Comments on Mistakes")}
               </label>
+              <label className={`pill-tag ${showMoveCoach ? "active" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={showMoveCoach}
+                  onChange={(e) => onToggleMoveCoach(e.target.checked)}
+                  style={{ display: "none" }}
+                />
+                {tr("Professor Explicador (Prof. Tal)", "Move Explainer (Coach Tal)")}
+              </label>
             </div>
 
             <div>
@@ -527,39 +553,50 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
             </div>
           </div>
 
-          {/* Selected Move Insight */}
-          {selectedMoveInfo && selectedMeta && (
-            <div
-              className="card-panel"
-              style={{
-                borderColor: selectedMeta.color,
-                background: selectedMeta.bg,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 10,
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <img src={selectedMeta.icon} alt="" style={{ width: 32, height: 32 }} />
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: 13.5, color: selectedMeta.color }}>
-                    {selectedMoveInfo.san} — {isEn ? selectedMeta.labelEn : selectedMeta.label}
-                  </div>
-                  <div style={{ fontSize: 11.5, color: "var(--text-primary)" }}>
-                    {selectedMoveInfo.bestMoveSan && selectedMoveInfo.bestMoveSan !== selectedMoveInfo.san
-                      ? `${tr("Melhor lance era", "Best move was")} ${selectedMoveInfo.bestMoveSan}`
-                      : tr("Lance ideal na posição", "Ideal move in this position")}
-                    {selectedMoveInfo.evalAfter
-                      ? ` · ${tr("Avaliação", "Eval")}: ${stringifyEvaluation(selectedMoveInfo.evalAfter)}`
-                      : ""}
-                    {selectedMoveInfo.accuracy !== undefined
-                      ? ` · ${tr("Precisão", "Accuracy")}: ${selectedMoveInfo.accuracy.toFixed(1)}%`
-                      : ""}
+          {/* Coach Tal Move Explainer (or compact fallback when Coach is disabled) */}
+          {showMoveCoach ? (
+            <MoveCoachCard
+              report={report}
+              currentNode={currentNode}
+              mainLineNodes={mainLineNodes}
+              onTryBestMove={onTryBestMove}
+              onDisableCoach={() => onToggleMoveCoach(false)}
+            />
+          ) : (
+            selectedMoveInfo &&
+            selectedMeta && (
+              <div
+                className="card-panel"
+                style={{
+                  borderColor: selectedMeta.color,
+                  background: selectedMeta.bg,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <img src={selectedMeta.icon} alt="" style={{ width: 32, height: 32 }} />
+                  <div>
+                    <div style={{ fontWeight: 800, fontSize: 13.5, color: selectedMeta.color }}>
+                      {selectedMoveInfo.san} — {isEn ? selectedMeta.labelEn : selectedMeta.label}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: "var(--text-primary)" }}>
+                      {selectedMoveInfo.bestMoveSan && selectedMoveInfo.bestMoveSan !== selectedMoveInfo.san
+                        ? `${tr("Melhor lance era", "Best move was")} ${selectedMoveInfo.bestMoveSan}`
+                        : tr("Lance ideal na posição", "Ideal move in this position")}
+                      {selectedMoveInfo.evalAfter
+                        ? ` · ${tr("Avaliação", "Eval")}: ${stringifyEvaluation(selectedMoveInfo.evalAfter)}`
+                        : ""}
+                      {selectedMoveInfo.accuracy !== undefined
+                        ? ` · ${tr("Precisão", "Accuracy")}: ${selectedMoveInfo.accuracy.toFixed(1)}%`
+                        : ""}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            )
           )}
 
           {/* Interactive Evaluation Graph (100% full-width edge-to-edge + hover dot + semi-transparent mini-board) */}

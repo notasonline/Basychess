@@ -548,6 +548,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   showLegalMoves: true,
   showLastMove: true,
   showClassificationBadges: true,
+  showMoveCoach: true,
   showBestMoveArrow: false,
   showEvalBar: true,
   showEngineEvalIndicators: true,

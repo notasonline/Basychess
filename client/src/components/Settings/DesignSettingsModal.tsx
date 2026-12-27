@@ -159,6 +159,7 @@ export const DesignSettingsModal: React.FC<DesignSettingsModalProps> = ({
                   ["showLegalMoves", tr("Destacar Casas Legais", "Highlight Legal Squares")],
                   ["showLastMove", tr("Destacar Último Lance", "Highlight Last Move")],
                   ["showClassificationBadges", tr("Exibir Selos de Classificação no Tabuleiro", "Show Classification Badges on Board")],
+                  ["showMoveCoach", tr("Professor Explicador no Relatório (Prof. Tal)", "Move Explainer in Game Report (Coach Tal)")],
                   ["showBestMoveArrow", tr("Seta do Melhor Lance (somente Engine ao vivo)", "Best Move Arrow (live engine only)")],
                   ["showEvalBar", tr("Exibir Barrinha de Avaliação", "Show Evaluation Bar")],
                   ["showTablebase", tr("Ativar Syzygy Tablebase (≤ 7 peças)", "Enable Syzygy Tablebase (≤ 7 pieces)")],
@@ -168,18 +169,21 @@ export const DesignSettingsModal: React.FC<DesignSettingsModalProps> = ({
                   ["enableSounds", tr("Sons das Peças (Jogadas e Navegação)", "Piece Sounds (Moves and Navigation)")],
                   ["bindDrawingsToComments", tr("Vincular Setas/Círculos ao Comentário PGN", "Bind Arrows/Circles to PGN Comment")],
                 ] as Array<[keyof AppSettings, string]>
-              ).map(([key, label]) => (
-                <label key={key} className={`pill-tag ${settings[key] ? "active" : ""}`}>
+              ).map(([key, label]) => {
+                const isChecked = key === "showMoveCoach" ? settings.showMoveCoach !== false : Boolean(settings[key]);
+                return (
+                <label key={key} className={`pill-tag ${isChecked ? "active" : ""}`}>
                   <input
                     type="checkbox"
-                    checked={Boolean(settings[key])}
+                    checked={isChecked}
                     onChange={(e) => onUpdate({ [key]: e.target.checked })}
                     style={{ display: "none" }}
                   />
                   {key === "enableSounds" && <Volume2 size={12} />}
                   {label}
                 </label>
-              ))}
+                );
+              })}
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 4, flexWrap: "wrap" }}>

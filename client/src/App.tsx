@@ -110,6 +110,7 @@ import { EngineStrip } from "./components/Engine/EngineStrip";
 import { EngineManagerModal } from "./components/Engine/EngineManagerModal";
 import { OpeningExplorerPanel } from "./components/Explorer/OpeningExplorerPanel";
 import { GameReportPanel } from "./components/Analysis/GameReportPanel";
+import { MoveCoachCard } from "./components/Analysis/MoveCoachCard";
 import { TablebaseCard } from "./components/Analysis/TablebaseCard";
 import {
   PlayVsEngineState,
@@ -1623,6 +1624,73 @@ export const App: React.FC = () => {
       notify("Linha da engine inserida como variante (Ctrl+Z para desfazer)!");
     },
     [activeTab.setupMode, activeTab.moveTree, currentNode.id, updateActiveTab, notify]
+  );
+
+  const handleTryCoachBestMove = useCallback(
+    (parentNodeId: string, bestUci: string) => {
+      if (activeTab.setupMode || !bestUci || bestUci.length < 4) return;
+      const cloned = cloneMoveTree(activeTab.moveTree);
+      const parent = findNodeById(cloned, parentNodeId);
+      if (!parent) return;
+
+      const from = bestUci.slice(0, 2);
+      const to = bestUci.slice(2, 4);
+      const promotion = bestUci.length > 4 ? bestUci[4] : undefined;
+
+      let moved;
+      const chess = new Chess(parent.fen);
+      try {
+        moved = chess.move({ from, to, promotion });
+      } catch {
+        return;
+      }
+      if (!moved) return;
+
+      const existing = parent.children.find(
+        (c) => c.from === moved.from && c.to === moved.to && c.san === moved.san
+      );
+      if (existing) {
+        playMoveSound(existing.san || "move", settings.enableSounds);
+        updateActiveTab((t) => ({
+          ...t,
+          currentNodeId: existing.id,
+          draftArrows: [],
+          draftCircles: [],
+        }));
+        return;
+      }
+
+      const nextNode: MoveNode = {
+        id: createNodeId(),
+        parentId: parent.id,
+        ply: parent.ply + 1,
+        fen: chess.fen(),
+        san: moved.san,
+        uci: `${moved.from}${moved.to}${moved.promotion || ""}`,
+        from: moved.from,
+        to: moved.to,
+        color: moved.color,
+        comment: "",
+        nags: [],
+        arrows: [],
+        circles: [],
+        opening: getOpeningName(chess.fen()),
+        children: [],
+      };
+      parent.children.push(nextNode);
+      playMoveSound(moved.san, settings.enableSounds);
+      updateActiveTab((t) => ({
+        ...t,
+        undoStack: pushUndoSnapshot(t),
+        redoStack: [],
+        moveTree: cloned,
+        currentNodeId: nextNode.id,
+        draftArrows: [],
+        draftCircles: [],
+        dirty: true,
+      }));
+    },
+    [activeTab.setupMode, activeTab.moveTree, settings.enableSounds, updateActiveTab]
   );
 
   const playSanMove = useCallback(
@@ -4938,6 +5006,19 @@ export const App: React.FC = () => {
                           onDrop={handleBlockDrop("notation")}
                         >
                           {studyBarNode}
+                          {activeTab.report &&
+                            settings.showMoveCoach !== false &&
+                            !activeTab.setupMode &&
+                            !isZenPlayContext && (
+                              <MoveCoachCard
+                                report={activeTab.report}
+                                currentNode={currentNode}
+                                mainLineNodes={getMainLineNodes(activeTab.moveTree)}
+                                compact
+                                onTryBestMove={handleTryCoachBestMove}
+                                onDisableCoach={() => void updateSettings({ showMoveCoach: false })}
+                              />
+                            )}
                           <NotationPanel
                             root={activeTab.moveTree}
                             currentNode={currentNode}
@@ -5114,11 +5195,14 @@ export const App: React.FC = () => {
                     flipped={activeTab.flipped}
                     engines={installedEngines}
                     reportSettings={settings.reportSettings}
+                    showMoveCoach={settings.showMoveCoach !== false}
                     analyzing={analyzingReport}
                     progress={reportProgress}
                     onRunReport={() => void handleRunGameReport()}
                     onCancelReport={handleCancelReport}
                     onUpdateReportSettings={updateReportSettings}
+                    onToggleMoveCoach={(enabled) => void updateSettings({ showMoveCoach: enabled })}
+                    onTryBestMove={handleTryCoachBestMove}
                     onJumpToPly={jumpToPly}
                     onSaveReportToGame={() =>
                       void handleSaveGame(activeTab.databaseId || activeDatabaseId, false, activeTab.report)

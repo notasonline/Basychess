@@ -912,6 +912,7 @@ export function buildGameReport(
     }
 
     const parentTop = getLineByRank(parent.engineLines, 1);
+    const parentSecond = getLineByRank(parent.engineLines, 2);
     const currTop = getLineByRank(node.engineLines, 1);
 
     if (
@@ -940,6 +941,11 @@ export function buildGameReport(
       evalAfter: currTop?.evaluation,
       bestMoveSan: parentTop?.moves[0]?.san,
       bestMoveUci: parentTop?.moves[0]?.uci,
+      bestLineSan: parentTop?.moves.slice(0, 6).map((m) => m.san).filter(Boolean),
+      bestLineUci: parentTop?.moves.slice(0, 6).map((m) => m.uci).filter(Boolean),
+      replyLineSan: currTop?.moves.slice(0, 6).map((m) => m.san).filter(Boolean),
+      replyLineUci: currTop?.moves.slice(0, 6).map((m) => m.uci).filter(Boolean),
+      secondBestEval: parentSecond?.evaluation,
       pointLoss,
       opening,
     });

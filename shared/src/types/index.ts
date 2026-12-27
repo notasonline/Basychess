@@ -492,8 +492,33 @@ export interface GameReportMoveSummary {
   evalAfter?: Evaluation;
   bestMoveSan?: string;
   bestMoveUci?: string;
+  bestLineSan?: string[];
+  bestLineUci?: string[];
+  replyLineSan?: string[];
+  replyLineUci?: string[];
+  secondBestEval?: Evaluation;
   pointLoss?: number;
   opening?: string;
+}
+
+export type MoveCoachMood =
+  | "brilliant"
+  | "great"
+  | "positive"
+  | "neutral"
+  | "warning"
+  | "danger";
+
+export interface MoveCoachExplanation {
+  headline: string;
+  summary: string;
+  detail?: string;
+  tags: string[];
+  mood: MoveCoachMood;
+  bestMoveSan?: string;
+  bestMoveUci?: string;
+  bestLinePreview?: string;
+  refutationPreview?: string;
 }
 
 export interface GameReport {
@@ -565,6 +590,7 @@ export interface AppSettings {
   showLegalMoves: boolean;
   showLastMove: boolean;
   showClassificationBadges: boolean;
+  showMoveCoach?: boolean;
   showBestMoveArrow: boolean;
   showEvalBar: boolean;
   showEngineEvalIndicators?: boolean;
