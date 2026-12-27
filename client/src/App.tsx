@@ -86,6 +86,7 @@ import {
   deleteVariationBranchFromTree,
   extractTrainingPositions,
   findNodeById,
+  getCoachPersona,
   getMainLineNodes,
   getOpeningName,
   getPathToNode,
@@ -111,6 +112,7 @@ import { EngineManagerModal } from "./components/Engine/EngineManagerModal";
 import { OpeningExplorerPanel } from "./components/Explorer/OpeningExplorerPanel";
 import { GameReportPanel } from "./components/Analysis/GameReportPanel";
 import { MoveCoachCard } from "./components/Analysis/MoveCoachCard";
+import { CoachAiSettingsModal } from "./components/Analysis/CoachAiSettingsModal";
 import { TablebaseCard } from "./components/Analysis/TablebaseCard";
 import {
   PlayVsEngineState,
@@ -429,6 +431,7 @@ export const App: React.FC = () => {
   const [showDesignModal, setShowDesignModal] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
+  const [showCoachAiModal, setShowCoachAiModal] = useState(false);
   const [appVersion, setAppVersion] = useState("1.4.0");
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -2780,7 +2783,7 @@ export const App: React.FC = () => {
   // Configurable Global Keyboard Shortcuts (paused when typing in inputs or recording in ShortcutsModal)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (showShortcutsModal) return;
+      if (showShortcutsModal || showCoachAiModal) return;
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
@@ -2912,6 +2915,7 @@ export const App: React.FC = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, [
     showShortcutsModal,
+    showCoachAiModal,
     activeVariationNode,
     variationPickerIdx,
     handleChooseVariation,
@@ -3569,7 +3573,7 @@ export const App: React.FC = () => {
       ) {
         return;
       }
-      if (showImportModal || showOnlineModal || showPublicCatalogModal || showShortcutsModal || showHelpModal || showDesignModal || showEngineModal || showDbManagerModal) {
+      if (showImportModal || showOnlineModal || showPublicCatalogModal || showShortcutsModal || showHelpModal || showCoachAiModal || showDesignModal || showEngineModal || showDbManagerModal) {
         return;
       }
       const text = e.clipboardData?.getData("text/plain") || "";
@@ -3592,7 +3596,7 @@ export const App: React.FC = () => {
       }
       const sel = window.getSelection?.()?.toString() || "";
       if (sel.trim().length > 0) return; // Respect user's explicit text selection!
-      if (showImportModal || showOnlineModal || showPublicCatalogModal || showShortcutsModal || showHelpModal || showDesignModal || showEngineModal || showDbManagerModal) {
+      if (showImportModal || showOnlineModal || showPublicCatalogModal || showShortcutsModal || showHelpModal || showCoachAiModal || showDesignModal || showEngineModal || showDbManagerModal) {
         return;
       }
       e.preventDefault();
@@ -3613,6 +3617,7 @@ export const App: React.FC = () => {
     showPublicCatalogModal,
     showShortcutsModal,
     showHelpModal,
+    showCoachAiModal,
     showDesignModal,
     showEngineModal,
     showDbManagerModal,
@@ -5012,10 +5017,14 @@ export const App: React.FC = () => {
                             !isZenPlayContext && (
                               <MoveCoachCard
                                 report={activeTab.report}
+                                moveTree={activeTab.moveTree}
                                 currentNode={currentNode}
                                 mainLineNodes={getMainLineNodes(activeTab.moveTree)}
+                                coachAi={settings.coachAi}
+                                reportEngineId={settings.reportSettings.engineId}
                                 compact
                                 onTryBestMove={handleTryCoachBestMove}
+                                onOpenAiSettings={() => setShowCoachAiModal(true)}
                                 onDisableCoach={() => void updateSettings({ showMoveCoach: false })}
                               />
                             )}
@@ -5187,6 +5196,7 @@ export const App: React.FC = () => {
                 {effectiveRightTab === "report" && (
                   <GameReportPanel
                     report={activeTab.report}
+                    moveTree={activeTab.moveTree}
                     headers={activeTab.headers}
                     currentNode={currentNode}
                     mainLineNodes={getMainLineNodes(activeTab.moveTree)}
@@ -5196,12 +5206,14 @@ export const App: React.FC = () => {
                     engines={installedEngines}
                     reportSettings={settings.reportSettings}
                     showMoveCoach={settings.showMoveCoach !== false}
+                    coachAi={settings.coachAi}
                     analyzing={analyzingReport}
                     progress={reportProgress}
                     onRunReport={() => void handleRunGameReport()}
                     onCancelReport={handleCancelReport}
                     onUpdateReportSettings={updateReportSettings}
                     onToggleMoveCoach={(enabled) => void updateSettings({ showMoveCoach: enabled })}
+                    onOpenCoachAiSettings={() => setShowCoachAiModal(true)}
                     onTryBestMove={handleTryCoachBestMove}
                     onJumpToPly={jumpToPly}
                     onSaveReportToGame={() =>
@@ -5468,6 +5480,26 @@ export const App: React.FC = () => {
           settings={settings}
           onUpdate={updateSettings}
           onClose={() => setShowDesignModal(false)}
+        />
+      )}
+
+      {showCoachAiModal && (
+        <CoachAiSettingsModal
+          coachAi={settings.coachAi || { provider: "offline", model: "gemini-3.5-flash-lite", baseUrl: "http://127.0.0.1:11434", autoExplain: false, personaId: "tal" }}
+          onSave={(nextCoachAi) => {
+            void updateSettings({ coachAi: nextCoachAi, showMoveCoach: true });
+            const chosen = getCoachPersona(nextCoachAi.personaId);
+            notify(
+              nextCoachAi.provider === "offline"
+                ? tr(`${chosen.name} configurado no Modo Offline V2.`, `${chosen.name} set to Offline V2 Mode.`)
+                : tr(
+                    `${chosen.name} Híbrido salvo (${nextCoachAi.provider} · ${nextCoachAi.model})!`,
+                    `Hybrid ${chosen.name} saved (${nextCoachAi.provider} · ${nextCoachAi.model})!`
+                  )
+            );
+          }}
+          onOpenExternal={handleOpenExternalUrl}
+          onClose={() => setShowCoachAiModal(false)}
         />
       )}
 

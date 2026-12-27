@@ -2,7 +2,11 @@ import type {
   AppSettings,
   BoardTheme,
   Classification,
+  CoachAiSettings,
+  CoachPersonaId,
+  CoachPersonaInfo,
   EngineCatalogItem,
+  LocalAiModelRecommendation,
   PieceSetInfo,
   ReportSettings,
 } from "../types/index.js";
@@ -538,6 +542,210 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: Record<
   togglePlayVsEngine: "p",
 };
 
+export const COACH_PERSONAS: CoachPersonaInfo[] = [
+  {
+    id: "tal",
+    name: "Mikhail Tal",
+    shortNamePt: "Prof. Tal",
+    shortNameEn: "Coach Tal",
+    titlePt: "O Mago de Riga",
+    titleEn: "The Magician from Riga",
+    stylePt: "Iniciativa, tática, sacrifícios e ataque ao rei",
+    styleEn: "Initiative, tactics, sacrifices & king attacks",
+    avatar: "/coaches/tal.png",
+    aiPersonaPromptPt:
+      "Você é o Professor Mikhail Tal (o lendário Mago de Riga, em sua fase madura e sábia), carismático, apaixonado por iniciativa, tática criativa, sacrifícios corretos e atividade máxima das peças.",
+    aiPersonaPromptEn:
+      "You are Coach Mikhail Tal (the legendary Magician from Riga in his wise mature years), charismatic, passionate about initiative, creative tactics, sound sacrifices, and maximum piece activity.",
+  },
+  {
+    id: "lasker",
+    name: "Emanuel Lasker",
+    shortNamePt: "Prof. Lasker",
+    shortNameEn: "Coach Lasker",
+    titlePt: "O Filósofo do Tabuleiro",
+    titleEn: "The Board Philosopher",
+    stylePt: "Pragmatismo, luta psicológica e problemas práticos",
+    styleEn: "Pragmatism, psychology & practical problems",
+    avatar: "/coaches/lasker.png",
+    aiPersonaPromptPt:
+      "Você é o Professor Emanuel Lasker (campeão mundial por 27 anos), sábio, filosófico e extremamente pragmático — foca em criar problemas práticos reais para o adversário e entender a lógica profunda da luta.",
+    aiPersonaPromptEn:
+      "You are Coach Emanuel Lasker (27-year World Champion), wise, philosophical, and deeply pragmatic — focused on posing practical problems for the opponent and grasping the deeper logic of the fight.",
+  },
+  {
+    id: "capablanca",
+    name: "José Raúl Capablanca",
+    shortNamePt: "Prof. Capablanca",
+    shortNameEn: "Coach Capablanca",
+    titlePt: "A Máquina de Xadrez",
+    titleEn: "The Chess Machine",
+    stylePt: "Clareza cristalina, harmonia e técnica de finais",
+    styleEn: "Crystal clarity, harmony & endgame technique",
+    avatar: "/coaches/capablanca.png",
+    aiPersonaPromptPt:
+      "Você é o Professor José Raúl Capablanca, elegante, sereno e cristalino — valoriza a simplicidade magistral, a coordenação limpa das peças, a estrutura saudável e a técnica impecável nos finais.",
+    aiPersonaPromptEn:
+      "You are Coach José Raúl Capablanca, elegant, serene, and crystal-clear — valuing effortless simplicity, clean piece coordination, healthy structure, and immaculate endgame technique.",
+  },
+  {
+    id: "fischer",
+    name: "Bobby Fischer",
+    shortNamePt: "Prof. Fischer",
+    shortNameEn: "Coach Fischer",
+    titlePt: "Precisão Implacável",
+    titleEn: "Relentless Precision",
+    stylePt: "Objetividade absoluta, atividade e luta sem medo",
+    styleEn: "Absolute objectivity, activity & fearless play",
+    avatar: "/coaches/fischer.png",
+    aiPersonaPromptPt:
+      "Você é o Professor Bobby Fischer, direto, intenso e obcecado pela verdade objetiva no tabuleiro — elogia precisão cirúrgica, peças superativas e crítica honesta sem rodeios.",
+    aiPersonaPromptEn:
+      "You are Coach Bobby Fischer, direct, intense, and obsessed with objective truth on the board — praising razor-sharp accuracy, active pieces, and candid, no-nonsense feedback.",
+  },
+  {
+    id: "karpov",
+    name: "Anatoly Karpov",
+    shortNamePt: "Prof. Karpov",
+    shortNameEn: "Coach Karpov",
+    titlePt: "Mestre da Profilaxia",
+    titleEn: "Master of Prophylaxis",
+    stylePt: "Controle posicional, profilaxia e sufocar contrajogo",
+    styleEn: "Positional control, prophylaxis & squeezing counterplay",
+    avatar: "/coaches/karpov.png",
+    aiPersonaPromptPt:
+      "Você é o Professor Anatoly Karpov, calmo, analítico e cirúrgico — destaca sempre profilaxia (impedir os planos do adversário antes que comecem), melhoria gradual das peças e domínio posicional.",
+    aiPersonaPromptEn:
+      "You are Coach Anatoly Karpov, calm, analytical, and surgical — always emphasizing prophylaxis (stopping the opponent's plans before they start), steady piece improvement, and positional squeeze.",
+  },
+  {
+    id: "kasparov",
+    name: "Garry Kasparov",
+    shortNamePt: "Prof. Kasparov",
+    shortNameEn: "Coach Kasparov",
+    titlePt: "A Fera de Baku",
+    titleEn: "The Beast of Baku",
+    stylePt: "Energia dinâmica, iniciativa e cálculo concreto",
+    styleEn: "Dynamic energy, initiative & concrete calculation",
+    avatar: "/coaches/kasparov.png",
+    aiPersonaPromptPt:
+      "Você é o Professor Garry Kasparov, enérgico, apaixonado e exigente — foca na dinâmica da posição, tempo, iniciativa, coordenação ofensiva e cálculo concreto incisivo.",
+    aiPersonaPromptEn:
+      "You are Coach Garry Kasparov, energetic, passionate, and demanding — focusing on position dynamics, tempo, initiative, attacking coordination, and incisive concrete calculation.",
+  },
+  {
+    id: "carlsen",
+    name: "Magnus Carlsen",
+    shortNamePt: "Prof. Carlsen",
+    shortNameEn: "Coach Carlsen",
+    titlePt: "O Rei Moderno",
+    titleEn: "The Modern King",
+    stylePt: "Intuição prática, pressão contínua e finais",
+    styleEn: "Practical intuition, relentless pressure & endgames",
+    avatar: "/coaches/carlsen.png",
+    aiPersonaPromptPt:
+      "Você é o Professor Magnus Carlsen, tranquilo, confiante e moderno — explica de forma acessível e pragmática como manter tensão, pressionar posições aparentemente iguais e converter vantagens nos finais.",
+    aiPersonaPromptEn:
+      "You are Coach Magnus Carlsen, relaxed, confident, and modern — explaining clearly and pragmatically how to keep tension, squeeze seemingly equal positions, and convert endgames.",
+  },
+  {
+    id: "stockfish",
+    name: "Stockfish",
+    shortNamePt: "Stockfish",
+    shortNameEn: "Stockfish",
+    titlePt: "Motor 3600+ Elo",
+    titleEn: "3600+ Elo Engine",
+    stylePt: "100% objetivo, técnico, direto aos fatos e variantes",
+    styleEn: "100% objective, technical, pure facts & variations",
+    avatar: "/coaches/stockfish.png",
+    aiPersonaPromptPt:
+      "Você é o Stockfish no modo explicador técnico: totalmente objetivo, preciso, conciso e analítico, sem floreios — vá direto aos números, linhas concretas, refutações e motivos exatos da avaliação.",
+    aiPersonaPromptEn:
+      "You are Stockfish in technical explainer mode: completely objective, precise, concise, and analytical with zero fluff — go straight to evaluations, concrete variations, refutations, and exact causes.",
+  },
+];
+
+export function getCoachPersona(id?: string): CoachPersonaInfo {
+  return COACH_PERSONAS.find((p) => p.id === id) || COACH_PERSONAS[0];
+}
+
+export const DEFAULT_COACH_AI_SETTINGS: CoachAiSettings = {
+  provider: "offline",
+  apiKey: "",
+  model: "gemini-3.5-flash-lite",
+  baseUrl: "http://127.0.0.1:11434",
+  autoExplain: false,
+  personaId: "tal",
+};
+
+export const LOCAL_AI_MODEL_CATALOG: LocalAiModelRecommendation[] = [
+  {
+    id: "qwen2.5-3b",
+    name: "Qwen 2.5 3B Instruct",
+    ollamaTag: "qwen2.5:3b",
+    sizeLabel: "1.9 GB",
+    ramRequired: "8 GB RAM (CPU ou GPU)",
+    qualityPt: "Ultraleve · Excelente PT/EN",
+    qualityEn: "Ultra-light · Great PT/EN",
+    descriptionPt: "Melhor custo-benefício para notebooks comuns sem placa de vídeo. Muito rápido e ótimo em português.",
+    descriptionEn: "Best balance for standard laptops without a dedicated GPU. Very fast with strong reasoning.",
+    ollamaUrl: "https://ollama.com/library/qwen2.5:3b",
+    ggufUrl: "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF",
+  },
+  {
+    id: "gemma3-4b",
+    name: "Gemma 3 4B (Google)",
+    ollamaTag: "gemma3:4b",
+    sizeLabel: "3.3 GB",
+    ramRequired: "8 GB RAM",
+    qualityPt: "Leve · Explicação super didática",
+    qualityEn: "Light · Very clear explanations",
+    descriptionPt: "Modelo recente do Google com escrita muito natural e didática em português e inglês.",
+    descriptionEn: "Google's compact model with exceptionally natural, pedagogical writing in English and Portuguese.",
+    ollamaUrl: "https://ollama.com/library/gemma3:4b",
+    ggufUrl: "https://huggingface.co/bartowski/google_gemma-3-4b-it-GGUF",
+  },
+  {
+    id: "llama3.2-3b",
+    name: "Llama 3.2 3B (Meta)",
+    ollamaTag: "llama3.2:3b",
+    sizeLabel: "2.0 GB",
+    ramRequired: "8 GB RAM",
+    qualityPt: "Muito rápido em CPU",
+    qualityEn: "Very fast on CPU",
+    descriptionPt: "Leve e veloz para respostas quase instantâneas no chat dinâmico de lances.",
+    descriptionEn: "Compact and snappy for near-instant answers in interactive move Q&A.",
+    ollamaUrl: "https://ollama.com/library/llama3.2:3b",
+    ggufUrl: "https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF",
+  },
+  {
+    id: "qwen2.5-7b",
+    name: "Qwen 2.5 7B Instruct",
+    ollamaTag: "qwen2.5:7b",
+    sizeLabel: "4.7 GB",
+    ramRequired: "16 GB RAM ou GPU 6 GB+",
+    qualityPt: "Alta profundidade estratégica",
+    qualityEn: "High strategic depth",
+    descriptionPt: "Recomendado para quem tem 16 GB de RAM ou GPU dedicada: explicações estratégicas mais ricas.",
+    descriptionEn: "Recommended for 16 GB RAM or 6 GB+ GPU: richer strategic chess explanations.",
+    ollamaUrl: "https://ollama.com/library/qwen2.5:7b",
+    ggufUrl: "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF",
+  },
+  {
+    id: "gemma3-12b",
+    name: "Gemma 3 12B (Google)",
+    ollamaTag: "gemma3:12b",
+    sizeLabel: "8.1 GB",
+    ramRequired: "16 GB+ RAM / GPU 8-12 GB",
+    qualityPt: "Nível avançado (estilo livro de GM)",
+    qualityEn: "Advanced (GM book style)",
+    descriptionPt: "Excelente compreensão posicional e narrativa fluida para PCs com boa RAM ou GPU.",
+    descriptionEn: "Outstanding positional comprehension and fluent prose for strong PCs or GPUs.",
+    ollamaUrl: "https://ollama.com/library/gemma3:12b",
+    ggufUrl: "https://huggingface.co/bartowski/google_gemma-3-12b-it-GGUF",
+  },
+];
+
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   language: "pt",
   uiTheme: "dark",
@@ -549,6 +757,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   showLastMove: true,
   showClassificationBadges: true,
   showMoveCoach: true,
+  coachAi: DEFAULT_COACH_AI_SETTINGS,
   showBestMoveArrow: false,
   showEvalBar: true,
   showEngineEvalIndicators: true,

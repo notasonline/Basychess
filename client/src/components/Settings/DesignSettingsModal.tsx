@@ -159,7 +159,7 @@ export const DesignSettingsModal: React.FC<DesignSettingsModalProps> = ({
                   ["showLegalMoves", tr("Destacar Casas Legais", "Highlight Legal Squares")],
                   ["showLastMove", tr("Destacar Último Lance", "Highlight Last Move")],
                   ["showClassificationBadges", tr("Exibir Selos de Classificação no Tabuleiro", "Show Classification Badges on Board")],
-                  ["showMoveCoach", tr("Professor Explicador no Relatório (Prof. Tal)", "Move Explainer in Game Report (Coach Tal)")],
+                  ["showMoveCoach", tr("Professor Explicador no Relatório", "Move Explainer Coach in Game Report")],
                   ["showBestMoveArrow", tr("Seta do Melhor Lance (somente Engine ao vivo)", "Best Move Arrow (live engine only)")],
                   ["showEvalBar", tr("Exibir Barrinha de Avaliação", "Show Evaluation Bar")],
                   ["showTablebase", tr("Ativar Syzygy Tablebase (≤ 7 peças)", "Enable Syzygy Tablebase (≤ 7 pieces)")],

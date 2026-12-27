@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3,
+  Bot,
   Play,
   Save,
   Settings,
@@ -12,6 +13,7 @@ import {
   CLASSIFICATION_META,
   CLASSIFICATION_ORDER,
   Classification,
+  CoachAiSettings,
   EngineInfo,
   Evaluation,
   GameHeaders,
@@ -27,6 +29,7 @@ import { useI18n } from "../../i18n";
 
 interface GameReportPanelProps {
   report: GameReport | null;
+  moveTree: MoveNode;
   headers: GameHeaders;
   currentNode: MoveNode;
   mainLineNodes: MoveNode[];
@@ -36,12 +39,14 @@ interface GameReportPanelProps {
   engines: EngineInfo[];
   reportSettings: ReportSettings;
   showMoveCoach: boolean;
+  coachAi?: CoachAiSettings;
   analyzing: boolean;
   progress: { done: number; total: number };
   onRunReport: () => void;
   onCancelReport: () => void;
   onUpdateReportSettings: (patch: Partial<ReportSettings>) => void;
   onToggleMoveCoach: (enabled: boolean) => void;
+  onOpenCoachAiSettings?: () => void;
   onTryBestMove?: (parentNodeId: string, bestUci: string) => void;
   onJumpToPly: (ply: number) => void;
   onSaveReportToGame: () => void;
@@ -151,6 +156,7 @@ function evalToGraphY(ev?: Evaluation): number {
 
 export const GameReportPanel: React.FC<GameReportPanelProps> = ({
   report,
+  moveTree,
   headers,
   currentNode,
   mainLineNodes,
@@ -160,12 +166,14 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
   engines,
   reportSettings,
   showMoveCoach,
+  coachAi,
   analyzing,
   progress,
   onRunReport,
   onCancelReport,
   onUpdateReportSettings,
   onToggleMoveCoach,
+  onOpenCoachAiSettings,
   onTryBestMove,
   onJumpToPly,
   onSaveReportToGame,
@@ -271,9 +279,9 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
               <button
                 className="btn btn-sm"
                 onClick={() => onToggleMoveCoach(true)}
-                title={tr("Reativar explicações do Professor Tal", "Re-enable Coach Tal move explanations")}
+                title={tr("Reativar explicações do Professor", "Re-enable Coach move explanations")}
               >
-                <Sparkles size={13} /> {tr("Ativar Prof. Tal", "Enable Coach Tal")}
+                <Sparkles size={13} /> {tr("Ativar Professor", "Enable Coach")}
               </button>
             )}
           </div>
@@ -441,8 +449,17 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                   onChange={(e) => onToggleMoveCoach(e.target.checked)}
                   style={{ display: "none" }}
                 />
-                {tr("Professor Explicador (Prof. Tal)", "Move Explainer (Coach Tal)")}
+                {tr("Professor Explicador", "Move Explainer Coach")}
               </label>
+              {onOpenCoachAiSettings && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-blue"
+                  onClick={onOpenCoachAiSettings}
+                >
+                  <Bot size={12} /> {tr("Escolher Professor e IA (Híbrido)", "Choose Coach and AI (Hybrid)")}
+                </button>
+              )}
             </div>
 
             <div>
@@ -557,9 +574,13 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
           {showMoveCoach ? (
             <MoveCoachCard
               report={report}
+              moveTree={moveTree}
               currentNode={currentNode}
               mainLineNodes={mainLineNodes}
+              coachAi={coachAi}
+              reportEngineId={reportSettings.engineId}
               onTryBestMove={onTryBestMove}
+              onOpenAiSettings={onOpenCoachAiSettings}
               onDisableCoach={() => onToggleMoveCoach(false)}
             />
           ) : (

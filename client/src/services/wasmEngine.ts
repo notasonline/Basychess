@@ -311,3 +311,5 @@ export class WasmStockfishDriver {
 export const wasmEngine = new WasmStockfishDriver();
 /** Dedicated lazy WASM driver for real-time move classification on new variation moves without interrupting live analysis */
 export const liveMoveClassifierEngine = new WasmStockfishDriver();
+/** Dedicated lazy WASM driver for dynamic Coach Tal candidate-move probing */
+export const coachProbeEngine = new WasmStockfishDriver();

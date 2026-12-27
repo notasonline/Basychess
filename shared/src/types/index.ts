@@ -519,6 +519,100 @@ export interface MoveCoachExplanation {
   bestMoveUci?: string;
   bestLinePreview?: string;
   refutationPreview?: string;
+  positionalNotes?: string[];
+  sequenceNarrative?: string;
+}
+
+export type CoachAiProvider =
+  | "offline"
+  | "gemini"
+  | "openai"
+  | "anthropic"
+  | "groq"
+  | "deepseek"
+  | "ollama"
+  | "lmstudio"
+  | "custom";
+
+export type CoachPersonaId =
+  | "tal"
+  | "lasker"
+  | "capablanca"
+  | "fischer"
+  | "karpov"
+  | "kasparov"
+  | "carlsen"
+  | "stockfish";
+
+export interface CoachPersonaInfo {
+  id: CoachPersonaId;
+  name: string;
+  shortNamePt: string;
+  shortNameEn: string;
+  titlePt: string;
+  titleEn: string;
+  stylePt: string;
+  styleEn: string;
+  avatar: string;
+  aiPersonaPromptPt: string;
+  aiPersonaPromptEn: string;
+}
+
+export interface CoachAiSettings {
+  provider: CoachAiProvider;
+  apiKey?: string;
+  model: string;
+  baseUrl?: string;
+  autoExplain?: boolean;
+  personaId?: CoachPersonaId;
+}
+
+export interface CoachChatMessage {
+  role: "user" | "assistant";
+  content: string;
+  candidateMoveSan?: string;
+  candidateEval?: string;
+  timestamp?: number;
+}
+
+export interface LocalAiModelRecommendation {
+  id: string;
+  name: string;
+  ollamaTag: string;
+  sizeLabel: string;
+  ramRequired: string;
+  qualityPt: string;
+  qualityEn: string;
+  descriptionPt: string;
+  descriptionEn: string;
+  ollamaUrl: string;
+  ggufUrl: string;
+}
+
+export interface CoachPositionDossier {
+  fenBefore: string;
+  fenAfter: string;
+  ply: number;
+  moveNumber: number;
+  sideToMoveBefore: PieceColor;
+  playedSan: string;
+  classification?: Classification;
+  accuracy?: number;
+  opening?: string;
+  phase: "opening" | "middlegame" | "endgame";
+  evalBeforeText: string;
+  evalAfterText: string;
+  bestMoveSan?: string;
+  bestLineText?: string;
+  refutationLineText?: string;
+  materialSummary: string;
+  pieceMapSummary: string;
+  detectedTactics: string[];
+  detectedPositional: string[];
+  offlineHeadline: string;
+  offlineSummary: string;
+  offlineDetail?: string;
+  sequenceNarrative?: string;
 }
 
 export interface GameReport {
@@ -591,6 +685,7 @@ export interface AppSettings {
   showLastMove: boolean;
   showClassificationBadges: boolean;
   showMoveCoach?: boolean;
+  coachAi?: CoachAiSettings;
   showBestMoveArrow: boolean;
   showEvalBar: boolean;
   showEngineEvalIndicators?: boolean;

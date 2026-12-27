@@ -2,6 +2,7 @@ import { Chess, Move, PieceSymbol, Square } from "chess.js";
 import {
   AppLanguage,
   Classification,
+  CoachPositionDossier,
   Evaluation,
   GameReport,
   GameReportMoveSummary,
@@ -22,7 +23,12 @@ const PIECE_VALUES: Record<PieceSymbol, number> = {
 
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
 const CENTER_SQUARES = new Set(["d4", "e4", "d5", "e5"]);
-const EXTENDED_CENTER = new Set(["c3", "d3", "e3", "f3", "c4", "d4", "e4", "f4", "c5", "d5", "e5", "f5", "c6", "d6", "e6", "f6"]);
+const EXTENDED_CENTER = new Set([
+  "c3", "d3", "e3", "f3",
+  "c4", "d4", "e4", "f4",
+  "c5", "d5", "e5", "f5",
+  "c6", "d6", "e6", "f6",
+]);
 
 function oppositeColor(c: PieceColor): PieceColor {
   return c === "w" ? "b" : "w";
@@ -98,6 +104,11 @@ function coordsToSq(f: number, r: number): Square | null {
   return `${FILES[f]}${r + 1}` as Square;
 }
 
+function squareColorParity(sq: Square): number {
+  const { f, r } = sqToCoords(sq);
+  return (f + r) % 2;
+}
+
 interface BoardPiece {
   square: Square;
   type: PieceSymbol;
@@ -122,9 +133,6 @@ function getAllPieces(chess: Chess): BoardPiece[] {
   return result;
 }
 
-/**
- * Returns every piece of `byColor` currently attacking `targetSq` (pseudo-legal geometric attack).
- */
 function getAttackersOf(chess: Chess, targetSq: Square, byColor: PieceColor): BoardPiece[] {
   const { f: tf, r: tr } = sqToCoords(targetSq);
   const attackers: BoardPiece[] = [];
@@ -141,11 +149,10 @@ function getAttackersOf(chess: Chess, targetSq: Square, byColor: PieceColor): Bo
   }
 
   // 2. Knights
-  const knightSteps = [
+  for (const [df, dr] of [
     [-2, -1], [-2, 1], [-1, -2], [-1, 2],
     [1, -2], [1, 2], [2, -1], [2, 1],
-  ];
-  for (const [df, dr] of knightSteps) {
+  ]) {
     const sq = coordsToSq(tf + df, tr + dr);
     if (!sq) continue;
     const p = chess.get(sq);
@@ -168,8 +175,7 @@ function getAttackersOf(chess: Chess, targetSq: Square, byColor: PieceColor): Bo
   }
 
   // 4. Sliding orthogonal (Rook / Queen)
-  const orthoDirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  for (const [df, dr] of orthoDirs) {
+  for (const [df, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     let cf = tf + df;
     let cr = tr + dr;
     while (cf >= 0 && cf <= 7 && cr >= 0 && cr <= 7) {
@@ -187,8 +193,7 @@ function getAttackersOf(chess: Chess, targetSq: Square, byColor: PieceColor): Bo
   }
 
   // 5. Sliding diagonal (Bishop / Queen)
-  const diagDirs = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
-  for (const [df, dr] of diagDirs) {
+  for (const [df, dr] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     let cf = tf + df;
     let cr = tr + dr;
     while (cf >= 0 && cf <= 7 && cr >= 0 && cr <= 7) {
@@ -208,36 +213,29 @@ function getAttackersOf(chess: Chess, targetSq: Square, byColor: PieceColor): Bo
   return attackers;
 }
 
-/**
- * Returns all enemy pieces geometrically attacked by the single piece sitting at `fromSq`.
- */
-function getEnemyTargetsAttackedByPiece(chess: Chess, fromSq: Square): BoardPiece[] {
+function getSquaresControlledByPiece(chess: Chess, fromSq: Square): Square[] {
   const piece = chess.get(fromSq);
   if (!piece) return [];
-  const enemy = oppositeColor(piece.color);
   const { f, r } = sqToCoords(fromSq);
-  const targets: BoardPiece[] = [];
-
-  const pushIfEnemy = (sq: Square | null) => {
-    if (!sq) return;
-    const p = chess.get(sq);
-    if (p && p.color === enemy) {
-      targets.push({ square: sq, type: p.type, color: enemy });
-    }
-  };
+  const squares: Square[] = [];
 
   if (piece.type === "p") {
     const dir = piece.color === "w" ? 1 : -1;
-    pushIfEnemy(coordsToSq(f - 1, r + dir));
-    pushIfEnemy(coordsToSq(f + 1, r + dir));
+    for (const df of [-1, 1]) {
+      const sq = coordsToSq(f + df, r + dir);
+      if (sq) squares.push(sq);
+    }
   } else if (piece.type === "n") {
     for (const [df, dr] of [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]]) {
-      pushIfEnemy(coordsToSq(f + df, r + dr));
+      const sq = coordsToSq(f + df, r + dr);
+      if (sq) squares.push(sq);
     }
   } else if (piece.type === "k") {
     for (let df = -1; df <= 1; df++) {
       for (let dr = -1; dr <= 1; dr++) {
-        if (df !== 0 || dr !== 0) pushIfEnemy(coordsToSq(f + df, r + dr));
+        if (df === 0 && dr === 0) continue;
+        const sq = coordsToSq(f + df, r + dr);
+        if (sq) squares.push(sq);
       }
     }
   } else {
@@ -249,17 +247,27 @@ function getEnemyTargetsAttackedByPiece(chess: Chess, fromSq: Square): BoardPiec
       let cr = r + dr;
       while (cf >= 0 && cf <= 7 && cr >= 0 && cr <= 7) {
         const sq = coordsToSq(cf, cr)!;
-        const p = chess.get(sq);
-        if (p) {
-          if (p.color === enemy) targets.push({ square: sq, type: p.type, color: enemy });
-          break;
-        }
+        squares.push(sq);
+        if (chess.get(sq)) break;
         cf += df;
         cr += dr;
       }
     }
   }
+  return squares;
+}
 
+function getEnemyTargetsAttackedByPiece(chess: Chess, fromSq: Square): BoardPiece[] {
+  const piece = chess.get(fromSq);
+  if (!piece) return [];
+  const enemy = oppositeColor(piece.color);
+  const targets: BoardPiece[] = [];
+  for (const sq of getSquaresControlledByPiece(chess, fromSq)) {
+    const p = chess.get(sq);
+    if (p && p.color === enemy) {
+      targets.push({ square: sq, type: p.type, color: enemy });
+    }
+  }
   return targets;
 }
 
@@ -282,7 +290,6 @@ function detectFork(chessAfter: Chess, movedSq: Square, moverColor: PieceColor):
   const enemy = oppositeColor(moverColor);
   const rawTargets = getEnemyTargetsAttackedByPiece(chessAfter, movedSq);
 
-  // Filter to meaningful targets: King, higher-value piece, or undefended non-pawn piece
   const strongTargets = rawTargets.filter((t) => {
     if (t.type === "k") return true;
     if (t.type === "p") return false;
@@ -293,7 +300,6 @@ function detectFork(chessAfter: Chess, movedSq: Square, moverColor: PieceColor):
   });
 
   if (strongTargets.length >= 2) {
-    // Sort most valuable first
     strongTargets.sort((a, b) => PIECE_VALUES[b.type] - PIECE_VALUES[a.type]);
     return strongTargets.slice(0, 2);
   }
@@ -389,7 +395,6 @@ function detectDiscoveredAttack(
     const beforeTargets = new Set(
       getEnemyTargetsAttackedByPiece(chessBefore, slider.square).map((t) => t.square)
     );
-    // Must be a NEW attack unlocked because `fromSq` vacated the ray
     for (const t of afterTargets) {
       if (beforeTargets.has(t.square)) continue;
       if (t.type === "k") {
@@ -403,13 +408,12 @@ function detectDiscoveredAttack(
       }
     }
   }
-
   return null;
 }
 
-function findEnemyKingSquare(chess: Chess, enemyColor: PieceColor): Square | null {
+function findKingSquare(chess: Chess, color: PieceColor): Square | null {
   for (const p of getAllPieces(chess)) {
-    if (p.color === enemyColor && p.type === "k") return p.square;
+    if (p.color === color && p.type === "k") return p.square;
   }
   return null;
 }
@@ -429,6 +433,184 @@ function isPassedPawn(chess: Chess, sq: Square, color: PieceColor): boolean {
     }
   }
   return true;
+}
+
+/**
+ * V2 Strategic detector: Outpost (knight or bishop in enemy territory protected by own pawn,
+ * with NO enemy pawns on adjacent files capable of kicking it away).
+ */
+function isOutpost(chess: Chess, sq: Square, color: PieceColor): boolean {
+  const p = chess.get(sq);
+  if (!p || p.color !== color || (p.type !== "n" && p.type !== "b")) return false;
+  const { f, r } = sqToCoords(sq);
+  // Rank 4..6 for White (index 3..5), Rank 5..3 for Black (index 4..2)
+  const inEnemyHalf = color === "w" ? r >= 3 && r <= 5 : r <= 4 && r >= 2;
+  if (!inEnemyHalf) return false;
+  // Must be defended by an own pawn
+  const pawnBackRank = color === "w" ? r - 1 : r + 1;
+  let pawnDefended = false;
+  for (const df of [-1, 1]) {
+    const s = coordsToSq(f + df, pawnBackRank);
+    if (!s) continue;
+    const cell = chess.get(s);
+    if (cell && cell.color === color && cell.type === "p") pawnDefended = true;
+  }
+  if (!pawnDefended) return false;
+  // No enemy pawns ahead on adjacent files
+  const enemy = oppositeColor(color);
+  const dir = color === "w" ? 1 : -1;
+  for (let cr = r + dir; cr >= 0 && cr <= 7; cr += dir) {
+    for (const df of [-1, 1]) {
+      const s = coordsToSq(f + df, cr);
+      if (!s) continue;
+      const cell = chess.get(s);
+      if (cell && cell.color === enemy && cell.type === "p") return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * V2 Strategic detector: Connected rooks on back rank.
+ */
+function areRooksConnected(chess: Chess, color: PieceColor): boolean {
+  const backRankIdx = color === "w" ? 0 : 7;
+  const rooks = getAllPieces(chess).filter(
+    (p) => p.color === color && p.type === "r" && sqToCoords(p.square).r === backRankIdx
+  );
+  if (rooks.length < 2) return false;
+  const f1 = sqToCoords(rooks[0].square).f;
+  const f2 = sqToCoords(rooks[1].square).f;
+  const lo = Math.min(f1, f2);
+  const hi = Math.max(f1, f2);
+  for (let f = lo + 1; f < hi; f++) {
+    if (chess.get(coordsToSq(f, backRankIdx)!)) return false;
+  }
+  return true;
+}
+
+/**
+ * V2 Strategic detector: Doubled rooks on same file or Queen+Bishop/Rook battery.
+ */
+function detectBattery(chess: Chess, toSq: Square, color: PieceColor): "doubled-rooks" | "queen-rook" | "queen-bishop" | null {
+  const piece = chess.get(toSq);
+  if (!piece || piece.color !== color) return null;
+  if (piece.type !== "r" && piece.type !== "q" && piece.type !== "b") return null;
+  const { f, r } = sqToCoords(toSq);
+
+  if (piece.type === "r" || piece.type === "q") {
+    for (const [df, dr] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      let cf = f + df;
+      let cr = r + dr;
+      while (cf >= 0 && cf <= 7 && cr >= 0 && cr <= 7) {
+        const cell = chess.get(coordsToSq(cf, cr)!);
+        if (cell) {
+          if (cell.color === color) {
+            if (piece.type === "r" && cell.type === "r") return "doubled-rooks";
+            if ((piece.type === "q" && cell.type === "r") || (piece.type === "r" && cell.type === "q")) {
+              return "queen-rook";
+            }
+          }
+          break;
+        }
+        cf += df;
+        cr += dr;
+      }
+    }
+  }
+  if (piece.type === "b" || piece.type === "q") {
+    for (const [df, dr] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      let cf = f + df;
+      let cr = r + dr;
+      while (cf >= 0 && cf <= 7 && cr >= 0 && cr <= 7) {
+        const cell = chess.get(coordsToSq(cf, cr)!);
+        if (cell) {
+          if (cell.color === color && ((piece.type === "q" && cell.type === "b") || (piece.type === "b" && cell.type === "q"))) {
+            return "queen-bishop";
+          }
+          break;
+        }
+        cf += df;
+        cr += dr;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * V2 Strategic detector: King luft / prophylaxis against back-rank mate (h3/g3 or h6/g6).
+ */
+function isKingLuftMove(chessBefore: Chess, chessAfter: Chess, moved: Move): boolean {
+  if (moved.piece !== "p" || moved.captured) return false;
+  const color = moved.color;
+  const enemy = oppositeColor(color);
+  // Enemy must have a heavy piece (rook or queen)
+  const enemyHasHeavy = getAllPieces(chessAfter).some(
+    (p) => p.color === enemy && (p.type === "r" || p.type === "q")
+  );
+  if (!enemyHasHeavy) return false;
+
+  const kingSq = findKingSquare(chessAfter, color);
+  if (!kingSq) return false;
+  const k = sqToCoords(kingSq);
+  const backRank = color === "w" ? 0 : 7;
+  if (k.r !== backRank) return false;
+  // Castled kingside (f/g/h) or queenside (a/b/c)
+  const pawnFrom = sqToCoords(moved.from);
+  const pawnTo = sqToCoords(moved.to);
+  const oneStep = Math.abs(pawnTo.r - pawnFrom.r) === 1;
+  if (!oneStep) return false;
+  if (Math.abs(pawnFrom.f - k.f) > 1) return false;
+
+  // Before the move, all 3 squares directly in front of the king had own pawns blocking escape
+  const shieldRank = color === "w" ? 1 : 6;
+  let blockedBefore = 0;
+  let checkedCount = 0;
+  for (const df of [-1, 0, 1]) {
+    const s = coordsToSq(k.f + df, shieldRank);
+    if (!s) continue;
+    checkedCount++;
+    const p = chessBefore.get(s);
+    if (p && p.color === color && p.type === "p") blockedBefore++;
+  }
+  return checkedCount >= 2 && blockedBefore === checkedCount;
+}
+
+/**
+ * V2 Strategic detector: Pawn shield strength around castled king (0..3 pawns).
+ */
+function countKingShieldPawns(chess: Chess, color: PieceColor): number | null {
+  const kingSq = findKingSquare(chess, color);
+  if (!kingSq) return null;
+  const k = sqToCoords(kingSq);
+  const backRank = color === "w" ? 0 : 7;
+  if (k.r !== backRank) return null;
+  if (k.f >= 3 && k.f <= 4) return null; // Not castled
+  const shieldRank1 = color === "w" ? 1 : 6;
+  const shieldRank2 = color === "w" ? 2 : 5;
+  let score = 0;
+  for (const df of [-1, 0, 1]) {
+    const s1 = coordsToSq(k.f + df, shieldRank1);
+    const s2 = coordsToSq(k.f + df, shieldRank2);
+    const p1 = s1 ? chess.get(s1) : null;
+    const p2 = s2 ? chess.get(s2) : null;
+    if (p1 && p1.color === color && p1.type === "p") score += 1;
+    else if (p2 && p2.color === color && p2.type === "p") score += 0.6;
+  }
+  return score;
+}
+
+function countIsolatedPawns(chess: Chess, color: PieceColor): number {
+  const pawnFiles = new Set<number>();
+  const pawns = getAllPieces(chess).filter((p) => p.color === color && p.type === "p");
+  for (const p of pawns) pawnFiles.add(sqToCoords(p.square).f);
+  let isolated = 0;
+  for (const p of pawns) {
+    const f = sqToCoords(p.square).f;
+    if (!pawnFiles.has(f - 1) && !pawnFiles.has(f + 1)) isolated++;
+  }
+  return isolated;
 }
 
 function getFileStatus(chess: Chess, fileIdx: number, color: PieceColor): "open" | "semi-open" | "closed" {
@@ -482,6 +664,23 @@ function detectGamePhase(chess: Chess, ply: number): "opening" | "middlegame" | 
   return "middlegame";
 }
 
+function detectEndgameType(chess: Chess): "opposite-bishops" | "rook-endgame" | "pawn-endgame" | null {
+  const pieces = getAllPieces(chess).filter((p) => p.type !== "k" && p.type !== "p");
+  if (pieces.length === 0) return "pawn-endgame";
+  if (pieces.every((p) => p.type === "r")) return "rook-endgame";
+  const wBishops = pieces.filter((p) => p.color === "w" && p.type === "b");
+  const bBishops = pieces.filter((p) => p.color === "b" && p.type === "b");
+  if (
+    pieces.length === 2 &&
+    wBishops.length === 1 &&
+    bBishops.length === 1 &&
+    squareColorParity(wBishops[0].square) !== squareColorParity(bBishops[0].square)
+  ) {
+    return "opposite-bishops";
+  }
+  return null;
+}
+
 function countDoubledPawns(chess: Chess, color: PieceColor): number {
   let doubled = 0;
   for (let f = 0; f < 8; f++) {
@@ -517,6 +716,7 @@ function tryPlayMove(chess: Chess, sanOrUci: string): Move | null {
 
 interface MoveTacticalSnapshot {
   move: Move;
+  phase: "opening" | "middlegame" | "endgame";
   isMate: boolean;
   isCheck: boolean;
   isDoubleCheck: boolean;
@@ -527,11 +727,21 @@ interface MoveTacticalSnapshot {
   wonExchange: boolean;
   promotedTo: PieceSymbol | null;
   savedPiece: boolean;
+  defendedAlly: BoardPiece | null;
   castled: "kingside" | "queenside" | null;
   isDevelopment: boolean;
   controlsCenter: boolean;
   rookOnOpenFile: "open" | "semi-open" | null;
   rookOnSeventh: boolean;
+  connectedRooks: boolean;
+  battery: "doubled-rooks" | "queen-rook" | "queen-bishop" | null;
+  outpost: boolean;
+  kingLuft: boolean;
+  damagedEnemyKingShield: boolean;
+  damagedOwnKingShield: boolean;
+  isolatedEnemyPawn: boolean;
+  mobilityDelta: number;
+  endgameType: "opposite-bishops" | "rook-endgame" | "pawn-endgame" | null;
   createdPassedPawn: boolean;
   advancedPassedPawn: boolean;
   wonBishopPair: boolean;
@@ -540,7 +750,7 @@ interface MoveTacticalSnapshot {
   activatedKingEndgame: boolean;
   leftMovedPieceHanging: boolean;
   newHangingPieces: BoardPiece[];
-  netMaterialDeltaAfter2Plies: number;
+  netMaterialDeltaAfterPv: number;
 }
 
 function inspectMove(
@@ -572,7 +782,7 @@ function inspectMove(
 
   const isMate = chessAfter.isCheckmate();
   const isCheck = chessAfter.inCheck();
-  const enemyKingSq = findEnemyKingSquare(chessAfter, enemy);
+  const enemyKingSq = findKingSquare(chessAfter, enemy);
   const kingAttackers = enemyKingSq ? getAttackersOf(chessAfter, enemyKingSq, mover) : [];
   const isDoubleCheck = isCheck && kingAttackers.length >= 2;
 
@@ -580,7 +790,6 @@ function inspectMove(
   const pinOrSkewer = detectPinOrSkewer(chessAfter, played.to, mover);
   const discovered = detectDiscoveredAttack(chessBefore, chessAfter, played.from, played.to, mover);
 
-  // Free capture check: captured piece had no defenders (or was worth more than mover) and mover is not immediately lost for worse
   let capturedFreePiece: BoardPiece | null = null;
   let wonExchange = false;
   if (played.captured) {
@@ -596,16 +805,27 @@ function inspectMove(
 
   const promotedTo = played.promotion || null;
 
-  // Saved piece check: piece on `from` was hanging/vulnerable before and is now safe
+  // Saved moved piece
   const wasVulnerableBefore = isPieceVulnerable(chessBefore, played.from, mover);
   const isVulnerableAfter = isPieceVulnerable(chessAfter, played.to, mover);
   const savedPiece = wasVulnerableBefore && !isVulnerableAfter && played.piece !== "p";
 
-  // Castling
+  // V2: Defended an allied non-pawn piece that was vulnerable before and is safe now
+  let defendedAlly: BoardPiece | null = null;
+  const controlledAfter = new Set(getSquaresControlledByPiece(chessAfter, played.to));
+  for (const ally of getAllPieces(chessBefore)) {
+    if (ally.color !== mover || ally.type === "k" || ally.type === "p" || ally.square === played.from) continue;
+    if (isPieceVulnerable(chessBefore, ally.square, mover) && !isPieceVulnerable(chessAfter, ally.square, mover)) {
+      if (controlledAfter.has(ally.square) || chessAfter.get(ally.square)) {
+        defendedAlly = ally;
+        break;
+      }
+    }
+  }
+
   const castled: "kingside" | "queenside" | null =
     played.flags.includes("k") ? "kingside" : played.flags.includes("q") ? "queenside" : null;
 
-  // Opening development
   const homeRank = mover === "w" ? "1" : "8";
   const isDevelopment =
     phase === "opening" &&
@@ -613,14 +833,12 @@ function inspectMove(
     played.from[1] === homeRank &&
     played.to[1] !== homeRank;
 
-  // Center control
   const controlsCenter =
     CENTER_SQUARES.has(played.to) ||
     (played.piece === "p" &&
       phase === "opening" &&
       (played.to === "c4" || played.to === "c5" || played.to === "f4" || played.to === "f5"));
 
-  // Rook activity
   const toCoords = sqToCoords(played.to);
   const fromCoords = sqToCoords(played.from);
   let rookOnOpenFile: "open" | "semi-open" | null = null;
@@ -631,33 +849,56 @@ function inspectMove(
   const seventhRank = mover === "w" ? "7" : "2";
   const rookOnSeventh = played.piece === "r" && played.to[1] === seventhRank && played.from[1] !== seventhRank;
 
-  // Passed pawn
+  // V2 Strategic checks
+  const connectedRooks = !areRooksConnected(chessBefore, mover) && areRooksConnected(chessAfter, mover) && !castled;
+  const battery = detectBattery(chessAfter, played.to, mover);
+  const outpost = !isOutpost(chessBefore, played.from, mover) && isOutpost(chessAfter, played.to, mover);
+  const kingLuft = isKingLuftMove(chessBefore, chessAfter, played);
+
+  const enemyShieldBefore = countKingShieldPawns(chessBefore, enemy);
+  const enemyShieldAfter = countKingShieldPawns(chessAfter, enemy);
+  const damagedEnemyKingShield =
+    enemyShieldBefore !== null && enemyShieldAfter !== null && enemyShieldAfter <= enemyShieldBefore - 0.8;
+
+  const ownShieldBefore = countKingShieldPawns(chessBefore, mover);
+  const ownShieldAfter = countKingShieldPawns(chessAfter, mover);
+  const damagedOwnKingShield =
+    !kingLuft &&
+    ownShieldBefore !== null &&
+    ownShieldAfter !== null &&
+    ownShieldAfter <= ownShieldBefore - 0.8;
+
+  const isolatedEnemyPawn =
+    played.captured !== undefined &&
+    countIsolatedPawns(chessAfter, enemy) > countIsolatedPawns(chessBefore, enemy);
+
+  const mobBefore = getSquaresControlledByPiece(chessBefore, played.from).length;
+  const mobAfter = getSquaresControlledByPiece(chessAfter, played.to).length;
+  const mobilityDelta = played.piece !== "p" && played.piece !== "k" ? mobAfter - mobBefore : 0;
+
+  const endgameType = phase === "endgame" ? detectEndgameType(chessAfter) : null;
+
   const passedAfter = played.piece === "p" && !promotedTo && isPassedPawn(chessAfter, played.to, mover);
   const passedBefore = played.piece === "p" && isPassedPawn(chessBefore, played.from, mover);
   const createdPassedPawn = passedAfter && !passedBefore;
   const advancedPassedPawn = passedAfter && passedBefore && (mover === "w" ? toCoords.r >= 4 : toCoords.r <= 3);
 
-  // Bishop pair gained
   const enemyBishopsBefore = getAllPieces(chessBefore).filter((p) => p.color === enemy && p.type === "b").length;
   const ownBishopsAfter = getAllPieces(chessAfter).filter((p) => p.color === mover && p.type === "b").length;
   const wonBishopPair = played.captured === "b" && enemyBishopsBefore === 2 && ownBishopsAfter === 2;
 
-  // Doubled enemy pawns
   const doubledEnemyPawns =
     played.captured !== undefined &&
     countDoubledPawns(chessAfter, enemy) > countDoubledPawns(chessBefore, enemy);
 
-  // Queen trade
   const queenTrade = played.piece === "q" && played.captured === "q";
 
-  // Endgame king activation
   const activatedKingEndgame =
     phase === "endgame" &&
     played.piece === "k" &&
     EXTENDED_CENTER.has(played.to) &&
     !EXTENDED_CENTER.has(played.from);
 
-  // Hanging pieces left behind by this move
   const hangingBefore = new Set(
     getAllPieces(chessBefore)
       .filter((p) => p.color === mover && p.type !== "p" && p.type !== "k" && isPieceVulnerable(chessBefore, p.square, mover))
@@ -673,8 +914,7 @@ function inspectMove(
       (p.square === played.to || !hangingBefore.has(p.square))
   );
 
-  // Simulate short PV to detect concrete material gain/loss
-  let netMaterialDeltaAfter2Plies = 0;
+  let netMaterialDeltaAfterPv = 0;
   if (followUpLine && followUpLine.length > 0) {
     try {
       const sim = new Chess(chessAfter.fen());
@@ -686,12 +926,13 @@ function inspectMove(
         sim.move({ from: res.from, to: res.to, promotion: res.promotion });
       }
       const endDiff = getTotalMaterial(sim, mover) - getTotalMaterial(sim, enemy);
-      netMaterialDeltaAfter2Plies = Number((endDiff - startDiff).toFixed(1));
+      netMaterialDeltaAfterPv = Number((endDiff - startDiff).toFixed(1));
     } catch {}
   }
 
   return {
     move: played,
+    phase,
     isMate,
     isCheck,
     isDoubleCheck,
@@ -702,11 +943,21 @@ function inspectMove(
     wonExchange,
     promotedTo,
     savedPiece,
+    defendedAlly,
     castled,
     isDevelopment,
     controlsCenter,
     rookOnOpenFile,
     rookOnSeventh,
+    connectedRooks,
+    battery,
+    outpost,
+    kingLuft,
+    damagedEnemyKingShield,
+    damagedOwnKingShield,
+    isolatedEnemyPawn,
+    mobilityDelta,
+    endgameType,
     createdPassedPawn,
     advancedPassedPawn,
     wonBishopPair,
@@ -715,8 +966,169 @@ function inspectMove(
     activatedKingEndgame,
     leftMovedPieceHanging,
     newHangingPieces,
-    netMaterialDeltaAfter2Plies,
+    netMaterialDeltaAfterPv,
   };
+}
+
+/**
+ * V2 Multi-move narrative generator: walks up to 4 plies of a PV line and explains the concrete
+ * cause-and-effect sequence (captures, forks, forced mate, net material swing).
+ */
+function buildSequenceNarrative(
+  startFen: string,
+  lineSan: string[] | undefined,
+  perspectiveColor: PieceColor,
+  lang: AppLanguage,
+  isRefutation: boolean
+): string | undefined {
+  if (!lineSan || lineSan.length < 2) return undefined;
+  let sim: Chess;
+  try {
+    sim = new Chess(startFen);
+  } catch {
+    return undefined;
+  }
+
+  const enemy = oppositeColor(perspectiveColor);
+  const startMat = getTotalMaterial(sim, perspectiveColor) - getTotalMaterial(sim, enemy);
+  const playedMoves: Move[] = [];
+  let mateReachedBy: PieceColor | null = null;
+  let capturedPiecesByFirstSide: PieceSymbol[] = [];
+  const firstMover = sim.turn();
+
+  for (let i = 0; i < Math.min(lineSan.length, 4); i++) {
+    const m = tryPlayMove(sim, lineSan[i]);
+    if (!m) break;
+    sim.move({ from: m.from, to: m.to, promotion: m.promotion });
+    playedMoves.push(m);
+    if (m.captured && m.color === firstMover && m.captured !== "p") {
+      capturedPiecesByFirstSide.push(m.captured);
+    }
+    if (sim.isCheckmate()) {
+      mateReachedBy = m.color;
+      break;
+    }
+  }
+
+  if (playedMoves.length < 2) return undefined;
+  const endMat = getTotalMaterial(sim, perspectiveColor) - getTotalMaterial(sim, enemy);
+  const matDelta = Number((endMat - startMat).toFixed(1));
+  const seqStr = playedMoves.map((m) => m.san).join(" ");
+
+  if (mateReachedBy) {
+    return lang === "en"
+      ? `The forcing line ${seqStr} culminates in checkmate.`
+      : `A sequência forçada ${seqStr} culmina em xeque-mate.`;
+  }
+
+  if (isRefutation && matDelta <= -1.5) {
+    const lossPts = Math.abs(Math.round(matDelta));
+    const majorCap = capturedPiecesByFirstSide.sort((a, b) => PIECE_VALUES[b] - PIECE_VALUES[a])[0];
+    if (majorCap && lossPts >= 2) {
+      return lang === "en"
+        ? `Following ${seqStr}, the opponent wins ${pieceName(majorCap, "en", true)} (net ~${lossPts} points of material).`
+        : `Na sequência ${seqStr}, o adversário ganha ${pieceName(majorCap, "pt", true)} (prejuízo líquido de ~${lossPts} pontos de material).`;
+    }
+    return lang === "en"
+      ? `After ${seqStr}, you come out down ~${lossPts} points of material.`
+      : `Após ${seqStr}, você sai com cerca de ${lossPts} pontos a menos de material.`;
+  }
+
+  if (!isRefutation && matDelta >= 1.5) {
+    const gainPts = Math.round(matDelta);
+    return lang === "en"
+      ? `The continuation ${seqStr} nets roughly +${gainPts} points of material.`
+      : `A continuação ${seqStr} garante um ganho líquido de aproximadamente +${gainPts} pontos de material.`;
+  }
+
+  return undefined;
+}
+
+function collectPositionalNotes(snap: MoveTacticalSnapshot | null, lang: AppLanguage, excludeErrorMove: boolean): string[] {
+  if (!snap || excludeErrorMove) return [];
+  const notes: string[] = [];
+  const add = (pt: string, en: string) => {
+    const text = lang === "en" ? en : pt;
+    if (!notes.includes(text) && notes.length < 2) notes.push(text);
+  };
+
+  if (snap.outpost) {
+    add(
+      `Instala um posto avançado sólido em ${snap.move.to} sem peões inimigos para expulsá-lo.`,
+      `Establishes a strong outpost on ${snap.move.to} that enemy pawns cannot challenge.`
+    );
+  }
+  if (snap.damagedEnemyKingShield) {
+    add(
+      "Danifica o escudo de peões do rei adversário, abrindo linhas de ataque.",
+      "Damages the opponent's king pawn shield, opening attacking lines."
+    );
+  }
+  if (snap.defendedAlly) {
+    add(
+      `Protege ${pieceOnSquareLabel(snap.defendedAlly.type, snap.defendedAlly.square, "pt")} que estava sob ameaça.`,
+      `Defends ${pieceOnSquareLabel(snap.defendedAlly.type, snap.defendedAlly.square, "en")} which was under threat.`
+    );
+  }
+  if (snap.battery === "doubled-rooks") {
+    add(
+      `Dobra as torres na coluna ${snap.move.to[0]}, multiplicando a pressão.`,
+      `Doubles rooks on the ${snap.move.to[0]}-file to maximize pressure.`
+    );
+  } else if (snap.battery === "queen-bishop") {
+    add(
+      "Forma uma bateria de Dama e Bispo mirando diretamente o campo adversário.",
+      "Forms a Queen-and-Bishop battery aimed at the opponent's camp."
+    );
+  } else if (snap.battery === "queen-rook") {
+    add(
+      `Alinha Dama e Torre em bateria pesada na coluna ${snap.move.to[0]}.`,
+      `Aligns Queen and Rook into a heavy battery on the ${snap.move.to[0]}-file.`
+    );
+  }
+  if (snap.connectedRooks) {
+    add(
+      "Conecta as torres na primeira fileira, completando o desenvolvimento.",
+      "Connects the rooks on the back rank, completing development."
+    );
+  }
+  if (snap.kingLuft) {
+    add(
+      "Cria um respiro (luft) para o rei, prevenindo temas de mate na última fileira.",
+      "Creates luft (breathing room) for the king against back-rank mate threats."
+    );
+  }
+  if (snap.isolatedEnemyPawn) {
+    add(
+      "Cria uma fraqueza estrutural deixando um peão adversário isolado.",
+      "Creates a structural weakness by isolating an enemy pawn."
+    );
+  }
+  if (snap.doubledEnemyPawns) {
+    add(
+      "Enfraquece a estrutura rival dobrando seus peões.",
+      "Damages the opponent's pawn structure by doubling their pawns."
+    );
+  }
+  if (snap.mobilityDelta >= 4 && !snap.isDevelopment) {
+    add(
+      `Ativa fortemente ${pieceName(snap.move.piece, "pt", true)}, ganhando +${snap.mobilityDelta} casas de alcance.`,
+      `Significantly activates ${pieceName(snap.move.piece, "en", true)}, gaining +${snap.mobilityDelta} squares of scope.`
+    );
+  }
+  if (snap.endgameType === "opposite-bishops") {
+    add(
+      "Final de bispos de cores opostas — forte tendência de bloqueio e recursos defensivos.",
+      "Opposite-colored bishops endgame — strong drawing and blockade tendencies."
+    );
+  } else if (snap.endgameType === "rook-endgame" && snap.rookOnOpenFile) {
+    add(
+      "Em finais de torres, atividade da torre na coluna aberta é o fator decisivo.",
+      "In rook endgames, rook activity on open files is paramount."
+    );
+  }
+
+  return notes;
 }
 
 function describeTacticBrief(snap: MoveTacticalSnapshot, lang: AppLanguage): string | null {
@@ -774,6 +1186,16 @@ function describeTacticBrief(snap: MoveTacticalSnapshot, lang: AppLanguage): str
       ? `wins material by capturing ${pieceOnSquareLabel(snap.move.captured!, snap.move.to, lang)}`
       : `ganha material capturando ${pieceOnSquareLabel(snap.move.captured!, snap.move.to, lang)}`;
   }
+  if (snap.outpost) {
+    return lang === "en"
+      ? `plants ${pieceName(snap.move.piece, lang, true)} on a permanent outpost on ${snap.move.to}`
+      : `instala ${pieceName(snap.move.piece, lang, true)} em um posto avançado permanente em ${snap.move.to}`;
+  }
+  if (snap.damagedEnemyKingShield) {
+    return lang === "en"
+      ? "shatters the opponent's king pawn shelter to open attacking lines"
+      : "quebra o escudo de peões do rei adversário abrindo linhas de ataque";
+  }
   if (snap.castled === "kingside") {
     return lang === "en" ? "tucks the king to safety with kingside castling" : "protege o rei com o roque curto e conecta as torres";
   }
@@ -787,6 +1209,11 @@ function describeTacticBrief(snap: MoveTacticalSnapshot, lang: AppLanguage): str
     return lang === "en"
       ? `seizes the open ${snap.move.to[0]}-file with the rook`
       : `domina a coluna aberta ${snap.move.to[0]} com a torre`;
+  }
+  if (snap.rookOnOpenFile === "semi-open") {
+    return lang === "en"
+      ? `aligns the rook on the semi-open ${snap.move.to[0]}-file`
+      : `posiciona a torre na coluna semiaberta ${snap.move.to[0]}`;
   }
   if (snap.createdPassedPawn) {
     return lang === "en"
@@ -802,6 +1229,21 @@ function describeTacticBrief(snap: MoveTacticalSnapshot, lang: AppLanguage): str
     return lang === "en"
       ? `rescues ${pieceName(snap.move.piece, lang, true)} from danger`
       : `salva ${pieceName(snap.move.piece, lang, true)} que estava sob ataque`;
+  }
+  if (snap.defendedAlly) {
+    return lang === "en"
+      ? `defends ${pieceOnSquareLabel(snap.defendedAlly.type, snap.defendedAlly.square, lang)} against capture`
+      : `defende ${pieceOnSquareLabel(snap.defendedAlly.type, snap.defendedAlly.square, lang)} que estava sob ataque`;
+  }
+  if (snap.kingLuft) {
+    return lang === "en"
+      ? "creates an escape square (luft) for the king against back-rank threats"
+      : "abre um respiro (luft) para o rei evitar ameaças de mate na última fileira";
+  }
+  if (snap.battery === "doubled-rooks") {
+    return lang === "en"
+      ? `doubles rooks on the ${snap.move.to[0]}-file`
+      : `dobra as torres na coluna ${snap.move.to[0]}`;
   }
   if (snap.isDevelopment) {
     return lang === "en"
@@ -823,6 +1265,14 @@ function describeTacticBrief(snap: MoveTacticalSnapshot, lang: AppLanguage): str
   }
   if (snap.queenTrade) {
     return lang === "en" ? "simplifies by trading queens" : "simplifica a posição trocando as damas";
+  }
+  if (snap.connectedRooks) {
+    return lang === "en" ? "connects the rooks on the back rank" : "conecta as torres na primeira fileira";
+  }
+  if (snap.mobilityDelta >= 4) {
+    return lang === "en"
+      ? `reactivates ${pieceName(snap.move.piece, lang, true)} toward a much more active square on ${snap.move.to}`
+      : `reativa ${pieceName(snap.move.piece, lang, true)} para uma casa muito mais ativa em ${snap.move.to}`;
   }
   return null;
 }
@@ -849,14 +1299,19 @@ function collectTags(snap: MoveTacticalSnapshot | null, cls: Classification | un
   else if (snap.pinOrSkewer) add("Cravada", "Pin");
   if (snap.promotedTo) add("Promoção", "Promotion");
   if (snap.capturedFreePiece || snap.wonExchange) add("Ganho de Material", "Material Gain");
+  if (snap.outpost) add("Posto Avançado", "Outpost");
+  if (snap.damagedEnemyKingShield) add("Ataque ao Rei", "Kingside Attack");
   if (snap.castled) add("Segurança do Rei", "King Safety");
+  if (snap.kingLuft) add("Profilaxia", "Prophylaxis");
   if (snap.rookOnSeventh) add("Torre na 7ª", "Rook on 7th");
+  else if (snap.battery === "doubled-rooks") add("Torres Dobradas", "Doubled Rooks");
   else if (snap.rookOnOpenFile === "open") add("Coluna Aberta", "Open File");
   if (snap.createdPassedPawn || snap.advancedPassedPawn) add("Peão Passado", "Passed Pawn");
   if (snap.isDevelopment) add("Desenvolvimento", "Development");
   if (snap.controlsCenter) add("Centro", "Center Control");
-  if (snap.savedPiece) add("Defesa", "Defense");
+  if (snap.savedPiece || snap.defendedAlly) add("Defesa", "Defense");
   if (snap.wonBishopPair) add("Par de Bispos", "Bishop Pair");
+  if (snap.isolatedEnemyPawn || snap.doubledEnemyPawns) add("Estrutura", "Pawn Structure");
   if (snap.activatedKingEndgame) add("Rei Ativo", "Active King");
   if (snap.isCheck && !snap.isMate && !snap.isDoubleCheck) add("Xeque", "Check");
   return tags;
@@ -916,7 +1371,7 @@ export interface ExplainMoveInput {
 }
 
 /**
- * Deterministic, hallucination-free tactical and positional move explainer
+ * V2 Deterministic, hallucination-free tactical and positional move explainer
  * backed by chess.js verification + Stockfish GameReport evaluations & PVs.
  */
 export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation {
@@ -935,7 +1390,6 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
       ? inspectMove(fenBefore, bestSan || bestUci!, moveInfo.ply, moveInfo.bestLineSan?.slice(1))
       : null;
 
-  // Analyze opponent's best refutation/reply right after this move
   const replyFirst = moveInfo.replyLineSan?.[0] || moveInfo.replyLineUci?.[0];
   const replySnap = replyFirst
     ? inspectMove(fenAfter, replyFirst, moveInfo.ply + 1, moveInfo.replyLineSan?.slice(1))
@@ -961,6 +1415,14 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
   const playedBrief = playedSnap ? describeTacticBrief(playedSnap, lang) : null;
   const bestBrief = bestSnap ? describeTacticBrief(bestSnap, lang) : null;
   const replyBrief = replySnap ? describeTacticBrief(replySnap, lang) : null;
+
+  const isErrorClass = cls === "blunder" || cls === "mistake" || cls === "inaccuracy";
+  const positionalNotes = collectPositionalNotes(playedSnap, lang, isErrorClass);
+  const sequenceNarrative = isErrorClass
+    ? buildSequenceNarrative(fenAfter, moveInfo.replyLineSan, mover, lang, true)
+    : !playedBest && cls === "miss"
+      ? buildSequenceNarrative(fenBefore, moveInfo.bestLineSan, mover, lang, false)
+      : buildSequenceNarrative(fenAfter, moveInfo.replyLineSan, mover, lang, false);
 
   // === 1. CHECKMATE ===
   if (playedSnap?.isMate) {
@@ -993,6 +1455,7 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
         : undefined,
       tags,
       mood: "neutral",
+      positionalNotes,
     };
   }
 
@@ -1033,7 +1496,7 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
         : `Força xeque-mate em ${mateAfter.moves} lances!`;
     } else if (evalAfterStr) {
       detail = isEn
-        ? `Even at material cost, the calculation completely justifies it (${evalAfterStr}).`
+        ? `Even at material cost, concrete calculation completely justifies it (${evalAfterStr}).`
         : `O cálculo tático justifica completamente a ousadia — avaliação em ${evalAfterStr}.`;
     }
 
@@ -1045,6 +1508,8 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
       detail,
       tags,
       mood: "brilliant",
+      positionalNotes,
+      sequenceNarrative,
     };
   }
 
@@ -1073,6 +1538,8 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
       detail: secondDiffNote,
       tags,
       mood: "great",
+      positionalNotes,
+      sequenceNarrative,
     };
   }
 
@@ -1098,6 +1565,7 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
       bestMoveSan: !playedBest ? bestSan : undefined,
       bestMoveUci: !playedBest ? bestUci : undefined,
       bestLinePreview,
+      positionalNotes,
     };
   }
 
@@ -1132,6 +1600,7 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
       bestMoveSan: bestSan,
       bestMoveUci: bestUci,
       bestLinePreview,
+      sequenceNarrative,
     };
   }
 
@@ -1148,15 +1617,20 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
 
     let summary = "";
 
-    // Case A: Allowed forced mate
     if (mateAfter?.kind === "losing" && mateBefore?.kind !== "losing") {
       headline = isEn ? "Blunder — walks into forced mate!" : "Erro grave — permite mate forçado!";
       summary = isEn
         ? `${san} allows a forced checkmate in ${mateAfter.moves} moves${replyFirst ? ` starting with ${replyFirst}` : ""}.`
         : `${san} permite ao adversário um xeque-mate forçado em ${mateAfter.moves} lances${replyFirst ? ` começando com ${replyFirst}` : ""}.`;
-    }
-    // Case B: Opponent reply has a concrete tactic (fork, pin, skewer, discovered, free piece)
-    else if (replySnap && (replySnap.fork || replySnap.pinOrSkewer || replySnap.discovered || replySnap.capturedFreePiece || replySnap.wonExchange || replySnap.isMate)) {
+    } else if (
+      replySnap &&
+      (replySnap.fork ||
+        replySnap.pinOrSkewer ||
+        replySnap.discovered ||
+        replySnap.capturedFreePiece ||
+        replySnap.wonExchange ||
+        replySnap.isMate)
+    ) {
       if (replySnap.fork) {
         headline = isEn ? "Walks into a tactical fork!" : "Cai em um garfo tático!";
       } else if (replySnap.capturedFreePiece) {
@@ -1167,17 +1641,18 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
       summary = isEn
         ? `${san} is punished by ${replySnap.move.san}, which ${replyBrief}.`
         : `${san} é punido por ${replySnap.move.san}, que ${replyBrief}.`;
-    }
-    // Case C: Moved piece or allied piece was left hanging
-    else if (playedSnap && playedSnap.newHangingPieces.length > 0) {
+    } else if (playedSnap && playedSnap.newHangingPieces.length > 0) {
       const hung = playedSnap.newHangingPieces.sort((a, b) => PIECE_VALUES[b.type] - PIECE_VALUES[a.type])[0];
       headline = isEn ? "Hangs a piece!" : "Peça deixada sem defesa!";
       summary = isEn
         ? `${san} leaves ${pieceOnSquareLabel(hung.type, hung.square, lang)} vulnerable to capture${replyFirst ? ` (${replyFirst})` : ""}.`
         : `${san} deixa ${pieceOnSquareLabel(hung.type, hung.square, lang)} vulnerável a captura${replyFirst ? ` (${replyFirst})` : ""}.`;
-    }
-    // Case D: General evaluation collapse
-    else {
+    } else if (playedSnap?.damagedOwnKingShield) {
+      headline = isEn ? "Weakens king safety!" : "Expõe perigosamente o próprio rei!";
+      summary = isEn
+        ? `${san} weakens your castled king's pawn shelter (${evalBeforeStr || "?"} → ${evalAfterStr || "?"})${replyFirst ? `, allowing ${replyFirst}` : ""}.`
+        : `${san} enfraquece a proteção de peões do seu rei (${evalBeforeStr || "?"} → ${evalAfterStr || "?"})${replyFirst ? `, permitindo ${replyFirst}` : ""}.`;
+    } else {
       const lostWinning = cpBefore !== null && cpBefore >= 200 && cpAfter !== null && cpAfter < 60;
       const turnedLost = cpBefore !== null && cpBefore >= -70 && cpAfter !== null && cpAfter <= -220;
       if (lostWinning) {
@@ -1213,6 +1688,9 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
     if (playedSnap && playedSnap.newHangingPieces.length > 0) {
       errTags.push(isEn ? "Hanging Piece" : "Peça Pendurada");
     }
+    if (playedSnap?.damagedOwnKingShield) {
+      errTags.push(isEn ? "Weakened King" : "Rei Exposto");
+    }
     if (replySnap?.fork) {
       errTags.push(isEn ? "Allows Fork" : "Permite Garfo");
     } else if (replySnap?.pinOrSkewer) {
@@ -1234,6 +1712,7 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
       bestMoveUci: !playedBest ? bestUci : undefined,
       bestLinePreview,
       refutationPreview,
+      sequenceNarrative,
     };
   }
 
@@ -1273,6 +1752,7 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
       bestMoveUci: !playedBest ? bestUci : undefined,
       bestLinePreview,
       refutationPreview,
+      sequenceNarrative,
     };
   }
 
@@ -1307,6 +1787,10 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
         : isEn
           ? "Strong tactical pin!"
           : "Cravada muito forte!";
+  } else if (playedSnap?.outpost) {
+    headline = isEn ? "Dominant outpost!" : "Posto avançado dominante!";
+  } else if (playedSnap?.damagedEnemyKingShield) {
+    headline = isEn ? "Cracks open the enemy king!" : "Abre o roque adversário!";
   }
 
   let summary = "";
@@ -1352,7 +1836,236 @@ export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation
     bestMoveSan: !playedBest && !isBest ? bestSan : undefined,
     bestMoveUci: !playedBest && !isBest ? bestUci : undefined,
     bestLinePreview: !playedBest && !isBest ? bestLinePreview : undefined,
+    positionalNotes,
+    sequenceNarrative,
   };
+}
+
+/**
+ * Formats an exact, human-readable piece map of a FEN so LLMs never hallucinate piece squares.
+ */
+function buildPieceMapSummary(chess: Chess, lang: AppLanguage): string {
+  const order: PieceSymbol[] = ["k", "q", "r", "b", "n", "p"];
+  const formatSide = (c: PieceColor) => {
+    const pieces = getAllPieces(chess).filter((p) => p.color === c);
+    const groups: string[] = [];
+    for (const t of order) {
+      const sqs = pieces.filter((p) => p.type === t).map((p) => p.square);
+      if (sqs.length > 0) {
+        const label = pieceName(t, lang, false);
+        groups.push(`${label}: ${sqs.join(", ")}`);
+      }
+    }
+    return groups.join("; ");
+  };
+  return lang === "en"
+    ? `White [${formatSide("w")}] | Black [${formatSide("b")}]`
+    : `Brancas [${formatSide("w")}] | Pretas [${formatSide("b")}]`;
+}
+
+/**
+ * Builds a complete, Stockfish + chess.js verified factual dossier for the Hybrid AI Coach.
+ * Feeding this structured dossier into Gemini / OpenAI / Claude / Ollama eliminates chess hallucinations.
+ */
+export function buildCoachDossier(input: ExplainMoveInput): CoachPositionDossier {
+  const offline = explainReportMove(input);
+  const { moveInfo, fenBefore, fenAfter, lang, openingDisplayName } = input;
+  let chessAfter: Chess;
+  try {
+    chessAfter = new Chess(fenAfter);
+  } catch {
+    chessAfter = new Chess();
+  }
+
+  const phase = detectGamePhase(chessAfter, moveInfo.ply);
+  const wMat = Math.round(getTotalMaterial(chessAfter, "w"));
+  const bMat = Math.round(getTotalMaterial(chessAfter, "b"));
+  const diff = wMat - bMat;
+  const materialSummary =
+    diff === 0
+      ? lang === "en"
+        ? `Equal material (${wMat} vs ${bMat})`
+        : `Material igualado (${wMat} vs ${bMat})`
+      : diff > 0
+        ? lang === "en"
+          ? `White up +${diff} (${wMat} vs ${bMat})`
+          : `Brancas com +${diff} de material (${wMat} vs ${bMat})`
+        : lang === "en"
+          ? `Black up +${Math.abs(diff)} (${wMat} vs ${bMat})`
+          : `Pretas com +${Math.abs(diff)} de material (${wMat} vs ${bMat})`;
+
+  return {
+    fenBefore,
+    fenAfter,
+    ply: moveInfo.ply,
+    moveNumber: Math.ceil(moveInfo.ply / 2),
+    sideToMoveBefore: moveInfo.color,
+    playedSan: moveInfo.san,
+    classification: moveInfo.classification,
+    accuracy: moveInfo.accuracy,
+    opening: openingDisplayName || moveInfo.opening,
+    phase,
+    evalBeforeText: moveInfo.evalBefore ? stringifyEvaluation(moveInfo.evalBefore) : "N/A",
+    evalAfterText: moveInfo.evalAfter ? stringifyEvaluation(moveInfo.evalAfter) : "N/A",
+    bestMoveSan: moveInfo.bestMoveSan,
+    bestLineText: formatLinePreview(moveInfo.bestLineSan, moveInfo.ply, moveInfo.color === "w"),
+    refutationLineText: formatLinePreview(moveInfo.replyLineSan, moveInfo.ply + 1, moveInfo.color !== "w"),
+    materialSummary,
+    pieceMapSummary: buildPieceMapSummary(chessAfter, lang),
+    detectedTactics: offline.tags,
+    detectedPositional: offline.positionalNotes || [],
+    offlineHeadline: offline.headline,
+    offlineSummary: offline.summary,
+    offlineDetail: offline.detail,
+    sequenceNarrative: offline.sequenceNarrative,
+  };
+}
+
+/**
+ * Extracts a legal chess move mentioned inside a natural-language user question
+ * (supports both standard English SAN like Nf3/Qxh7+ and Portuguese piece initials C/D/T/B/R).
+ */
+export function extractMentionedMoveFromQuestion(fen: string, question: string): Move | null {
+  let chess: Chess;
+  try {
+    chess = new Chess(fen);
+  } catch {
+    return null;
+  }
+  const legal = chess.moves({ verbose: true });
+  if (legal.length === 0) return null;
+
+  // Map Portuguese piece letters (C=N, D=Q, T=R, B=B, R=K) to standard SAN when preceding square/capture
+  const tokens = question
+    .replace(/[?!,;:"'()]/g, " ")
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2 && t.length <= 8);
+
+  const normalizeClean = (s: string) => s.replace(/[+#]+$/g, "");
+
+  for (const raw of tokens) {
+    // 1. Exact SAN match (case-sensitive first, e.g. Nf3, O-O, e4, Bxh7+)
+    const exact = legal.find((m) => normalizeClean(m.san) === normalizeClean(raw));
+    if (exact) return exact;
+
+    // 2. Castling shortcuts (0-0 / 0-0-0 / roque)
+    if (raw === "0-0" || raw.toLowerCase() === "o-o") {
+      const m = legal.find((x) => x.san === "O-O");
+      if (m) return m;
+    }
+    if (raw === "0-0-0" || raw.toLowerCase() === "o-o-o") {
+      const m = legal.find((x) => x.san === "O-O-O");
+      if (m) return m;
+    }
+
+    // 3. Portuguese piece initials: C->N, D->Q, T->R, R->K (only when followed by x or file a-h or rank 1-8)
+    const ptMap: Record<string, string> = { C: "N", D: "Q", T: "R", R: "K", B: "B" };
+    if (ptMap[raw[0]] && /^[a-h1-8x]/.test(raw.slice(1))) {
+      const converted = ptMap[raw[0]] + raw.slice(1);
+      const ptMatch = legal.find((m) => normalizeClean(m.san) === normalizeClean(converted));
+      if (ptMatch) return ptMatch;
+    }
+
+    // 4. UCI coordinate match (e.g., e2e4, g1f3)
+    if (/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(raw)) {
+      const low = raw.toLowerCase();
+      const uciMatch = legal.find(
+        (m) => `${m.from}${m.to}${m.promotion || ""}` === low
+      );
+      if (uciMatch) return uciMatch;
+    }
+  }
+  return null;
+}
+
+/**
+ * Dynamic offline explanation when a user plays or asks about an alternative candidate move
+ * on the board (evaluated live via Stockfish in ~0.3-0.5s).
+ */
+export function explainCandidateMoveOffline(params: {
+  fenBefore: string;
+  candidateSan: string;
+  ply: number;
+  evalBefore?: Evaluation;
+  evalAfterCandidate?: Evaluation;
+  replyLineSan?: string[];
+  bestMoveSan?: string;
+  bestLineSan?: string[];
+  lang: AppLanguage;
+}): MoveCoachExplanation {
+  const {
+    fenBefore,
+    candidateSan,
+    ply,
+    evalBefore,
+    evalAfterCandidate,
+    replyLineSan,
+    bestMoveSan,
+    bestLineSan,
+    lang,
+  } = params;
+
+  let chessAfter: Chess;
+  let mover: PieceColor = "w";
+  try {
+    const c = new Chess(fenBefore);
+    mover = c.turn();
+    const m = tryPlayMove(c, candidateSan);
+    if (!m) {
+      return {
+        headline: lang === "en" ? "Move analysis" : "Análise do lance",
+        summary: lang === "en" ? `Could not validate ${candidateSan} in this position.` : `Não foi possível validar ${candidateSan} nesta posição.`,
+        tags: [],
+        mood: "neutral",
+      };
+    }
+    c.move({ from: m.from, to: m.to, promotion: m.promotion });
+    chessAfter = c;
+  } catch {
+    return {
+      headline: lang === "en" ? "Move analysis" : "Análise do lance",
+      summary: candidateSan,
+      tags: [],
+      mood: "neutral",
+    };
+  }
+
+  const cpBefore = evalForMoverCp(evalBefore, mover);
+  const cpAfter = evalForMoverCp(evalAfterCandidate, mover);
+  const deltaCp = cpBefore !== null && cpAfter !== null ? cpAfter - cpBefore : 0;
+
+  let derivedClass: Classification = "okay";
+  if (bestMoveSan && candidateSan === bestMoveSan) {
+    derivedClass = "best";
+  } else if (deltaCp <= -240) {
+    derivedClass = "blunder";
+  } else if (deltaCp <= -125) {
+    derivedClass = "mistake";
+  } else if (deltaCp <= -60) {
+    derivedClass = "inaccuracy";
+  } else if (deltaCp >= -25) {
+    derivedClass = "excellent";
+  }
+
+  const moveInfo: GameReportMoveSummary = {
+    ply,
+    san: candidateSan,
+    color: mover,
+    classification: derivedClass,
+    evalBefore,
+    evalAfter: evalAfterCandidate,
+    bestMoveSan,
+    bestLineSan,
+    replyLineSan,
+  };
+
+  return explainReportMove({
+    moveInfo,
+    fenBefore,
+    fenAfter: chessAfter.fen(),
+    lang,
+  });
 }
 
 /**
@@ -1379,11 +2092,11 @@ export function explainGameReportOverview(report: GameReport, lang: AppLanguage)
   const detail =
     totalBlunders > 0
       ? isEn
-        ? `Step through the moves with the arrow keys or click the table below — watch closely for the ${totalBlunders} critical blunder${totalBlunders > 1 ? "s" : ""}.`
-        : `Avance os lances com as setas ou clique na tabela do relatório — fique de olho ${totalBlunders > 1 ? `nos ${totalBlunders} erros graves` : "no erro grave"} da partida.`
+        ? `Step through the moves or ask me about any alternative move directly on the board — watch closely for the ${totalBlunders} critical blunder${totalBlunders > 1 ? "s" : ""}.`
+        : `Navegue pelos lances ou jogue variantes no tabuleiro para conversar comigo — fique de olho ${totalBlunders > 1 ? `nos ${totalBlunders} erros graves` : "no erro grave"} da partida.`
       : isEn
-        ? "Clean game with zero blunders! Step through the moves to inspect each key idea."
-        : "Partida limpa, sem erros graves! Navegue pelos lances para ver a explicação de cada ideia.";
+        ? "Clean game with zero blunders! Step through the moves or ask me about any position."
+        : "Partida limpa, sem erros graves! Navegue pelos lances ou pergunte sobre qualquer posição ou variante.";
 
   const tags: string[] = [];
   if (totalBrilliants > 0) tags.push(isEn ? `${totalBrilliants} Brilliant` : `${totalBrilliants} Brilhante${totalBrilliants > 1 ? "s" : ""}`);

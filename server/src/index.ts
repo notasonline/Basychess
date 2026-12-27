@@ -40,6 +40,15 @@ import {
 import { RepertoireStore } from "./repertoires/repertoireStore.js";
 import { fetchLichessStudyPgn, StudyStore } from "./studies/studyStore.js";
 import {
+  generateAiCoachChatReply,
+  generateAiMoveExplanation,
+  getOllamaPullJob,
+  inspectOllamaServer,
+  listProviderModels,
+  startOllamaModelPull,
+  testCoachAiConnection,
+} from "./coach/coachAiService.js";
+import {
   SAMPLE_DATABASE_DESC,
   SAMPLE_DATABASE_NAME,
   SAMPLE_PGN_GAMES,
@@ -155,6 +164,10 @@ export async function startBasychessServer(
               ...DEFAULT_APP_SETTINGS.reportSettings.thresholds,
               ...(saved.reportSettings?.thresholds || {}),
             },
+          },
+          coachAi: {
+            ...(DEFAULT_APP_SETTINGS.coachAi || { provider: "offline", model: "gemini-2.5-flash" }),
+            ...(saved.coachAi || {}),
           },
         };
       }
@@ -1176,6 +1189,115 @@ export async function startBasychessServer(
 
   app.delete("/api/engines/:id", (req, res) => {
     res.json({ ok: engineManager.removeEngine(req.params.id) });
+  });
+
+  // === Hybrid Move Coach AI (Gemini / OpenAI / Claude / Groq / DeepSeek / Ollama / LM Studio) ===
+
+  app.post("/api/coach/explain", async (req, res) => {
+    try {
+      const { config, dossier, lang } = req.body || {};
+      if (!config || !dossier) {
+        return res.status(400).json({ error: "Parâmetros inválidos para explicação." });
+      }
+      const result = await generateAiMoveExplanation(config, dossier, lang === "en" ? "en" : "pt");
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || "Erro ao consultar IA do Professor." });
+    }
+  });
+
+  app.post("/api/coach/chat", async (req, res) => {
+    try {
+      const { config, dossier, history, question, candidateAnalysis, lang } = req.body || {};
+      if (!config || !dossier || !question) {
+        return res.status(400).json({ error: "Parâmetros inválidos para chat com o Professor." });
+      }
+      const result = await generateAiCoachChatReply({
+        config,
+        dossier,
+        history: Array.isArray(history) ? history : [],
+        question: String(question),
+        candidateAnalysis,
+        lang: lang === "en" ? "en" : "pt",
+      });
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || "Erro no chat com o Professor." });
+    }
+  });
+
+  app.post("/api/coach/test", async (req, res) => {
+    try {
+      const { config, lang } = req.body || {};
+      if (!config) return res.status(400).json({ error: "Configuração ausente." });
+      const result = await testCoachAiConnection(config, lang === "en" ? "en" : "pt");
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ ok: false, latencyMs: 0, error: err?.message || "Falha no teste." });
+    }
+  });
+
+  app.post("/api/coach/models", async (req, res) => {
+    try {
+      const { config } = req.body || {};
+      if (!config) return res.status(400).json({ error: "Configuração ausente." });
+      const result = await listProviderModels(config);
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ ok: false, models: [], error: err?.message || "Falha ao listar modelos." });
+    }
+  });
+
+  app.get("/api/coach/ollama/status", async (req, res) => {
+    const baseUrl = typeof req.query.baseUrl === "string" ? req.query.baseUrl : undefined;
+    const status = await inspectOllamaServer(baseUrl);
+    res.json(status);
+  });
+
+  app.post("/api/coach/ollama/pull", (req, res) => {
+    const { baseUrl, model } = req.body || {};
+    if (!model || typeof model !== "string") {
+      return res.status(400).json({ error: "Informe o nome do modelo Ollama (ex.: qwen2.5:3b)." });
+    }
+    const job = startOllamaModelPull(baseUrl, model.trim());
+    res.json(job);
+  });
+
+  app.get("/api/coach/ollama/pull/:jobId", (req, res) => {
+    const job = getOllamaPullJob(req.params.jobId);
+    if (!job) return res.status(404).json({ error: "Job de download não encontrado." });
+    res.json(job);
+  });
+
+  app.post("/api/coach/probe-fen", async (req, res) => {
+    try {
+      const { fen, engineId, movetimeMs, multiPv } = req.body || {};
+      if (!fen || typeof fen !== "string") {
+        return res.status(400).json({ error: "FEN inválido." });
+      }
+      const settings = readSettings();
+      const targetId = engineId || settings.reportSettings?.engineId || settings.activeEngineId;
+      const eng = targetId ? engineManager.getEngine(targetId) : undefined;
+      if (!eng || eng.type !== "native-uci") {
+        return res.json({ available: false, lines: [] });
+      }
+      const batch = await engineManager.analyzePositionsBatch(
+        eng.id,
+        [fen],
+        {
+          depth: 0,
+          movetimeMs: Math.max(200, Math.min(2000, Number(movetimeMs) || 420)),
+          multiPv: Math.max(1, Math.min(3, Number(multiPv) || 2)),
+          threads: Math.min(4, settings.engineThreads || 2),
+          hash: Math.min(128, settings.engineHashMb || 64),
+        },
+        undefined,
+        `coach_probe_${Date.now()}`
+      );
+      res.json({ available: true, lines: batch[0] || [] });
+    } catch (err: any) {
+      res.json({ available: false, lines: [], error: err?.message });
+    }
   });
 
   // === App Version & Update Check (Web / Non-Electron fallback) ===

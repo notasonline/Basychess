@@ -1,9 +1,14 @@
 import type {
+  AppLanguage,
   AppSettings,
   AppUpdateInfo,
+  CoachAiSettings,
+  CoachChatMessage,
+  CoachPositionDossier,
   DatabaseInfo,
   EngineCatalogItem,
   EngineInfo,
+  EngineLine,
   ExplorerResponse,
   FullGame,
   GameFilter,
@@ -445,6 +450,88 @@ export const api = {
 
   // App Updates (fallback when running in browser mode)
   checkAppUpdates: () => req<AppUpdateInfo>("/api/app/update-check"),
+
+  // Hybrid Coach AI (Professor Tal)
+  coachExplainMove: (config: CoachAiSettings, dossier: CoachPositionDossier, lang: AppLanguage) =>
+    req<{ text: string; provider: string; model: string }>("/api/coach/explain", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ config, dossier, lang }),
+    }),
+  coachChat: (payload: {
+    config: CoachAiSettings;
+    dossier: CoachPositionDossier;
+    history: CoachChatMessage[];
+    question: string;
+    candidateAnalysis?: {
+      san: string;
+      evalBeforeText: string;
+      evalAfterText: string;
+      replyLineText?: string;
+      bestMoveSan?: string;
+      offlineHeadline: string;
+      offlineSummary: string;
+      offlineDetail?: string;
+      sequenceNarrative?: string;
+    };
+    lang: AppLanguage;
+  }) =>
+    req<{ reply: string; provider: string; model: string }>("/api/coach/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  coachTestConnection: (config: CoachAiSettings, lang: AppLanguage) =>
+    req<{ ok: boolean; latencyMs: number; sample?: string; error?: string }>("/api/coach/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ config, lang }),
+    }),
+  coachListModels: (config: CoachAiSettings) =>
+    req<{ ok: boolean; models: Array<{ id: string; label: string }>; error?: string }>("/api/coach/models", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ config }),
+    }),
+  coachOllamaStatus: (baseUrl?: string) =>
+    req<{
+      running: boolean;
+      baseUrl: string;
+      models: Array<{ name: string; sizeBytes: number; modifiedAt?: string }>;
+      error?: string;
+    }>(`/api/coach/ollama/status${baseUrl ? `?baseUrl=${encodeURIComponent(baseUrl)}` : ""}`),
+  coachOllamaPull: (baseUrl: string | undefined, model: string) =>
+    req<{
+      jobId: string;
+      model: string;
+      status: string;
+      percent: number;
+      completedBytes: number;
+      totalBytes: number;
+      done: boolean;
+      error?: string;
+    }>("/api/coach/ollama/pull", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ baseUrl, model }),
+    }),
+  coachOllamaPullStatus: (jobId: string) =>
+    req<{
+      jobId: string;
+      model: string;
+      status: string;
+      percent: number;
+      completedBytes: number;
+      totalBytes: number;
+      done: boolean;
+      error?: string;
+    }>(`/api/coach/ollama/pull/${encodeURIComponent(jobId)}`),
+  coachProbeFen: (fen: string, engineId?: string, movetimeMs = 420, multiPv = 2) =>
+    req<{ available: boolean; lines: EngineLine[]; error?: string }>("/api/coach/probe-fen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fen, engineId, movetimeMs, multiPv }),
+    }),
 };
 
 export function getWsUrl(): string {
