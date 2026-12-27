@@ -1997,23 +1997,24 @@ textarea:focus {
   color: #ffffff;
 }
 
-/* === Coach Tal Move Explainer Card === */
+/* === Coach Move Explainer Card (Clean Speech-Bubble Redesign) === */
 .coach-card {
+  --coach-font-size: 14px;
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 11px 13px;
-  border-radius: 11px;
+  gap: 14px;
+  padding: 13px 15px;
+  border-radius: 12px;
   border: 1px solid var(--border-strong);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
   position: relative;
   overflow: hidden;
   transition: border-color 0.18s ease, background 0.18s ease;
 }
 
 .coach-card.compact {
-  padding: 9px 11px;
-  gap: 10px;
+  padding: 11px 13px;
+  gap: 12px;
 }
 
 .coach-avatar-col {
@@ -2022,62 +2023,73 @@ textarea:focus {
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
+  width: 82px;
+}
+
+.coach-card.compact .coach-avatar-col {
+  width: 72px;
 }
 
 .coach-avatar-ring {
   position: relative;
-  width: 54px;
-  height: 54px;
-  border-radius: 12px;
+  width: 78px;
+  height: 78px;
+  border-radius: 14px;
   border: 2px solid #22c55e;
-  overflow: visible;
+  overflow: hidden;
   background: #0f172a;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.36);
 }
 
 .coach-card.compact .coach-avatar-ring {
-  width: 46px;
-  height: 46px;
-  border-radius: 10px;
+  width: 68px;
+  height: 68px;
+  border-radius: 12px;
 }
 
 .coach-avatar-ring > img:first-child {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 10px;
+  object-position: center 20%;
+  transform: scale(1.06);
   display: block;
 }
 
-.coach-card.compact .coach-avatar-ring > img:first-child {
-  border-radius: 8px;
-}
-
-.coach-classif-pip {
-  position: absolute;
-  right: -6px;
-  bottom: -6px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--bg-app);
-  padding: 1px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
-}
-
-.coach-card.compact .coach-classif-pip {
-  width: 19px;
-  height: 19px;
-  right: -5px;
-  bottom: -5px;
-}
-
 .coach-name-label {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
-  color: var(--text-muted);
-  letter-spacing: 0.02em;
+  color: var(--text-primary);
+  letter-spacing: 0.01em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  line-height: 1.15;
+}
+
+.coach-mode-sublabel {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  line-height: 1.1;
+  transition: color 0.12s ease;
+}
+
+.coach-mode-sublabel.ai-on {
+  color: #4ade80;
+}
+
+[data-theme="light"] .coach-mode-sublabel.ai-on {
+  color: #15803d;
+}
+
+.coach-mode-sublabel:hover {
+  text-decoration: underline;
 }
 
 .coach-body {
@@ -2085,7 +2097,7 @@ textarea:focus {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 7px;
 }
 
 .coach-header-row {
@@ -2099,27 +2111,25 @@ textarea:focus {
 .coach-title-group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   flex-wrap: wrap;
   min-width: 0;
 }
 
-.coach-move-pill {
-  font-size: 11px;
+.coach-title-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.coach-move-inline {
+  font-size: calc(var(--coach-font-size) + 1px);
   font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 5px;
-  border: 1px solid currentColor;
-  background: rgba(15, 23, 42, 0.35);
   white-space: nowrap;
 }
 
-[data-theme="light"] .coach-move-pill {
-  background: rgba(255, 255, 255, 0.72);
-}
-
 .coach-headline {
-  font-size: 12.5px;
+  font-size: calc(var(--coach-font-size) + 0.5px);
   font-weight: 800;
   line-height: 1.25;
 }
@@ -2127,53 +2137,84 @@ textarea:focus {
 .coach-meta-right {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
-.coach-eval-pill,
-.coach-acc-pill {
-  font-size: 10.5px;
+.coach-eval-text {
+  font-size: 12px;
   font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
+  margin-right: 4px;
 }
 
+.coach-font-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.coach-icon-ghost,
 .coach-hide-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
+.coach-icon-ghost:hover:not(:disabled),
 .coach-hide-btn:hover {
   background: var(--bg-surface);
   border-color: var(--border-subtle);
   color: var(--text-primary);
 }
 
+.coach-icon-ghost:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.coach-speech-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--coach-font-size);
+  line-height: 1.55;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
 .coach-summary {
   margin: 0;
-  font-size: 12.2px;
-  line-height: 1.44;
+  font-size: var(--coach-font-size);
+  line-height: 1.55;
   color: var(--text-primary);
 }
 
 .coach-detail {
   margin: 0;
-  font-size: 11.5px;
-  line-height: 1.4;
+  font-size: calc(var(--coach-font-size) - 0.5px);
+  line-height: 1.5;
   color: var(--text-secondary);
+}
+
+.coach-ai-loading-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--coach-font-size);
+  color: var(--text-secondary);
+  padding: 4px 0;
 }
 
 .coach-footer-row {
@@ -2182,16 +2223,23 @@ textarea:focus {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 3px;
+  margin-top: 2px;
 }
 
-.coach-tags-row {
+.coach-actions-row {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
   flex-wrap: wrap;
-  min-width: 0;
-  max-width: 100%;
+}
+
+.coach-ai-footnote {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .coach-tag {
@@ -2207,30 +2255,14 @@ textarea:focus {
   color: var(--text-secondary);
 }
 
-.coach-line-pill {
-  font-size: 10.5px;
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: rgba(56, 189, 248, 0.1);
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  color: var(--text-primary);
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
-.coach-line-pill.danger {
-  background: rgba(239, 68, 68, 0.1);
-  border-color: rgba(239, 68, 68, 0.3);
-}
-
 .coach-try-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 11px;
+  gap: 5px;
+  font-size: 12px;
   font-weight: 600;
-  padding: 3px 8px;
-  border-radius: 6px;
+  padding: 4px 10px;
+  border-radius: 7px;
   border: 1px solid rgba(34, 197, 94, 0.45);
   background: rgba(34, 197, 94, 0.12);
   color: #4ade80;
@@ -2307,9 +2339,9 @@ textarea:focus {
 .coach-positional-item {
   display: flex;
   align-items: flex-start;
-  gap: 5px;
-  font-size: 11.2px;
-  line-height: 1.38;
+  gap: 6px;
+  font-size: calc(var(--coach-font-size) - 1px);
+  line-height: 1.45;
   color: var(--text-secondary);
 }
 
@@ -2371,7 +2403,8 @@ textarea:focus {
 
 .coach-md-p {
   margin: 0;
-  line-height: 1.5;
+  font-size: var(--coach-font-size);
+  line-height: 1.55;
 }
 
 .coach-md-strong {
@@ -2380,9 +2413,9 @@ textarea:focus {
 }
 
 .coach-inline-code {
-  font-size: 11.2px;
+  font-size: calc(var(--coach-font-size) - 1px);
   font-weight: 700;
-  padding: 0 5px;
+  padding: 1px 5px;
   border-radius: 4px;
   background: rgba(56, 189, 248, 0.15);
   border: 1px solid rgba(56, 189, 248, 0.28);
@@ -2409,11 +2442,11 @@ textarea:focus {
 .coach-action-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 11px;
+  gap: 5px;
+  font-size: 12px;
   font-weight: 600;
-  padding: 3px 8px;
-  border-radius: 6px;
+  padding: 4px 10px;
+  border-radius: 7px;
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   color: var(--text-primary);
@@ -2526,10 +2559,10 @@ textarea:focus {
 }
 
 .coach-chat-bubble {
-  padding: 7px 9px;
-  border-radius: 8px;
-  font-size: 11.8px;
-  line-height: 1.45;
+  padding: 8px 11px;
+  border-radius: 9px;
+  font-size: var(--coach-font-size);
+  line-height: 1.52;
 }
 
 .coach-chat-bubble.user {

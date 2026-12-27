@@ -5023,6 +5023,8 @@ export const App: React.FC = () => {
                                 coachAi={settings.coachAi}
                                 reportEngineId={settings.reportSettings.engineId}
                                 compact
+                                fontSize={settings.coachFontSize || 14}
+                                onChangeFontSize={(sz) => void updateSettings({ coachFontSize: sz })}
                                 onTryBestMove={handleTryCoachBestMove}
                                 onOpenAiSettings={() => setShowCoachAiModal(true)}
                                 onDisableCoach={() => void updateSettings({ showMoveCoach: false })}
@@ -5207,12 +5209,14 @@ export const App: React.FC = () => {
                     reportSettings={settings.reportSettings}
                     showMoveCoach={settings.showMoveCoach !== false}
                     coachAi={settings.coachAi}
+                    coachFontSize={settings.coachFontSize || 14}
                     analyzing={analyzingReport}
                     progress={reportProgress}
                     onRunReport={() => void handleRunGameReport()}
                     onCancelReport={handleCancelReport}
                     onUpdateReportSettings={updateReportSettings}
                     onToggleMoveCoach={(enabled) => void updateSettings({ showMoveCoach: enabled })}
+                    onChangeCoachFontSize={(sz) => void updateSettings({ coachFontSize: sz })}
                     onOpenCoachAiSettings={() => setShowCoachAiModal(true)}
                     onTryBestMove={handleTryCoachBestMove}
                     onJumpToPly={jumpToPly}

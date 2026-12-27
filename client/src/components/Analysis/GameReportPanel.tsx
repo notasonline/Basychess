@@ -40,12 +40,14 @@ interface GameReportPanelProps {
   reportSettings: ReportSettings;
   showMoveCoach: boolean;
   coachAi?: CoachAiSettings;
+  coachFontSize?: number;
   analyzing: boolean;
   progress: { done: number; total: number };
   onRunReport: () => void;
   onCancelReport: () => void;
   onUpdateReportSettings: (patch: Partial<ReportSettings>) => void;
   onToggleMoveCoach: (enabled: boolean) => void;
+  onChangeCoachFontSize?: (size: number) => void;
   onOpenCoachAiSettings?: () => void;
   onTryBestMove?: (parentNodeId: string, bestUci: string) => void;
   onJumpToPly: (ply: number) => void;
@@ -167,12 +169,14 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
   reportSettings,
   showMoveCoach,
   coachAi,
+  coachFontSize,
   analyzing,
   progress,
   onRunReport,
   onCancelReport,
   onUpdateReportSettings,
   onToggleMoveCoach,
+  onChangeCoachFontSize,
   onOpenCoachAiSettings,
   onTryBestMove,
   onJumpToPly,
@@ -579,6 +583,8 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
               mainLineNodes={mainLineNodes}
               coachAi={coachAi}
               reportEngineId={reportSettings.engineId}
+              fontSize={coachFontSize}
+              onChangeFontSize={onChangeCoachFontSize}
               onTryBestMove={onTryBestMove}
               onOpenAiSettings={onOpenCoachAiSettings}
               onDisableCoach={() => onToggleMoveCoach(false)}

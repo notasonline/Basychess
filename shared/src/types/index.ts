@@ -691,6 +691,7 @@ export interface AppSettings {
   showEngineEvalIndicators?: boolean;
   showTablebase?: boolean;
   notationFontSize?: number;
+  coachFontSize?: number;
   showPlayerBars: boolean;
   showBoardExtras: boolean;
   showGameTabs: boolean;

@@ -763,6 +763,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   showEngineEvalIndicators: true,
   showTablebase: false,
   notationFontSize: 13,
+  coachFontSize: 14,
   showPlayerBars: true,
   showBoardExtras: true,
   showGameTabs: true,

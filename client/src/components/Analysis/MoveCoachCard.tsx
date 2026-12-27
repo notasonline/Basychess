@@ -47,6 +47,8 @@ interface MoveCoachCardProps {
   coachAi?: CoachAiSettings;
   reportEngineId?: string;
   compact?: boolean;
+  fontSize?: number;
+  onChangeFontSize?: (size: number) => void;
   onTryBestMove?: (parentNodeId: string, bestUci: string) => void;
   onOpenAiSettings?: () => void;
   onDisableCoach?: () => void;
@@ -227,6 +229,8 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
   coachAi,
   reportEngineId,
   compact = false,
+  fontSize = 14,
+  onChangeFontSize,
   onTryBestMove,
   onOpenAiSettings,
   onDisableCoach,
@@ -801,15 +805,19 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
       context.moveInfo.classification === "inaccuracy" ||
       context.moveInfo.classification === "miss");
 
+  const clampedFontSize = Math.max(12, Math.min(18, Math.round(fontSize || 14)));
+  const cardFontStyle = { "--coach-font-size": `${clampedFontSize}px` } as React.CSSProperties;
+
   return (
     <div
       className={`coach-card ${compact ? "compact" : ""}`}
       style={{
+        ...cardFontStyle,
         borderColor: classifMeta ? classifMeta.color : moodStyle.ring,
-        background: `linear-gradient(135deg, ${moodStyle.bg} 0%, var(--bg-panel) 62%)`,
+        background: `linear-gradient(135deg, ${moodStyle.bg} 0%, var(--bg-panel) 58%)`,
       }}
     >
-      {/* Selected Chess Legend Coach Avatar (click to switch coach or AI settings) */}
+      {/* Large, unobstructed Chess Legend Portrait (click to switch coach or AI settings) */}
       <div className="coach-avatar-col">
         <button
           type="button"
@@ -823,36 +831,45 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
             alt={persona.name}
             draggable={false}
           />
-          {classifMeta && (
-            <img
-              src={classifMeta.icon}
-              alt={isEn ? classifMeta.labelEn : classifMeta.label}
-              className="coach-classif-pip"
-              title={isEn ? classifMeta.labelEn : classifMeta.label}
-            />
-          )}
         </button>
-        <span className="coach-name-label" title={persona.name}>{coachShortName}</span>
+        <span className="coach-name-label" title={persona.name}>
+          {coachShortName}
+        </span>
+        {onOpenAiSettings && (
+          <button
+            type="button"
+            className={`coach-mode-sublabel ${isAiEnabled ? "ai-on" : ""}`}
+            onClick={onOpenAiSettings}
+            title={tr("Configurar professor e IA", "Configure coach and AI")}
+          >
+            {providerBadgeText}
+          </button>
+        )}
       </div>
 
-      {/* Speech & Interactive Body */}
+      {/* Clean Speech Bubble Body */}
       <div className="coach-body">
         <div className="coach-header-row">
           <div className="coach-title-group">
+            {classifMeta && (
+              <img
+                src={classifMeta.icon}
+                alt={isEn ? classifMeta.labelEn : classifMeta.label}
+                className="coach-title-icon"
+                title={isEn ? classifMeta.labelEn : classifMeta.label}
+              />
+            )}
             {movePrefix && (
               <span
-                className="coach-move-pill mono"
-                style={{
-                  borderColor: classifMeta ? classifMeta.color : moodStyle.ring,
-                  color: classifMeta ? classifMeta.color : moodStyle.accent,
-                }}
+                className="coach-move-inline mono"
+                style={{ color: classifMeta ? classifMeta.color : moodStyle.accent }}
               >
                 {movePrefix}
               </span>
             )}
             {context.kind === "move" && context.isVariation && (
               <span className="coach-var-pill">
-                <Zap size={10} /> {tr("Lance testado", "Tested move")}
+                <Zap size={10} /> {tr("Testado", "Tested")}
               </span>
             )}
             <span
@@ -865,139 +882,118 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
 
           <div className="coach-meta-right">
             {context.kind === "move" && context.moveInfo.evalAfter && (
-              <span className="coach-eval-pill mono" title={tr("Avaliação Stockfish", "Stockfish evaluation")}>
+              <span className="coach-eval-text mono" title={tr("Avaliação Stockfish", "Stockfish evaluation")}>
                 {stringifyEvaluation(context.moveInfo.evalAfter)}
               </span>
             )}
-            {context.kind === "move" && context.moveInfo.accuracy !== undefined && (
-              <span className="coach-acc-pill mono" title={tr("Precisão do lance", "Move accuracy")}>
-                {context.moveInfo.accuracy.toFixed(0)}%
-              </span>
+            {onChangeFontSize && (
+              <div className="coach-font-controls" title={tr("Tamanho da fonte", "Font size")}>
+                <button
+                  type="button"
+                  className="coach-icon-ghost"
+                  disabled={clampedFontSize <= 12}
+                  onClick={() => onChangeFontSize(Math.max(12, clampedFontSize - 1))}
+                  aria-label="Decrease coach font size"
+                >
+                  A-
+                </button>
+                <button
+                  type="button"
+                  className="coach-icon-ghost"
+                  disabled={clampedFontSize >= 18}
+                  onClick={() => onChangeFontSize(Math.min(18, clampedFontSize + 1))}
+                  aria-label="Increase coach font size"
+                >
+                  A+
+                </button>
+              </div>
             )}
             {onOpenAiSettings && (
               <button
                 type="button"
-                className={`coach-ai-badge-btn ${isAiEnabled ? "active" : ""}`}
+                className="coach-icon-ghost"
                 onClick={onOpenAiSettings}
-                title={tr(
-                  "Configurar Modo Híbrido do Professor (Gemini, ChatGPT, Claude, Ollama local...)",
-                  "Configure Hybrid Coach AI (Gemini, ChatGPT, Claude, local Ollama...)"
-                )}
+                title={tr("Escolher Professor e IA", "Choose Coach and AI")}
               >
-                <Bot size={11} />
-                <span>{providerBadgeText}</span>
-                <Settings size={10} />
+                <Settings size={13} />
               </button>
             )}
             {onDisableCoach && (
               <button
                 type="button"
-                className="coach-hide-btn"
+                className="coach-icon-ghost"
                 onClick={onDisableCoach}
                 title={tr(
-                  "Desativar Professor Explicador (reative nas Configurações do Relatório)",
-                  "Hide Move Coach (re-enable in Report Settings)"
+                  "Ocultar Professor (reative nas Configurações do Relatório)",
+                  "Hide Coach (re-enable in Report Settings)"
                 )}
               >
-                <EyeOff size={12} />
+                <EyeOff size={13} />
               </button>
             )}
           </div>
         </div>
 
-        {/* Core Offline V2 explanation */}
-        <p className="coach-summary">{explanation.summary}</p>
-        {explanation.sequenceNarrative && (
-          <p className="coach-detail" style={{ color: "var(--text-primary)", opacity: 0.92 }}>
-            {explanation.sequenceNarrative}
-          </p>
-        )}
-        {explanation.detail && <p className="coach-detail">{explanation.detail}</p>}
-
-        {/* V2 Strategic / Positional insights */}
-        {explanation.positionalNotes && explanation.positionalNotes.length > 0 && (
-          <div className="coach-positional-list">
-            {explanation.positionalNotes.map((note) => (
-              <div key={note} className="coach-positional-item">
-                <Compass size={11} style={{ flexShrink: 0, color: "#38bdf8", marginTop: 2 }} />
-                <span>{note}</span>
+        {/* Speech Content: When Deep AI text is ready, it replaces the short offline text cleanly inside the same bubble */}
+        {context.kind === "move" && !context.probing && isAiEnabled && aiExplainLoading ? (
+          <div className="coach-ai-loading-inline">
+            <Loader2 size={14} className="spin-icon" />
+            <span>
+              {tr(
+                `${persona.name} está analisando a posição...`,
+                `${persona.name} is analyzing the position...`
+              )}
+            </span>
+          </div>
+        ) : context.kind === "move" && !context.probing && isAiEnabled && aiExplainText ? (
+          <div className="coach-speech-text">
+            <CoachFormattedText text={aiExplainText} />
+          </div>
+        ) : (
+          <div className="coach-speech-text">
+            <p className="coach-summary">{explanation.summary}</p>
+            {explanation.sequenceNarrative && (
+              <p className="coach-detail">{explanation.sequenceNarrative}</p>
+            )}
+            {explanation.detail && <p className="coach-detail">{explanation.detail}</p>}
+            {!compact && explanation.positionalNotes && explanation.positionalNotes.length > 0 && (
+              <div className="coach-positional-list">
+                {explanation.positionalNotes.slice(0, 1).map((note) => (
+                  <div key={note} className="coach-positional-item">
+                    <Compass size={12} style={{ flexShrink: 0, color: "#38bdf8", marginTop: 3 }} />
+                    <span>{note}</span>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
         )}
 
-        {/* Hybrid AI Deep Explanation Box */}
-        {context.kind === "move" && !context.probing && isAiEnabled && (
-          <>
-            {aiExplainLoading && (
-              <div className="coach-ai-box loading">
-                <Loader2 size={13} className="spin-icon" />
-                <span>
-                  {tr(
-                    `${persona.name} (${providerBadgeText}) está elaborando a análise profunda...`,
-                    `${persona.name} (${providerBadgeText}) is crafting the deep analysis...`
-                  )}
-                </span>
-              </div>
+        {context.kind === "move" && !context.probing && isAiEnabled && aiExplainError && !aiExplainLoading && (
+          <div className="coach-ai-box error">
+            <span>{aiExplainError}</span>
+            {onOpenAiSettings && (
+              <button type="button" className="btn btn-sm" onClick={onOpenAiSettings}>
+                {tr("Configurar IA", "AI Settings")}
+              </button>
             )}
-            {aiExplainError && !aiExplainLoading && (
-              <div className="coach-ai-box error">
-                <span>{aiExplainError}</span>
-                {onOpenAiSettings && (
-                  <button type="button" className="btn btn-sm" onClick={onOpenAiSettings}>
-                    {tr("Configurar IA", "AI Settings")}
-                  </button>
-                )}
-              </div>
-            )}
-            {aiExplainText && !aiExplainLoading && (
-              <div className="coach-ai-box">
-                <div className="coach-ai-box-header">
-                  <Sparkles size={11} />
-                  <span>
-                    {tr("Análise Profunda", "Deep Analysis")} · {providerBadgeText} ({aiConfig.model})
-                  </span>
-                </div>
-                <div className="coach-ai-box-text">
-                  <CoachFormattedText text={aiExplainText} />
-                </div>
-              </div>
-            )}
-          </>
+          </div>
         )}
 
-        {/* Footer: Tags, line previews, Try Best Move, Deep AI Explain, Interactive Chat */}
+        {/* Clean Action Footer (max 2-3 focused buttons, zero pill clutter) */}
         <div className="coach-footer-row">
-          <div className="coach-tags-row">
-            {explanation.tags.map((t) => (
-              <span key={t} className="coach-tag">
-                <Sparkles size={10} /> {t}
-              </span>
-            ))}
-            {explanation.refutationPreview && (
-              <span className="coach-line-pill danger mono" title={tr("Linha de refutação", "Refutation line")}>
-                {tr("Refutação:", "Refutation:")} {explanation.refutationPreview}
-              </span>
-            )}
-            {!explanation.refutationPreview && explanation.bestLinePreview && (
-              <span className="coach-line-pill mono" title={tr("Melhor continuação", "Best continuation")}>
-                {tr("Linha:", "Line:")} {explanation.bestLinePreview}
-              </span>
-            )}
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <div className="coach-actions-row">
             {context.kind === "move" && !context.probing && isAiEnabled && !aiExplainText && !aiExplainLoading && (
               <button
                 type="button"
                 className="coach-action-btn ai"
                 onClick={() => void requestDeepAiExplanation()}
                 title={tr(
-                  "Pedir explicação aprofundada usando o dossiê do Stockfish + IA",
-                  "Request deep explanation using Stockfish dossier + AI"
+                  "Pedir explicação aprofundada com IA ancorada no Stockfish",
+                  "Request deep AI explanation anchored on Stockfish"
                 )}
               >
-                <Sparkles size={11} /> {tr("Aprofundar (IA)", "Deep Explain (AI)")}
+                <Sparkles size={12} /> {tr("Aprofundar (IA)", "Deep Explain")}
               </button>
             )}
 
@@ -1009,12 +1005,13 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
                   type="button"
                   className="coach-try-btn"
                   onClick={() => onTryBestMove(context.parentNodeId, explanation.bestMoveUci!)}
-                  title={tr(
-                    "Testar o melhor lance no tabuleiro como variante",
-                    "Try the best move on the board as a variation"
-                  )}
+                  title={
+                    explanation.bestLinePreview
+                      ? `${tr("Melhor linha:", "Best line:")} ${explanation.bestLinePreview}`
+                      : tr("Testar o melhor lance no tabuleiro", "Try the best move on the board")
+                  }
                 >
-                  <CornerDownRight size={11} />
+                  <CornerDownRight size={12} />
                   {tr("Testar", "Try")} <strong className="mono">{explanation.bestMoveSan}</strong>
                 </button>
               )}
@@ -1025,15 +1022,21 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
                 className={`coach-action-btn ${chatOpen ? "active" : ""}`}
                 onClick={() => setChatOpen((v) => !v)}
                 title={tr(
-                  "Conversar com o Professor Tal e testar lances ao vivo no tabuleiro",
-                  "Chat with Coach Tal and test moves live on the board"
+                  "Conversar com o Professor e testar lances ao vivo no tabuleiro",
+                  "Chat with Coach and test moves live on the board"
                 )}
               >
-                <MessageCircle size={11} />
-                {chatOpen ? tr("Fechar chat", "Close chat") : tr("Perguntar", "Ask Coach")}
+                <MessageCircle size={12} />
+                {chatOpen ? tr("Fechar chat", "Close chat") : tr("Perguntar", "Ask")}
               </button>
             )}
           </div>
+
+          {context.kind === "move" && !context.probing && isAiEnabled && aiExplainText && (
+            <span className="coach-ai-footnote">
+              <Bot size={11} /> {providerBadgeText}
+            </span>
+          )}
         </div>
 
         {/* Dynamic Interactive Chat Drawer */}
