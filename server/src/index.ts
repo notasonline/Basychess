@@ -1193,40 +1193,80 @@ export async function startBasychessServer(
 
   // === Hybrid Move Coach AI (Gemini / OpenAI / Claude / Groq / DeepSeek / Ollama / LM Studio) ===
 
+  // Server-side cache + deduplication + strict 1-at-a-time semaphore so coach probes NEVER spawn parallel Stockfish storms!
+  const coachProbeCache = new Map<string, { available: boolean; lines: any[] }>();
+  const coachProbeInFlight = new Map<string, Promise<{ available: boolean; lines: any[] }>>();
+  let coachProbeLock: Promise<void> = Promise.resolve();
+
+  const runSerializedCoachProbe = <T,>(fn: () => Promise<T>): Promise<T> => {
+    const prev = coachProbeLock;
+    let release!: () => void;
+    coachProbeLock = new Promise<void>((r) => {
+      release = r;
+    });
+    return prev.then(fn).finally(() => release());
+  };
+
   const probeStockfishForCoach = async (
     fen: string,
     multiPv = 2,
     movetimeMs = 380,
     engineId?: string
-  ) => {
-    try {
-      const settings = readSettings();
-      const targetId = engineId || settings.reportSettings?.engineId || settings.activeEngineId;
-      let eng = targetId ? engineManager.getEngine(targetId) : undefined;
-      if (!eng || eng.type !== "native-uci") {
-        // Fallback to any installed native UCI engine on this computer for ultra-strong tool verification!
-        eng = engineManager.listEngines().find((e) => e.type === "native-uci" && e.installed);
-      }
-      if (!eng || eng.type !== "native-uci") {
-        return { available: false, lines: [] };
-      }
-      const batch = await engineManager.analyzePositionsBatch(
-        eng.id,
-        [fen],
-        {
-          depth: 0,
-          movetimeMs: Math.max(200, Math.min(1800, Number(movetimeMs) || 380)),
-          multiPv: Math.max(1, Math.min(3, Number(multiPv) || 2)),
-          threads: Math.min(4, settings.engineThreads || 2),
-          hash: Math.min(128, settings.engineHashMb || 64),
-        },
-        undefined,
-        `coach_tool_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
-      );
-      return { available: true, lines: batch[0] || [] };
-    } catch {
+  ): Promise<{ available: boolean; lines: any[] }> => {
+    const safeMultiPv = Math.max(1, Math.min(3, Number(multiPv) || 2));
+    const safeMovetime = Math.max(200, Math.min(1800, Number(movetimeMs) || 380));
+    const settings = readSettings();
+    const targetId = engineId || settings.reportSettings?.engineId || settings.activeEngineId;
+    let eng = targetId ? engineManager.getEngine(targetId) : undefined;
+    if (!eng || eng.type !== "native-uci") {
+      // Fallback to any installed native UCI engine on this computer for ultra-strong tool verification!
+      eng = engineManager.listEngines().find((e) => e.type === "native-uci" && e.installed);
+    }
+    if (!eng || eng.type !== "native-uci") {
       return { available: false, lines: [] };
     }
+
+    const cacheKey = `${eng.id}|${fen}|${safeMultiPv}`;
+    const cached = coachProbeCache.get(cacheKey);
+    if (cached) return cached;
+
+    const existing = coachProbeInFlight.get(cacheKey);
+    if (existing) return existing;
+
+    const engId = eng.id;
+    const task = runSerializedCoachProbe(async () => {
+      try {
+        const batch = await engineManager.analyzePositionsBatch(
+          engId,
+          [fen],
+          {
+            depth: 0,
+            movetimeMs: safeMovetime,
+            multiPv: safeMultiPv,
+            threads: Math.min(2, settings.engineThreads || 2),
+            hash: Math.min(64, settings.engineHashMb || 64),
+          },
+          undefined,
+          `coach_tool_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+        );
+        const result = { available: true, lines: batch[0] || [] };
+        if (result.lines.length > 0) {
+          if (coachProbeCache.size >= 400) {
+            const firstKey = coachProbeCache.keys().next().value;
+            if (firstKey) coachProbeCache.delete(firstKey);
+          }
+          coachProbeCache.set(cacheKey, result);
+        }
+        return result;
+      } catch {
+        return { available: false, lines: [] };
+      }
+    }).finally(() => {
+      coachProbeInFlight.delete(cacheKey);
+    });
+
+    coachProbeInFlight.set(cacheKey, task);
+    return task;
   };
 
   app.post("/api/coach/explain", async (req, res) => {
@@ -1317,26 +1357,13 @@ export async function startBasychessServer(
       if (!fen || typeof fen !== "string") {
         return res.status(400).json({ error: "FEN inválido." });
       }
-      const settings = readSettings();
-      const targetId = engineId || settings.reportSettings?.engineId || settings.activeEngineId;
-      const eng = targetId ? engineManager.getEngine(targetId) : undefined;
-      if (!eng || eng.type !== "native-uci") {
-        return res.json({ available: false, lines: [] });
-      }
-      const batch = await engineManager.analyzePositionsBatch(
-        eng.id,
-        [fen],
-        {
-          depth: 0,
-          movetimeMs: Math.max(200, Math.min(2000, Number(movetimeMs) || 420)),
-          multiPv: Math.max(1, Math.min(3, Number(multiPv) || 2)),
-          threads: Math.min(4, settings.engineThreads || 2),
-          hash: Math.min(128, settings.engineHashMb || 64),
-        },
-        undefined,
-        `coach_probe_${Date.now()}`
+      const result = await probeStockfishForCoach(
+        fen,
+        Number(multiPv) || 2,
+        Math.max(200, Math.min(2000, Number(movetimeMs) || 420)),
+        typeof engineId === "string" ? engineId : undefined
       );
-      res.json({ available: true, lines: batch[0] || [] });
+      res.json(result);
     } catch (err: any) {
       res.json({ available: false, lines: [], error: err?.message });
     }

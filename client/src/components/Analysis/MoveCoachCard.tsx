@@ -20,6 +20,7 @@ import {
   CoachAiSettings,
   CoachBoardVisuals,
   CoachChatMessage,
+  CoachPositionDossier,
   DEFAULT_COACH_AI_SETTINGS,
   EngineLine,
   Evaluation,
@@ -115,6 +116,7 @@ interface CachedAiExplain {
 }
 const aiExplanationCache = new Map<string, CachedAiExplain>();
 const fenProbeCache = new Map<string, EngineLine[]>();
+const fenProbeInFlight = new Map<string, Promise<EngineLine[]>>();
 
 /**
  * Safe, lightweight React Markdown renderer for Coach Tal AI responses.
@@ -205,33 +207,43 @@ async function quickProbePosition(fen: string, engineId?: string): Promise<Engin
   const cached = fenProbeCache.get(fen);
   if (cached) return cached;
 
-  // 1. Try native UCI engine via server if available (~350-450ms, 3500+ Elo)
-  try {
-    const serverRes = await api.coachProbeFen(fen, engineId, 420, 2);
-    if (serverRes.available && serverRes.lines.length > 0) {
-      fenProbeCache.set(fen, serverRes.lines);
-      return serverRes.lines;
-    }
-  } catch {}
+  const existingPromise = fenProbeInFlight.get(fen);
+  if (existingPromise) return existingPromise;
 
-  // 2. Fallback to dedicated built-in Stockfish 17 Lite WASM worker (never interrupts live analysis)
-  try {
-    const batch = await coachProbeEngine.evaluateBatch(
-      [fen],
-      {
-        mode: "movetime",
-        movetimeMs: 420,
-        depth: 14,
-        multiPv: 2,
-      },
-      () => {}
-    );
-    const lines = batch[0] || [];
-    if (lines.length > 0) fenProbeCache.set(fen, lines);
-    return lines;
-  } catch {
-    return [];
-  }
+  const task = (async () => {
+    // 1. Try native UCI engine via server if available (~350-450ms, 3500+ Elo)
+    try {
+      const serverRes = await api.coachProbeFen(fen, engineId, 420, 2);
+      if (serverRes.available && serverRes.lines.length > 0) {
+        fenProbeCache.set(fen, serverRes.lines);
+        return serverRes.lines;
+      }
+    } catch {}
+
+    // 2. Fallback to dedicated built-in Stockfish 17 Lite WASM worker (never interrupts live analysis)
+    try {
+      const batch = await coachProbeEngine.evaluateBatch(
+        [fen],
+        {
+          mode: "movetime",
+          movetimeMs: 420,
+          depth: 14,
+          multiPv: 2,
+        },
+        () => {}
+      );
+      const lines = batch[0] || [];
+      if (lines.length > 0) fenProbeCache.set(fen, lines);
+      return lines;
+    } catch {
+      return [];
+    }
+  })().finally(() => {
+    fenProbeInFlight.delete(fen);
+  });
+
+  fenProbeInFlight.set(fen, task);
+  return task;
 }
 
 export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
@@ -286,6 +298,9 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
   const [chatBusy, setChatBusy] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const lastAutoCommentedVarRef = useRef<string | null>(null);
+  const inFlightExplainKeyRef = useRef<string | null>(null);
+  const activeExplainKeyRef = useRef<string>("");
+  const dossierCacheRef = useRef<{ key: string; value: CoachPositionDossier } | null>(null);
 
   // Resolve whether currentNode is: (a) ply 0 overview, (b) main-line report move, or (c) user-played variation move
   const nodeRelation = useMemo(() => {
@@ -317,32 +332,45 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
     return null;
   }, [report, moveTree, currentNode, mainLineNodes]);
 
-  // Automatically probe exploratory variation moves with Stockfish so Coach Tal evaluates them live!
+  const nodeRelationRef = useRef(nodeRelation);
+  nodeRelationRef.current = nodeRelation;
+
+  const nodeRelationKind = nodeRelation?.kind || "none";
+  const variationParentFen =
+    nodeRelation && nodeRelation.kind === "variation-move" ? nodeRelation.parentNode.fen : "";
+
+  // Automatically probe exploratory variation moves with Stockfish so Coach evaluates them live!
+  // Depends strictly on primitive position keys so editing comments / re-renders never loop or re-trigger Stockfish.
   useEffect(() => {
-    if (!nodeRelation || nodeRelation.kind !== "variation-move") {
-      setVariationProbe(null);
+    if (nodeRelationKind !== "variation-move" || !variationParentFen) {
+      setVariationProbe((prev) => (prev === null ? prev : null));
       return;
     }
 
+    const rel = nodeRelationRef.current;
+    if (!rel || rel.kind !== "variation-move") return;
+
     let cancelled = false;
     const nodeId = currentNode.id;
-    const parentFen = nodeRelation.parentNode.fen;
+    const parentFen = variationParentFen;
     const afterFen = currentNode.fen;
 
-    setVariationProbe({ nodeId, loading: true });
+    setVariationProbe((prev) =>
+      prev && prev.nodeId === nodeId && prev.loading ? prev : { nodeId, loading: true }
+    );
 
     (async () => {
       // Reuse report eval for parent if parent was on main line, otherwise probe parent too
       let evalBefore: Evaluation | undefined =
-        nodeRelation.siblingMainMove?.evalBefore ||
-        nodeRelation.parentMainMove?.evalAfter ||
-        nodeRelation.parentNode.engineLines?.[0]?.evaluation;
+        rel.siblingMainMove?.evalBefore ||
+        rel.parentMainMove?.evalAfter ||
+        rel.parentNode.engineLines?.[0]?.evaluation;
       let bestMoveSan: string | undefined =
-        nodeRelation.siblingMainMove?.bestMoveSan ||
-        nodeRelation.parentNode.engineLines?.[0]?.moves?.[0]?.san;
+        rel.siblingMainMove?.bestMoveSan ||
+        rel.parentNode.engineLines?.[0]?.moves?.[0]?.san;
       let bestLineSan: string[] | undefined =
-        nodeRelation.siblingMainMove?.bestLineSan ||
-        nodeRelation.parentNode.engineLines?.[0]?.moves?.slice(0, 6).map((m) => m.san);
+        rel.siblingMainMove?.bestLineSan ||
+        rel.parentNode.engineLines?.[0]?.moves?.slice(0, 6).map((m) => m.san);
 
       if (!evalBefore || !bestMoveSan) {
         const parentLines = await quickProbePosition(parentFen, reportEngineId);
@@ -373,9 +401,9 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [nodeRelation, currentNode.id, currentNode.fen, reportEngineId]);
+  }, [nodeRelationKind, currentNode.id, currentNode.fen, variationParentFen, reportEngineId]);
 
-  // Compute rich Offline V2 explanation + verified factual dossier for Hybrid AI
+  // Compute lightweight Offline V2 explanation on move change (buildCoachDossier with X-Ray/PV movies is computed LAZILY on demand for AI/chat!)
   const context = useMemo(() => {
     if (!nodeRelation) return null;
 
@@ -412,24 +440,28 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
         ? localizeOpeningName(enrichedMoveInfo.opening, lang)
         : undefined;
 
-      const input = {
+      const dossierInput = {
         moveInfo: enrichedMoveInfo,
         fenBefore: parentNode.fen,
         fenAfter: currentNode.fen,
         lang,
         openingDisplayName,
       };
-      const explanation = explainReportMove(input);
-      const dossier = buildCoachDossier(input);
+      const explanation = explainReportMove(dossierInput);
 
       return {
         kind: "move" as const,
         isVariation: false,
+        probing: false,
+        fenBefore: parentNode.fen,
+        fenAfter: currentNode.fen,
+        playedSan: enrichedMoveInfo.san,
+        evalAfterText: enrichedMoveInfo.evalAfter ? stringifyEvaluation(enrichedMoveInfo.evalAfter) : "",
         moveInfo: enrichedMoveInfo,
         parentNode,
         parentNodeId: parentNode.id,
         explanation,
-        dossier,
+        dossierInput,
       };
     }
 
@@ -471,43 +503,72 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
       replyLineSan: probeReady ? variationProbe.replyLineSan : undefined,
     };
 
-    const dossier = buildCoachDossier({
+    const dossierInput = {
       moveInfo: syntheticMoveInfo,
       fenBefore: parentNode.fen,
       fenAfter: currentNode.fen,
       lang,
-    });
+    };
 
     return {
       kind: "move" as const,
       isVariation: true,
       probing: !probeReady,
+      fenBefore: parentNode.fen,
+      fenAfter: currentNode.fen,
+      playedSan: syntheticMoveInfo.san,
+      evalAfterText: syntheticMoveInfo.evalAfter ? stringifyEvaluation(syntheticMoveInfo.evalAfter) : "",
       moveInfo: syntheticMoveInfo,
       parentNode,
       parentNodeId: parentNode.id,
       explanation,
-      dossier,
+      dossierInput,
     };
   }, [nodeRelation, report, currentNode, variationProbe, lang, tr]);
 
+  const contextRef = useRef(context);
+  contextRef.current = context;
+
+  // Lazy-build & cache the heavy factual dossier (Board X-Ray + PV Movies) ONLY when AI or Chat actually needs it!
+  const getMoveDossier = useCallback((): CoachPositionDossier | null => {
+    const ctx = contextRef.current;
+    if (!ctx || ctx.kind !== "move") return null;
+    const key = `${ctx.fenBefore}|${ctx.fenAfter}|${ctx.playedSan}|${ctx.evalAfterText}|${ctx.probing}|${lang}`;
+    if (dossierCacheRef.current && dossierCacheRef.current.key === key) {
+      return dossierCacheRef.current.value;
+    }
+    const built = buildCoachDossier(ctx.dossierInput);
+    dossierCacheRef.current = { key, value: built };
+    return built;
+  }, [lang]);
+
   const explainCacheKey =
     context && context.kind === "move" && !context.probing
-      ? `${context.dossier.fenBefore}|${context.dossier.playedSan}|${lang}|${aiConfig.provider}|${aiConfig.model}|${persona.id}`
+      ? `${context.fenBefore}|${context.playedSan}|${lang}|${aiConfig.provider}|${aiConfig.model}|${persona.id}`
       : "";
+  activeExplainKeyRef.current = explainCacheKey;
 
   const requestDeepAiExplanation = useCallback(async () => {
-    if (!context || context.kind !== "move" || context.probing || !isAiEnabled) return;
-    const key = explainCacheKey;
+    const ctx = contextRef.current;
+    if (!ctx || ctx.kind !== "move" || ctx.probing || !isAiEnabled) return;
+    const key = activeExplainKeyRef.current;
+    if (!key) return;
     const cached = aiExplanationCache.get(key);
     if (cached) {
       setAiExplainResult(cached);
       setAiExplainError(null);
       return;
     }
+    // Strict in-flight guard: never fire duplicate parallel AI/Stockfish calls for the same move!
+    if (inFlightExplainKeyRef.current === key) return;
+    const dossier = getMoveDossier();
+    if (!dossier) return;
+
+    inFlightExplainKeyRef.current = key;
     setAiExplainLoading(true);
     setAiExplainError(null);
     try {
-      const res = await api.coachExplainMove(aiConfig, context.dossier, lang);
+      const res = await api.coachExplainMove(aiConfig, dossier, lang);
       const entry: CachedAiExplain = {
         text: res.text,
         visuals: res.visuals || { arrows: [], circles: [] },
@@ -515,15 +576,27 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
         factCorrected: Boolean(res.factCorrected),
       };
       aiExplanationCache.set(key, entry);
-      setAiExplainResult(entry);
+      if (activeExplainKeyRef.current === key) {
+        setAiExplainResult(entry);
+      }
     } catch (err: any) {
-      setAiExplainError(err?.message || tr("Falha ao consultar IA.", "Failed to query AI."));
+      if (activeExplainKeyRef.current === key) {
+        setAiExplainError(err?.message || tr("Falha ao consultar IA.", "Failed to query AI."));
+      }
     } finally {
-      setAiExplainLoading(false);
+      if (inFlightExplainKeyRef.current === key) {
+        inFlightExplainKeyRef.current = null;
+      }
+      if (activeExplainKeyRef.current === key) {
+        setAiExplainLoading(false);
+      }
     }
-  }, [context, explainCacheKey, isAiEnabled, aiConfig, lang, tr]);
+  }, [isAiEnabled, aiConfig, lang, tr, getMoveDossier]);
 
-  // Restore cached AI explanation on move change (and auto-trigger only if user enabled autoExplain)
+  const requestDeepAiExplanationRef = useRef(requestDeepAiExplanation);
+  requestDeepAiExplanationRef.current = requestDeepAiExplanation;
+
+  // Restore cached AI explanation on move change (and auto-trigger AT MOST ONCE per move if user enabled autoExplain)
   useEffect(() => {
     setAiExplainError(null);
     setChatVisualsOverride(null);
@@ -540,9 +613,9 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
     }
     setAiExplainResult(null);
     if (aiConfig.autoExplain) {
-      void requestDeepAiExplanation();
+      void requestDeepAiExplanationRef.current();
     }
-  }, [explainCacheKey, isAiEnabled, aiConfig.autoExplain, requestDeepAiExplanation]);
+  }, [explainCacheKey, isAiEnabled, aiConfig.autoExplain]);
 
   // Publish active Coach board arrows & circles to the chessboard (priority: latest chat arrows > AI deep arrows > Offline V2 verified arrows)
   useEffect(() => {
@@ -585,30 +658,37 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
   }, [chatMessages, chatOpen, chatBusy]);
 
   // DYNAMIC LIVE BOARD INTERACTION: When chat is open and user plays a variation move directly on the board,
-  // Coach Tal automatically evaluates it and comments dynamically inside the conversation!
+  // Coach automatically evaluates it and comments dynamically inside the conversation!
+  const ctxKind = context?.kind || "none";
+  const ctxIsVariation = Boolean(context && context.kind === "move" && context.isVariation);
+  const ctxProbing = Boolean(context && context.kind === "move" && context.probing);
+  const ctxEvalAfterText = context && context.kind === "move" ? context.evalAfterText : "";
+
   useEffect(() => {
     if (
       !chatOpen ||
       !liveBoardCoach ||
-      !context ||
-      context.kind !== "move" ||
-      !context.isVariation ||
-      context.probing
+      ctxKind !== "move" ||
+      !ctxIsVariation ||
+      ctxProbing
     ) {
       return;
     }
-    const varKey = `${currentNode.id}|${context.dossier.evalAfterText}`;
+    const ctx = contextRef.current;
+    if (!ctx || ctx.kind !== "move") return;
+
+    const varKey = `${currentNode.id}|${ctxEvalAfterText}`;
     if (lastAutoCommentedVarRef.current === varKey) return;
     lastAutoCommentedVarRef.current = varKey;
 
-    const playedSan = context.moveInfo.san;
-    const moveNum = Math.ceil(context.moveInfo.ply / 2);
-    const prefix = `${moveNum}${context.moveInfo.color === "w" ? "." : "..."}${playedSan}`;
+    const playedSan = ctx.moveInfo.san;
+    const moveNum = Math.ceil(ctx.moveInfo.ply / 2);
+    const prefix = `${moveNum}${ctx.moveInfo.color === "w" ? "." : "..."}${playedSan}`;
     const userPromptText = isEn
       ? `[Played ${prefix} on the board] What do you think of ${playedSan} here?`
       : `[Joguei ${prefix} no tabuleiro] O que você acha de ${playedSan} aqui?`;
 
-    const evalStr = context.dossier.evalAfterText;
+    const evalStr = ctxEvalAfterText;
     const userMsg: CoachChatMessage = {
       role: "user",
       content: userPromptText,
@@ -619,7 +699,7 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
     setChatMessages((prev) => [...prev, userMsg]);
 
     if (!isAiEnabled) {
-      const exp = context.explanation;
+      const exp = ctx.explanation;
       const offlineReply = [
         `${exp.headline} ${exp.summary}`,
         exp.sequenceNarrative,
@@ -634,25 +714,28 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
       return;
     }
 
+    const dossier = getMoveDossier();
+    if (!dossier) return;
+
     let cancelled = false;
     setChatBusy(true);
     (async () => {
       try {
         const res = await api.coachChat({
           config: aiConfig,
-          dossier: context.dossier,
+          dossier,
           history: chatMessages.slice(-4),
           question: userPromptText,
           candidateAnalysis: {
             san: playedSan,
-            evalBeforeText: context.dossier.evalBeforeText,
-            evalAfterText: context.dossier.evalAfterText,
-            replyLineText: context.dossier.refutationLineText,
-            bestMoveSan: context.dossier.bestMoveSan,
-            offlineHeadline: context.explanation.headline,
-            offlineSummary: context.explanation.summary,
-            offlineDetail: context.explanation.detail,
-            sequenceNarrative: context.explanation.sequenceNarrative,
+            evalBeforeText: dossier.evalBeforeText,
+            evalAfterText: dossier.evalAfterText,
+            replyLineText: dossier.refutationLineText,
+            bestMoveSan: dossier.bestMoveSan,
+            offlineHeadline: ctx.explanation.headline,
+            offlineSummary: ctx.explanation.summary,
+            offlineDetail: ctx.explanation.detail,
+            sequenceNarrative: ctx.explanation.sequenceNarrative,
           },
           lang,
         });
@@ -667,8 +750,8 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
         }
       } catch (err: any) {
         if (!cancelled) {
-          const fallback = `${context.explanation.headline} ${context.explanation.summary}${
-            context.explanation.detail ? ` ${context.explanation.detail}` : ""
+          const fallback = `${ctx.explanation.headline} ${ctx.explanation.summary}${
+            ctx.explanation.detail ? ` ${ctx.explanation.detail}` : ""
           }`;
           setChatMessages((prev) => [
             ...prev,
@@ -687,7 +770,7 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [chatOpen, liveBoardCoach, context, currentNode.id, isAiEnabled, aiConfig, lang, isEn, tr]);
+  }, [chatOpen, liveBoardCoach, ctxKind, ctxIsVariation, ctxProbing, ctxEvalAfterText, currentNode.id, isAiEnabled, aiConfig, lang, isEn, tr, getMoveDossier]);
 
   // Handle user typing or clicking a quick question in Coach Tal Chat
   const handleSendChatQuestion = async (rawQuestion?: string) => {
@@ -796,13 +879,14 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
             .join(" ");
         } else {
           const exp = context.explanation;
+          const dossier = getMoveDossier();
           const parts = [
             `${exp.headline} ${exp.summary}`,
             exp.sequenceNarrative,
             exp.positionalNotes?.join(" "),
             exp.detail,
-            context.dossier.bestLineText
-              ? `${tr("Linha principal do Stockfish:", "Stockfish main line:")} ${context.dossier.bestLineText}.`
+            dossier?.bestLineText
+              ? `${tr("Linha principal do Stockfish:", "Stockfish main line:")} ${dossier.bestLineText}.`
               : undefined,
           ].filter(Boolean);
           replyText =
@@ -818,9 +902,11 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
           { role: "assistant", content: replyText, timestamp: Date.now() },
         ]);
       } else {
+        const dossier = getMoveDossier();
+        if (!dossier) return;
         const res = await api.coachChat({
           config: aiConfig,
-          dossier: context.dossier,
+          dossier,
           history: chatMessages.slice(-6),
           question: q,
           candidateAnalysis,

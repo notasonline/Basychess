@@ -354,6 +354,11 @@ export const App: React.FC = () => {
     [activeTab.moveTree, activeTab.currentNodeId]
   );
 
+  const activeMainLineNodes = useMemo(
+    () => getMainLineNodes(activeTab.moveTree),
+    [activeTab.moveTree]
+  );
+
   const activeBoardFen = activeTab.setupMode ? activeTab.setupFen : currentNode.fen;
 
   // === Engines & Live Analysis (Primary + Optional Secondary Comparison Engine) ===
@@ -419,6 +424,32 @@ export const App: React.FC = () => {
   const [trainerGuideArrows, setTrainerGuideArrows] = useState<BoardArrow[]>([]);
   const [trainerGuideCircles, setTrainerGuideCircles] = useState<BoardCircle[]>([]);
   const [coachVisuals, setCoachVisuals] = useState<CoachBoardVisuals>({ arrows: [], circles: [] });
+  const handleUpdateCoachVisuals = useCallback((next: CoachBoardVisuals) => {
+    const safeNext: CoachBoardVisuals = {
+      arrows: next?.arrows || [],
+      circles: next?.circles || [],
+    };
+    setCoachVisuals((prev) => {
+      if (
+        prev.arrows.length === safeNext.arrows.length &&
+        prev.circles.length === safeNext.circles.length &&
+        prev.arrows.every(
+          (a, i) =>
+            a.from === safeNext.arrows[i].from &&
+            a.to === safeNext.arrows[i].to &&
+            a.color === safeNext.arrows[i].color
+        ) &&
+        prev.circles.every(
+          (c, i) =>
+            c.square === safeNext.circles[i].square &&
+            c.color === safeNext.circles[i].color
+        )
+      ) {
+        return prev;
+      }
+      return safeNext;
+    });
+  }, []);
   const [boardFeedback, setBoardFeedback] = useState<BoardFeedbackOverlay | null>(null);
   const [variationChoiceNodeId, setVariationChoiceNodeId] = useState<string | null>(null);
   const [variationPickerIdx, setVariationPickerIdx] = useState<number>(0);
@@ -5043,7 +5074,7 @@ export const App: React.FC = () => {
                                 report={activeTab.report}
                                 moveTree={activeTab.moveTree}
                                 currentNode={currentNode}
-                                mainLineNodes={getMainLineNodes(activeTab.moveTree)}
+                                mainLineNodes={activeMainLineNodes}
                                 coachAi={settings.coachAi}
                                 reportEngineId={settings.reportSettings.engineId}
                                 compact
@@ -5051,7 +5082,7 @@ export const App: React.FC = () => {
                                 showCoachArrows={settings.showCoachArrows !== false}
                                 onChangeFontSize={(sz) => void updateSettings({ coachFontSize: sz })}
                                 onToggleCoachArrows={(enabled) => void updateSettings({ showCoachArrows: enabled })}
-                                onUpdateCoachVisuals={setCoachVisuals}
+                                onUpdateCoachVisuals={handleUpdateCoachVisuals}
                                 onTryBestMove={handleTryCoachBestMove}
                                 onOpenAiSettings={() => setShowCoachAiModal(true)}
                                 onDisableCoach={() => void updateSettings({ showMoveCoach: false })}
@@ -5228,7 +5259,7 @@ export const App: React.FC = () => {
                     moveTree={activeTab.moveTree}
                     headers={activeTab.headers}
                     currentNode={currentNode}
-                    mainLineNodes={getMainLineNodes(activeTab.moveTree)}
+                    mainLineNodes={activeMainLineNodes}
                     boardThemeId={settings.boardThemeId}
                     pieceSetId={settings.pieceSetId}
                     flipped={activeTab.flipped}
@@ -5245,7 +5276,7 @@ export const App: React.FC = () => {
                     onUpdateReportSettings={updateReportSettings}
                     onToggleMoveCoach={(enabled) => void updateSettings({ showMoveCoach: enabled })}
                     onToggleCoachArrows={(enabled) => void updateSettings({ showCoachArrows: enabled })}
-                    onUpdateCoachVisuals={setCoachVisuals}
+                    onUpdateCoachVisuals={handleUpdateCoachVisuals}
                     onChangeCoachFontSize={(sz) => void updateSettings({ coachFontSize: sz })}
                     onOpenCoachAiSettings={() => setShowCoachAiModal(true)}
                     onTryBestMove={handleTryCoachBestMove}
