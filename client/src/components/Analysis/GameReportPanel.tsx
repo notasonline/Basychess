@@ -14,6 +14,7 @@ import {
   CLASSIFICATION_ORDER,
   Classification,
   CoachAiSettings,
+  CoachBoardVisuals,
   EngineInfo,
   Evaluation,
   GameHeaders,
@@ -39,6 +40,7 @@ interface GameReportPanelProps {
   engines: EngineInfo[];
   reportSettings: ReportSettings;
   showMoveCoach: boolean;
+  showCoachArrows?: boolean;
   coachAi?: CoachAiSettings;
   coachFontSize?: number;
   analyzing: boolean;
@@ -47,6 +49,8 @@ interface GameReportPanelProps {
   onCancelReport: () => void;
   onUpdateReportSettings: (patch: Partial<ReportSettings>) => void;
   onToggleMoveCoach: (enabled: boolean) => void;
+  onToggleCoachArrows?: (enabled: boolean) => void;
+  onUpdateCoachVisuals?: (visuals: CoachBoardVisuals) => void;
   onChangeCoachFontSize?: (size: number) => void;
   onOpenCoachAiSettings?: () => void;
   onTryBestMove?: (parentNodeId: string, bestUci: string) => void;
@@ -168,6 +172,7 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
   engines,
   reportSettings,
   showMoveCoach,
+  showCoachArrows,
   coachAi,
   coachFontSize,
   analyzing,
@@ -176,6 +181,8 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
   onCancelReport,
   onUpdateReportSettings,
   onToggleMoveCoach,
+  onToggleCoachArrows,
+  onUpdateCoachVisuals,
   onChangeCoachFontSize,
   onOpenCoachAiSettings,
   onTryBestMove,
@@ -584,7 +591,10 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
               coachAi={coachAi}
               reportEngineId={reportSettings.engineId}
               fontSize={coachFontSize}
+              showCoachArrows={showCoachArrows}
               onChangeFontSize={onChangeCoachFontSize}
+              onToggleCoachArrows={onToggleCoachArrows}
+              onUpdateCoachVisuals={onUpdateCoachVisuals}
               onTryBestMove={onTryBestMove}
               onOpenAiSettings={onOpenCoachAiSettings}
               onDisableCoach={() => onToggleMoveCoach(false)}

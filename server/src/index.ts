@@ -1193,13 +1193,54 @@ export async function startBasychessServer(
 
   // === Hybrid Move Coach AI (Gemini / OpenAI / Claude / Groq / DeepSeek / Ollama / LM Studio) ===
 
+  const probeStockfishForCoach = async (
+    fen: string,
+    multiPv = 2,
+    movetimeMs = 380,
+    engineId?: string
+  ) => {
+    try {
+      const settings = readSettings();
+      const targetId = engineId || settings.reportSettings?.engineId || settings.activeEngineId;
+      let eng = targetId ? engineManager.getEngine(targetId) : undefined;
+      if (!eng || eng.type !== "native-uci") {
+        // Fallback to any installed native UCI engine on this computer for ultra-strong tool verification!
+        eng = engineManager.listEngines().find((e) => e.type === "native-uci" && e.installed);
+      }
+      if (!eng || eng.type !== "native-uci") {
+        return { available: false, lines: [] };
+      }
+      const batch = await engineManager.analyzePositionsBatch(
+        eng.id,
+        [fen],
+        {
+          depth: 0,
+          movetimeMs: Math.max(200, Math.min(1800, Number(movetimeMs) || 380)),
+          multiPv: Math.max(1, Math.min(3, Number(multiPv) || 2)),
+          threads: Math.min(4, settings.engineThreads || 2),
+          hash: Math.min(128, settings.engineHashMb || 64),
+        },
+        undefined,
+        `coach_tool_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      );
+      return { available: true, lines: batch[0] || [] };
+    } catch {
+      return { available: false, lines: [] };
+    }
+  };
+
   app.post("/api/coach/explain", async (req, res) => {
     try {
       const { config, dossier, lang } = req.body || {};
       if (!config || !dossier) {
         return res.status(400).json({ error: "Parâmetros inválidos para explicação." });
       }
-      const result = await generateAiMoveExplanation(config, dossier, lang === "en" ? "en" : "pt");
+      const result = await generateAiMoveExplanation(
+        config,
+        dossier,
+        lang === "en" ? "en" : "pt",
+        probeStockfishForCoach
+      );
       res.json(result);
     } catch (err: any) {
       res.status(400).json({ error: err?.message || "Erro ao consultar IA do Professor." });
@@ -1219,6 +1260,7 @@ export async function startBasychessServer(
         question: String(question),
         candidateAnalysis,
         lang: lang === "en" ? "en" : "pt",
+        probeStockfish: probeStockfishForCoach,
       });
       res.json(result);
     } catch (err: any) {

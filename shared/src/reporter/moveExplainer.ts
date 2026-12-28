@@ -11,6 +11,7 @@ import {
   PieceColor,
 } from "../types/index.js";
 import { stringifyEvaluation } from "./index.js";
+import { buildBoardXRay, buildCoachVisuals, simulatePvMovie } from "./coachGrounding.js";
 
 const PIECE_VALUES: Record<PieceSymbol, number> = {
   p: 1,
@@ -1375,6 +1376,28 @@ export interface ExplainMoveInput {
  * backed by chess.js verification + Stockfish GameReport evaluations & PVs.
  */
 export function explainReportMove(input: ExplainMoveInput): MoveCoachExplanation {
+  const base = explainReportMoveCore(input);
+  const { moveInfo, fenBefore, fenAfter } = input;
+  const playedSnap = inspectMove(fenBefore, moveInfo.san, moveInfo.ply, moveInfo.replyLineSan);
+  const visuals = buildCoachVisuals({
+    fenBefore,
+    fenAfter,
+    playedSan: moveInfo.san,
+    classification: moveInfo.classification,
+    bestMoveSan: moveInfo.bestMoveSan,
+    bestMoveUci: moveInfo.bestMoveUci,
+    bestLineSan: moveInfo.bestLineSan,
+    replyFirstUci: moveInfo.replyLineUci?.[0],
+    replyFirstSan: moveInfo.replyLineSan?.[0],
+    forkTargets: playedSnap?.fork?.map((t) => t.square),
+    pinFrontSq: playedSnap?.pinOrSkewer?.front.square,
+    pinBackSq: playedSnap?.pinOrSkewer?.back.square,
+    isOutpost: playedSnap?.outpost,
+  });
+  return { ...base, visuals };
+}
+
+function explainReportMoveCore(input: ExplainMoveInput): MoveCoachExplanation {
   const { moveInfo, fenBefore, fenAfter, lang, openingDisplayName } = input;
   const isEn = lang === "en";
   const cls = moveInfo.classification;
@@ -1894,6 +1917,22 @@ export function buildCoachDossier(input: ExplainMoveInput): CoachPositionDossier
           ? `Black up +${Math.abs(diff)} (${wMat} vs ${bMat})`
           : `Pretas com +${Math.abs(diff)} de material (${wMat} vs ${bMat})`;
 
+  // Layer 1: Step-by-step pre-simulated PV movies (best line + opponent refutation)
+  const bestLineMovieRes = simulatePvMovie(fenBefore, moveInfo.bestLineSan, moveInfo.ply, lang);
+  const refutationMovieRes = simulatePvMovie(fenAfter, moveInfo.replyLineSan, moveInfo.ply + 1, lang);
+
+  // Layer 2: Exact geometric X-Ray & Null-Move Threat scan
+  const { xray, immediateThreats } = buildBoardXRay(fenAfter, lang);
+
+  const allowedMovesWhitelist = Array.from(
+    new Set([
+      moveInfo.san,
+      ...(moveInfo.bestMoveSan ? [moveInfo.bestMoveSan] : []),
+      ...bestLineMovieRes.legalSans,
+      ...refutationMovieRes.legalSans,
+    ].filter(Boolean))
+  );
+
   return {
     fenBefore,
     fenAfter,
@@ -1918,6 +1957,11 @@ export function buildCoachDossier(input: ExplainMoveInput): CoachPositionDossier
     offlineSummary: offline.summary,
     offlineDetail: offline.detail,
     sequenceNarrative: offline.sequenceNarrative,
+    bestLineMovie: bestLineMovieRes.steps,
+    refutationMovie: refutationMovieRes.steps,
+    boardXRay: xray,
+    immediateThreats,
+    allowedMovesWhitelist,
   };
 }
 

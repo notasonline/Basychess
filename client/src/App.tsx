@@ -57,6 +57,7 @@ import {
   BoardFeedbackOverlay,
   CLASSIFICATION_META,
   Classification,
+  CoachBoardVisuals,
   DEFAULT_APP_SETTINGS,
   DatabaseInfo,
   DrawingColor,
@@ -417,6 +418,7 @@ export const App: React.FC = () => {
   const [trainerSession, setTrainerSession] = useState<ActiveTrainerSession | null>(null);
   const [trainerGuideArrows, setTrainerGuideArrows] = useState<BoardArrow[]>([]);
   const [trainerGuideCircles, setTrainerGuideCircles] = useState<BoardCircle[]>([]);
+  const [coachVisuals, setCoachVisuals] = useState<CoachBoardVisuals>({ arrows: [], circles: [] });
   const [boardFeedback, setBoardFeedback] = useState<BoardFeedbackOverlay | null>(null);
   const [variationChoiceNodeId, setVariationChoiceNodeId] = useState<string | null>(null);
   const [variationPickerIdx, setVariationPickerIdx] = useState<number>(0);
@@ -3309,19 +3311,41 @@ export const App: React.FC = () => {
     secondaryLiveLines,
   ]);
 
+  const activeCoachVisuals = useMemo(() => {
+    if (
+      activeTab.setupMode ||
+      !activeTab.report ||
+      settings.showMoveCoach === false ||
+      settings.showCoachArrows === false ||
+      playState.active ||
+      Boolean(trainerSession)
+    ) {
+      return { arrows: [] as BoardArrow[], circles: [] as BoardCircle[] };
+    }
+    return coachVisuals;
+  }, [
+    activeTab.setupMode,
+    activeTab.report,
+    settings.showMoveCoach,
+    settings.showCoachArrows,
+    playState.active,
+    trainerSession,
+    coachVisuals,
+  ]);
+
   const visibleArrows = useMemo(
     () =>
       activeTab.setupMode
         ? []
-        : [...currentNode.arrows, ...activeTab.draftArrows, ...trainerGuideArrows],
-    [activeTab.setupMode, currentNode.arrows, activeTab.draftArrows, trainerGuideArrows]
+        : [...currentNode.arrows, ...activeTab.draftArrows, ...trainerGuideArrows, ...activeCoachVisuals.arrows],
+    [activeTab.setupMode, currentNode.arrows, activeTab.draftArrows, trainerGuideArrows, activeCoachVisuals.arrows]
   );
   const visibleCircles = useMemo(
     () =>
       activeTab.setupMode
         ? []
-        : [...currentNode.circles, ...activeTab.draftCircles, ...trainerGuideCircles],
-    [activeTab.setupMode, currentNode.circles, activeTab.draftCircles, trainerGuideCircles]
+        : [...currentNode.circles, ...activeTab.draftCircles, ...trainerGuideCircles, ...activeCoachVisuals.circles],
+    [activeTab.setupMode, currentNode.circles, activeTab.draftCircles, trainerGuideCircles, activeCoachVisuals.circles]
   );
 
   const topIsWhite = activeTab.flipped;
@@ -5024,7 +5048,10 @@ export const App: React.FC = () => {
                                 reportEngineId={settings.reportSettings.engineId}
                                 compact
                                 fontSize={settings.coachFontSize || 14}
+                                showCoachArrows={settings.showCoachArrows !== false}
                                 onChangeFontSize={(sz) => void updateSettings({ coachFontSize: sz })}
+                                onToggleCoachArrows={(enabled) => void updateSettings({ showCoachArrows: enabled })}
+                                onUpdateCoachVisuals={setCoachVisuals}
                                 onTryBestMove={handleTryCoachBestMove}
                                 onOpenAiSettings={() => setShowCoachAiModal(true)}
                                 onDisableCoach={() => void updateSettings({ showMoveCoach: false })}
@@ -5208,6 +5235,7 @@ export const App: React.FC = () => {
                     engines={installedEngines}
                     reportSettings={settings.reportSettings}
                     showMoveCoach={settings.showMoveCoach !== false}
+                    showCoachArrows={settings.showCoachArrows !== false}
                     coachAi={settings.coachAi}
                     coachFontSize={settings.coachFontSize || 14}
                     analyzing={analyzingReport}
@@ -5216,6 +5244,8 @@ export const App: React.FC = () => {
                     onCancelReport={handleCancelReport}
                     onUpdateReportSettings={updateReportSettings}
                     onToggleMoveCoach={(enabled) => void updateSettings({ showMoveCoach: enabled })}
+                    onToggleCoachArrows={(enabled) => void updateSettings({ showCoachArrows: enabled })}
+                    onUpdateCoachVisuals={setCoachVisuals}
                     onChangeCoachFontSize={(sz) => void updateSettings({ coachFontSize: sz })}
                     onOpenCoachAiSettings={() => setShowCoachAiModal(true)}
                     onTryBestMove={handleTryCoachBestMove}

@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Chess } from "chess.js";
 import {
   Bot,
+  CheckCircle2,
   Compass,
   CornerDownRight,
   EyeOff,
   Loader2,
   MessageCircle,
+  MoveUpRight,
   Send,
   Settings,
   Sparkles,
@@ -16,6 +18,7 @@ import {
 import {
   CLASSIFICATION_META,
   CoachAiSettings,
+  CoachBoardVisuals,
   CoachChatMessage,
   DEFAULT_COACH_AI_SETTINGS,
   EngineLine,
@@ -33,6 +36,7 @@ import {
   findNodeById,
   getCoachPersona,
   localizeOpeningName,
+  simulatePvMovie,
   stringifyEvaluation,
 } from "@basychess/shared";
 import { api } from "../../services/api";
@@ -48,7 +52,10 @@ interface MoveCoachCardProps {
   reportEngineId?: string;
   compact?: boolean;
   fontSize?: number;
+  showCoachArrows?: boolean;
   onChangeFontSize?: (size: number) => void;
+  onToggleCoachArrows?: (enabled: boolean) => void;
+  onUpdateCoachVisuals?: (visuals: CoachBoardVisuals) => void;
   onTryBestMove?: (parentNodeId: string, bestUci: string) => void;
   onOpenAiSettings?: () => void;
   onDisableCoach?: () => void;
@@ -100,7 +107,13 @@ const PROVIDER_SHORT_LABELS: Record<string, string> = {
 };
 
 // Module-level caches so navigating back and forth never wastes API calls or Stockfish probes
-const aiExplanationCache = new Map<string, string>();
+interface CachedAiExplain {
+  text: string;
+  visuals: CoachBoardVisuals;
+  toolsUsed: string[];
+  factCorrected: boolean;
+}
+const aiExplanationCache = new Map<string, CachedAiExplain>();
 const fenProbeCache = new Map<string, EngineLine[]>();
 
 /**
@@ -230,7 +243,10 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
   reportEngineId,
   compact = false,
   fontSize = 14,
+  showCoachArrows = true,
   onChangeFontSize,
+  onToggleCoachArrows,
+  onUpdateCoachVisuals,
   onTryBestMove,
   onOpenAiSettings,
   onDisableCoach,
@@ -255,10 +271,12 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
     replyLineSan?: string[];
   } | null>(null);
 
-  // Hybrid AI deep explanation state
-  const [aiExplainText, setAiExplainText] = useState<string | null>(null);
+  // Hybrid AI deep explanation state (with verified board visuals & tool audit)
+  const [aiExplainResult, setAiExplainResult] = useState<CachedAiExplain | null>(null);
   const [aiExplainLoading, setAiExplainLoading] = useState(false);
   const [aiExplainError, setAiExplainError] = useState<string | null>(null);
+  const [chatVisualsOverride, setChatVisualsOverride] = useState<CoachBoardVisuals | null>(null);
+  const aiExplainText = aiExplainResult?.text || null;
 
   // Dynamic interactive chat state
   const [chatOpen, setChatOpen] = useState(false);
@@ -482,7 +500,7 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
     const key = explainCacheKey;
     const cached = aiExplanationCache.get(key);
     if (cached) {
-      setAiExplainText(cached);
+      setAiExplainResult(cached);
       setAiExplainError(null);
       return;
     }
@@ -490,8 +508,14 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
     setAiExplainError(null);
     try {
       const res = await api.coachExplainMove(aiConfig, context.dossier, lang);
-      aiExplanationCache.set(key, res.text);
-      setAiExplainText(res.text);
+      const entry: CachedAiExplain = {
+        text: res.text,
+        visuals: res.visuals || { arrows: [], circles: [] },
+        toolsUsed: res.toolsUsed || [],
+        factCorrected: Boolean(res.factCorrected),
+      };
+      aiExplanationCache.set(key, entry);
+      setAiExplainResult(entry);
     } catch (err: any) {
       setAiExplainError(err?.message || tr("Falha ao consultar IA.", "Failed to query AI."));
     } finally {
@@ -502,22 +526,56 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
   // Restore cached AI explanation on move change (and auto-trigger only if user enabled autoExplain)
   useEffect(() => {
     setAiExplainError(null);
+    setChatVisualsOverride(null);
     if (!explainCacheKey || !isAiEnabled) {
-      setAiExplainText(null);
+      setAiExplainResult(null);
       setAiExplainLoading(false);
       return;
     }
     const cached = aiExplanationCache.get(explainCacheKey);
     if (cached) {
-      setAiExplainText(cached);
+      setAiExplainResult(cached);
       setAiExplainLoading(false);
       return;
     }
-    setAiExplainText(null);
+    setAiExplainResult(null);
     if (aiConfig.autoExplain) {
       void requestDeepAiExplanation();
     }
   }, [explainCacheKey, isAiEnabled, aiConfig.autoExplain, requestDeepAiExplanation]);
+
+  // Publish active Coach board arrows & circles to the chessboard (priority: latest chat arrows > AI deep arrows > Offline V2 verified arrows)
+  useEffect(() => {
+    if (!onUpdateCoachVisuals) return;
+    if (!showCoachArrows || !context || context.kind !== "move") {
+      onUpdateCoachVisuals({ arrows: [], circles: [] });
+      return;
+    }
+    const offlineVisuals = context.explanation.visuals || { arrows: [], circles: [] };
+    const hasChatMarks =
+      chatVisualsOverride &&
+      (chatVisualsOverride.arrows.length > 0 || chatVisualsOverride.circles.length > 0);
+    const aiVisuals = aiExplainResult?.visuals;
+    const hasValidAiArrows = Boolean(aiVisuals && aiVisuals.arrows.length > 0);
+    const hasOnlyAiCircles = Boolean(aiVisuals && aiVisuals.arrows.length === 0 && aiVisuals.circles.length > 0);
+    const activeVisuals: CoachBoardVisuals = hasChatMarks
+      ? chatVisualsOverride!
+      : hasValidAiArrows
+        ? aiVisuals!
+        : offlineVisuals.arrows.length > 0
+          ? offlineVisuals
+          : hasOnlyAiCircles
+            ? aiVisuals!
+            : offlineVisuals;
+    onUpdateCoachVisuals(activeVisuals);
+  }, [showCoachArrows, context, aiExplainResult, chatVisualsOverride, onUpdateCoachVisuals]);
+
+  // Clear coach visuals cleanly on unmount
+  useEffect(() => {
+    return () => {
+      onUpdateCoachVisuals?.({ arrows: [], circles: [] });
+    };
+  }, [onUpdateCoachVisuals]);
 
   // Auto-scroll chat when new messages arrive
   useEffect(() => {
@@ -599,6 +657,9 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
           lang,
         });
         if (!cancelled) {
+          if (res.visuals && (res.visuals.arrows.length > 0 || res.visuals.circles.length > 0)) {
+            setChatVisualsOverride(res.visuals);
+          }
           setChatMessages((prev) => [
             ...prev,
             { role: "assistant", content: res.reply, timestamp: Date.now() },
@@ -670,6 +731,8 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
             offlineSummary: string;
             offlineDetail?: string;
             sequenceNarrative?: string;
+            afterFen?: string;
+            replyMovie?: string[];
           }
         | undefined;
 
@@ -715,6 +778,8 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
           offlineSummary: candOffline.summary,
           offlineDetail: candOffline.detail,
           sequenceNarrative: candOffline.sequenceNarrative,
+          afterFen,
+          replyMovie: simulatePvMovie(afterFen, replyLineSan, candidatePly + 1, lang).steps,
         };
       }
 
@@ -761,6 +826,9 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
           candidateAnalysis,
           lang,
         });
+        if (res.visuals && (res.visuals.arrows.length > 0 || res.visuals.circles.length > 0)) {
+          setChatVisualsOverride(res.visuals);
+        }
         setChatMessages((prev) => [
           ...prev,
           { role: "assistant", content: res.reply, timestamp: Date.now() },
@@ -908,6 +976,20 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
                 </button>
               </div>
             )}
+            {onToggleCoachArrows && (
+              <button
+                type="button"
+                className={`coach-icon-ghost ${showCoachArrows ? "active-accent" : ""}`}
+                onClick={() => onToggleCoachArrows(!showCoachArrows)}
+                title={
+                  showCoachArrows
+                    ? tr("Setas do Professor ativadas (clique para ocultar)", "Coach arrows ON (click to hide)")
+                    : tr("Setas do Professor ocultas (clique para exibir no tabuleiro)", "Coach arrows OFF (click to show on board)")
+                }
+              >
+                <MoveUpRight size={13} />
+              </button>
+            )}
             {onOpenAiSettings && (
               <button
                 type="button"
@@ -972,6 +1054,20 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
         {context.kind === "move" && !context.probing && isAiEnabled && aiExplainError && !aiExplainLoading && (
           <div className="coach-ai-box error">
             <span>{aiExplainError}</span>
+            {onToggleCoachArrows && (
+              <button
+                type="button"
+                className={`coach-icon-ghost ${showCoachArrows ? "active-accent" : ""}`}
+                onClick={() => onToggleCoachArrows(!showCoachArrows)}
+                title={
+                  showCoachArrows
+                    ? tr("Setas do Professor ativadas (clique para ocultar)", "Coach arrows ON (click to hide)")
+                    : tr("Setas do Professor ocultas (clique para exibir no tabuleiro)", "Coach arrows OFF (click to show on board)")
+                }
+              >
+                <MoveUpRight size={13} />
+              </button>
+            )}
             {onOpenAiSettings && (
               <button type="button" className="btn btn-sm" onClick={onOpenAiSettings}>
                 {tr("Configurar IA", "AI Settings")}
@@ -1033,7 +1129,19 @@ export const MoveCoachCard: React.FC<MoveCoachCardProps> = ({
           </div>
 
           {context.kind === "move" && !context.probing && isAiEnabled && aiExplainText && (
-            <span className="coach-ai-footnote">
+            <span
+              className="coach-ai-footnote"
+              title={
+                aiExplainResult?.toolsUsed?.length
+                  ? `${tr("Ferramentas verificadas:", "Verified tools:")} ${aiExplainResult.toolsUsed.join(", ")}`
+                  : tr("Validado pelo Fact-Checker no tabuleiro real", "Validated by chess.js Fact-Checker")
+              }
+            >
+              <CheckCircle2 size={11} style={{ color: "#22c55e" }} />
+              {aiExplainResult?.toolsUsed?.length
+                ? tr("Verificado · Stockfish", "Verified · Stockfish")
+                : tr("Verificado", "Verified")}
+              {" · "}
               <Bot size={11} /> {providerBadgeText}
             </span>
           )}

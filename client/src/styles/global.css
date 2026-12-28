@@ -2184,6 +2184,15 @@ textarea:focus {
   cursor: default;
 }
 
+.coach-icon-ghost.active-accent {
+  color: #22c55e;
+  background: rgba(34, 197, 94, 0.12);
+}
+
+[data-theme="light"] .coach-icon-ghost.active-accent {
+  color: #15803d;
+}
+
 .coach-speech-text {
   display: flex;
   flex-direction: column;

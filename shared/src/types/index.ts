@@ -509,6 +509,11 @@ export type MoveCoachMood =
   | "warning"
   | "danger";
 
+export interface CoachBoardVisuals {
+  arrows: BoardArrow[];
+  circles: BoardCircle[];
+}
+
 export interface MoveCoachExplanation {
   headline: string;
   summary: string;
@@ -521,6 +526,7 @@ export interface MoveCoachExplanation {
   refutationPreview?: string;
   positionalNotes?: string[];
   sequenceNarrative?: string;
+  visuals?: CoachBoardVisuals;
 }
 
 export type CoachAiProvider =
@@ -613,6 +619,16 @@ export interface CoachPositionDossier {
   offlineSummary: string;
   offlineDetail?: string;
   sequenceNarrative?: string;
+  /** Layer 1: Step-by-step pre-simulated movie of the best continuation (chess.js verified) */
+  bestLineMovie?: string[];
+  /** Layer 1: Step-by-step pre-simulated movie of the opponent's refutation/reply (chess.js verified) */
+  refutationMovie?: string[];
+  /** Layer 2: Exact geometric X-Ray of attacks, defenses, pins, king safety & pawn structure */
+  boardXRay?: string[];
+  /** Layer 2: Immediate concrete threat if side-to-move were skipped (null-move threat scan) */
+  immediateThreats?: string[];
+  /** Validated legal moves & PV moves whitelist for the Layer 4 Fact-Checker */
+  allowedMovesWhitelist?: string[];
 }
 
 export interface GameReport {
@@ -685,6 +701,7 @@ export interface AppSettings {
   showLastMove: boolean;
   showClassificationBadges: boolean;
   showMoveCoach?: boolean;
+  showCoachArrows?: boolean;
   coachAi?: CoachAiSettings;
   showBestMoveArrow: boolean;
   showEvalBar: boolean;

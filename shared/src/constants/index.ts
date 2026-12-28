@@ -757,6 +757,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   showLastMove: true,
   showClassificationBadges: true,
   showMoveCoach: true,
+  showCoachArrows: true,
   coachAi: DEFAULT_COACH_AI_SETTINGS,
   showBestMoveArrow: false,
   showEvalBar: true,

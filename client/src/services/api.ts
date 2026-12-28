@@ -3,6 +3,7 @@ import type {
   AppSettings,
   AppUpdateInfo,
   CoachAiSettings,
+  CoachBoardVisuals,
   CoachChatMessage,
   CoachPositionDossier,
   DatabaseInfo,
@@ -451,9 +452,17 @@ export const api = {
   // App Updates (fallback when running in browser mode)
   checkAppUpdates: () => req<AppUpdateInfo>("/api/app/update-check"),
 
-  // Hybrid Coach AI (Professor Tal)
+  // Hybrid Coach AI (Professor)
   coachExplainMove: (config: CoachAiSettings, dossier: CoachPositionDossier, lang: AppLanguage) =>
-    req<{ text: string; provider: string; model: string }>("/api/coach/explain", {
+    req<{
+      text: string;
+      visuals: CoachBoardVisuals;
+      toolsUsed: string[];
+      factChecked: boolean;
+      factCorrected: boolean;
+      provider: string;
+      model: string;
+    }>("/api/coach/explain", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ config, dossier, lang }),
@@ -473,10 +482,20 @@ export const api = {
       offlineSummary: string;
       offlineDetail?: string;
       sequenceNarrative?: string;
+      afterFen?: string;
+      replyMovie?: string[];
     };
     lang: AppLanguage;
   }) =>
-    req<{ reply: string; provider: string; model: string }>("/api/coach/chat", {
+    req<{
+      reply: string;
+      visuals: CoachBoardVisuals;
+      toolsUsed: string[];
+      factChecked: boolean;
+      factCorrected: boolean;
+      provider: string;
+      model: string;
+    }>("/api/coach/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
