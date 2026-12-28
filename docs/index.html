@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BasyChess — Base de Dados, Análise Multi-Engine e Professor IA de Xadrez</title>
+  <meta name="description" content="BasyChess é um software desktop gratuito, offline e open-source de xadrez para Windows e Linux: motor C++20 para milhões de partidas, análise com duas engines UCI, relatórios de precisão e Professor IA com 5 camadas anti-alucinação." />
+  <meta property="og:title" content="BasyChess — Software Desktop Moderno de Xadrez (Gratuito e Open-Source)" />
+  <meta property="og:description" content="Base de dados C++20, análise Multi-PV com engines simultâneas, relatórios completos, Professor IA em 5 camadas anti-alucinação e 9 lendas históricas. Windows e Linux." />
+  <meta property="og:image" content="screenshots/analysis.png" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <!-- Sticky Navigation -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <img src="assets/logo.png" alt="BasyChess" class="brand-logo" />
+        <span class="brand-name">Basy<span>Chess</span></span>
+      </a>
+
+      <nav class="nav-links" aria-label="Navegação principal">
+        <a href="#showcase" data-i18n="nav.showcase">Capturas</a>
+        <a href="#coach" data-i18n="nav.coach">Professor IA</a>
+        <a href="#features" data-i18n="nav.features">Recursos</a>
+        <a href="#download" data-i18n="nav.download">Download</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="lang-switch" role="group" aria-label="Idioma / Language">
+          <button type="button" class="lang-btn active" data-lang="pt">PT</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+        <a
+          href="https://github.com/notasonline/Basychess"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-ghost btn-sm"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1.16-.02-2.1-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.97 10.97 0 0 1 5.76 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+          </svg>
+          <span>GitHub</span>
+          <span id="gh-stars" class="star-pill" hidden></span>
+        </a>
+        <a id="nav-download-btn" href="#download" class="btn btn-primary btn-sm" data-i18n="nav.downloadBtn">
+          Baixar Grátis
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="hero-badge-row">
+          <span class="version-badge">
+            <span class="pulse-dot"></span>
+            <span id="latest-version-pill">v1.7.2</span>
+            <span class="badge-sep">·</span>
+            <span data-i18n="hero.badgeText">100% Gratuito, Offline e Open-Source</span>
+          </span>
+        </div>
+
+        <h1 class="hero-title" data-i18n="hero.title">
+          Sua central profissional de <span class="gradient-text">base de dados, análise e treino de xadrez</span>
+        </h1>
+
+        <p class="hero-subtitle" data-i18n="hero.subtitle">
+          Motor nativo em C++20 para milhões de partidas, análise simultânea com múltiplas engines UCI, relatórios completos de precisão e um Professor IA blindado por 5 camadas anti-alucinação — tudo rodando localmente no Windows e no Linux.
+        </p>
+
+        <div class="hero-cta-group">
+          <a id="hero-primary-download" href="https://github.com/notasonline/Basychess/releases/download/v1.7.2/BasyChess-Setup-1.7.2.exe" class="btn btn-primary btn-lg">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span id="hero-download-label" data-i18n="hero.downloadWindows">Baixar para Windows (v1.7.2)</span>
+          </a>
+
+          <a href="#download" class="btn btn-secondary btn-lg" data-i18n="hero.allPlatforms">
+            Windows Portátil e Linux
+          </a>
+
+          <a
+            href="https://github.com/notasonline/Basychess"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-ghost btn-lg"
+            data-i18n="hero.viewGithub"
+          >
+            Código no GitHub →
+          </a>
+        </div>
+
+        <div class="hero-stats">
+          <div class="stat-chip">
+            <strong>C++20</strong>
+            <span data-i18n="hero.stat1">Bases milionárias (.bc4)</span>
+          </div>
+          <div class="stat-chip">
+            <strong>12.000+</strong>
+            <span data-i18n="hero.stat2">Linhas de aberturas ECO</span>
+          </div>
+          <div class="stat-chip">
+            <strong data-i18n="hero.stat3Val">5 Camadas</strong>
+            <span data-i18n="hero.stat3">Professor IA anti-alucinação</span>
+          </div>
+          <div class="stat-chip">
+            <strong>Win + Linux</strong>
+            <span data-i18n="hero.stat4">100% local e gratuito</span>
+          </div>
+        </div>
+
+        <!-- Hero App Window Preview -->
+        <div class="hero-frame">
+          <div class="window-chrome">
+            <span class="dot red"></span>
+            <span class="dot yellow"></span>
+            <span class="dot green"></span>
+            <span class="window-title" data-i18n="hero.windowTitle">BasyChess — Análise Multi-PV + Stockfish</span>
+          </div>
+          <button type="button" class="shot-trigger" data-lightbox-index="0" aria-label="Ampliar captura principal">
+            <img src="screenshots/analysis.png" alt="Tela principal do BasyChess mostrando análise com Stockfish Multi-PV, setas e notação" class="hero-screenshot" />
+            <span class="zoom-hint" data-i18n="showcase.zoomHint">Clique para ampliar</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Real Screenshots Showcase -->
+    <section id="showcase" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow" data-i18n="showcase.eyebrow">PRINTS REAIS DO APLICATIVO</span>
+          <h2 class="section-title" data-i18n="showcase.title">Veja o BasyChess em ação em cada módulo</h2>
+          <p class="section-subtitle" data-i18n="showcase.subtitle">
+            Todas as capturas abaixo são telas reais do aplicativo rodando localmente. Clique em cada aba para explorar ou clique na imagem para abrir em tela cheia.
+          </p>
+        </div>
+
+        <div class="showcase-tabs" role="tablist" aria-label="Capturas de tela">
+          <button type="button" class="tab-btn active" data-tab="0" role="tab" aria-selected="true" data-i18n="tabs.analysis">
+            Análise e Engines
+          </button>
+          <button type="button" class="tab-btn" data-tab="1" role="tab" aria-selected="false" data-i18n="tabs.coach">
+            Professor IA e Setas
+          </button>
+          <button type="button" class="tab-btn" data-tab="2" role="tab" aria-selected="false" data-i18n="tabs.report">
+            Relatório Completo
+          </button>
+          <button type="button" class="tab-btn" data-tab="3" role="tab" aria-selected="false" data-i18n="tabs.database">
+            Base de Dados C++20
+          </button>
+          <button type="button" class="tab-btn" data-tab="4" role="tab" aria-selected="false" data-i18n="tabs.openings">
+            Árvore de Aberturas
+          </button>
+          <button type="button" class="tab-btn" data-tab="5" role="tab" aria-selected="false" data-i18n="tabs.personas">
+            9 Professores
+          </button>
+        </div>
+
+        <div class="showcase-stage">
+          <div class="showcase-meta">
+            <div>
+              <h3 id="showcase-caption-title">Análise Profissional com Multi-PV e Setas Coloridas</h3>
+              <p id="showcase-caption-desc">
+                Avalie qualquer posição em tempo real com Stockfish embutido ou qualquer engine UCI nativa (incluindo duas engines simultâneas), com barra de avaliação, variantes aninhadas e inserção rápida de linhas.
+              </p>
+            </div>
+            <button type="button" id="showcase-expand-btn" class="btn btn-secondary btn-sm" data-i18n="showcase.fullscreen">
+              Tela Cheia
+            </button>
+          </div>
+
+          <button type="button" id="showcase-img-btn" class="shot-trigger stage-img-wrap" aria-label="Abrir captura em tela cheia">
+            <img id="showcase-img" src="screenshots/analysis.png" alt="Captura real do BasyChess" />
+          </button>
+        </div>
+
+        <!-- Thumbnail Strip -->
+        <div class="thumb-grid" aria-label="Miniaturas das capturas">
+          <button type="button" class="thumb-card active" data-tab="0">
+            <img src="screenshots/analysis.png" alt="Análise" loading="lazy" />
+            <span data-i18n="tabs.analysis">Análise e Engines</span>
+          </button>
+          <button type="button" class="thumb-card" data-tab="1">
+            <img src="screenshots/coach.png" alt="Professor IA" loading="lazy" />
+            <span data-i18n="tabs.coach">Professor IA e Setas</span>
+          </button>
+          <button type="button" class="thumb-card" data-tab="2">
+            <img src="screenshots/report.png" alt="Relatório Completo" loading="lazy" />
+            <span data-i18n="tabs.report">Relatório Completo</span>
+          </button>
+          <button type="button" class="thumb-card" data-tab="3">
+            <img src="screenshots/database.png" alt="Base de Dados" loading="lazy" />
+            <span data-i18n="tabs.database">Base de Dados C++20</span>
+          </button>
+          <button type="button" class="thumb-card" data-tab="4">
+            <img src="screenshots/openings.png" alt="Árvore de Aberturas" loading="lazy" />
+            <span data-i18n="tabs.openings">Árvore de Aberturas</span>
+          </button>
+          <button type="button" class="thumb-card" data-tab="5">
+            <img src="screenshots/personas.png" alt="Seletor de 9 Professores" loading="lazy" />
+            <span data-i18n="tabs.personas">9 Professores</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5-Layer Anti-Hallucination AI Coach & 9 Historical Legends -->
+    <section id="coach" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow" data-i18n="coach.eyebrow">EXCLUSIVO NO BASYCHESS</span>
+          <h2 class="section-title" data-i18n="coach.title">Professor Híbrido em 5 Camadas Anti-Alucinação</h2>
+          <p class="section-subtitle" data-i18n="coach.subtitle">
+            Esqueça IAs que inventam peças ou sugerem lances ilegais. O Professor do BasyChess combina o rigor matemático do Stockfish e do chess.js com explicações humanas didáticas — no modo Offline V2 gratuito ou conectado à sua IA favorita (incluindo Ollama 100% local).
+          </p>
+        </div>
+
+        <div class="layers-grid">
+          <article class="layer-card">
+            <div class="layer-num">01</div>
+            <h3 data-i18n="layers.l1Title">Filme Passo a Passo das Variantes</h3>
+            <p data-i18n="layers.l1Desc">
+              Antes de consultar a IA, o motor pré-simula lance a lance a melhor linha do Stockfish e a refutação do erro, narrando capturas, xeques e trocas materiais reais.
+            </p>
+          </article>
+
+          <article class="layer-card">
+            <div class="layer-num">02</div>
+            <h3 data-i18n="layers.l2Title">Raio-X Geométrico + Lance Nulo</h3>
+            <p data-i18n="layers.l2Desc">
+              Mapeia peças soltas, atacantes e defensores, cravadas ativas, cor matemática das casas dos bispos, segurança dos reis e ameaças imediatas via null-move.
+            </p>
+          </article>
+
+          <article class="layer-card">
+            <div class="layer-num">03</div>
+            <h3 data-i18n="layers.l3Title">Ancoragem Factual + Temp. 0.18</h3>
+            <p data-i18n="layers.l3Desc">
+              O modelo recebe lista branca de lances verificados e o dossiê completo em temperatura baixa para priorizar precisão enxadrística com clareza didática.
+            </p>
+          </article>
+
+          <article class="layer-card">
+            <div class="layer-num">04</div>
+            <h3 data-i18n="layers.l4Title">Verificador Factual Pós-Geração</h3>
+            <p data-i18n="layers.l4Desc">
+              Audita cada peça citada, cor de casa de bispo, legalidade de lances e sinais de xeque (+) e mate (#). Se detectar qualquer erro, executa autocorreção silenciosa.
+            </p>
+          </article>
+
+          <article class="layer-card layer-card-wide">
+            <div class="layer-num">05</div>
+            <h3 data-i18n="layers.l5Title">Tool Calling com Stockfish + Validador Geométrico de Setas</h3>
+            <p data-i18n="layers.l5Desc">
+              A IA chama ferramentas reais durante o raciocínio (simular sequências, consultar Stockfish local e avaliar lances alternativos do chat) e cada seta desenhada no tabuleiro é validada geometricamente no chess.js.
+            </p>
+          </article>
+        </div>
+
+        <div class="providers-bar">
+          <span class="providers-label" data-i18n="coach.providersLabel">Motores compatíveis:</span>
+          <span class="provider-pill highlight" data-i18n="coach.offlinePill">Offline V2 (Grátis)</span>
+          <span class="provider-pill">Google Gemini</span>
+          <span class="provider-pill">OpenAI (ChatGPT)</span>
+          <span class="provider-pill">Anthropic (Claude)</span>
+          <span class="provider-pill">Groq</span>
+          <span class="provider-pill">DeepSeek</span>
+          <span class="provider-pill highlight">Ollama (100% Local)</span>
+          <span class="provider-pill">LM Studio / Custom</span>
+        </div>
+
+        <!-- 9 Historical Legends + CyberFish Roster -->
+        <div class="personas-header">
+          <h3 data-i18n="coach.personasTitle">Escolha entre 9 Professores: Lendas Históricas e CyberFish</h3>
+          <p data-i18n="coach.personasSubtitle">
+            Cada professor traz retrato exclusivo, nome e estilo didático próprio nas explicações com IA — além de chat interativo em tempo real enquanto você testa variantes no tabuleiro.
+          </p>
+        </div>
+
+        <div class="personas-grid">
+          <div class="persona-item">
+            <img src="coaches/tal.png" alt="Mikhail Tal" loading="lazy" />
+            <div>
+              <h4>Mikhail Tal</h4>
+              <span class="persona-role" data-i18n="personas.talRole">O Mago de Riga</span>
+              <p data-i18n="personas.talStyle">Iniciativa, tática criativa, sacrifícios e ataque ao rei.</p>
+            </div>
+          </div>
+
+          <div class="persona-item">
+            <img src="coaches/lasker.png" alt="Emanuel Lasker" loading="lazy" />
+            <div>
+              <h4>Emanuel Lasker</h4>
+              <span class="persona-role" data-i18n="personas.laskerRole">O Filósofo do Tabuleiro</span>
+              <p data-i18n="personas.laskerStyle">Pragmatismo, luta psicológica e problemas práticos.</p>
+            </div>
+          </div>
+
+          <div class="persona-item">
+            <img src="coaches/capablanca.png" alt="José Raúl Capablanca" loading="lazy" />
+            <div>
+              <h4>José Raúl Capablanca</h4>
+              <span class="persona-role" data-i18n="personas.capaRole">A Máquina de Xadrez</span>
+              <p data-i18n="personas.capaStyle">Clareza cristalina, harmonia e técnica de finais.</p>
+            </div>
+          </div>
+
+          <div class="persona-item">
+            <img src="coaches/fischer.png" alt="Bobby Fischer" loading="lazy" />
+            <div>
+              <h4>Bobby Fischer</h4>
+              <span class="persona-role" data-i18n="personas.fischerRole">Precisão Implacável</span>
+              <p data-i18n="personas.fischerStyle">Objetividade absoluta, atividade e luta sem medo.</p>
+            </div>
+          </div>
+
+          <div class="persona-item">
+            <img src="coaches/alekhine.png" alt="Alexander Alekhine" loading="lazy" />
+            <div>
+              <h4>Alexander Alekhine</h4>
+              <span class="persona-role" data-i18n="personas.alekhineRole">O Mestre do Ataque Dinâmico</span>
+              <p data-i18n="personas.alekhineStyle">Energia dinâmica, combinações profundas e iniciativa.</p>
+            </div>
+          </div>
+
+          <div class="persona-item">
+            <img src="coaches/morphy.png" alt="Paul Morphy" loading="lazy" />
+            <div>
+              <h4>Paul Morphy</h4>
+              <span class="persona-role" data-i18n="personas.morphyRole">O Orgulho e a Tristeza do Xadrez</span>
+              <p data-i18n="personas.morphyStyle">Desenvolvimento rápido, linhas abertas e ataque clássico.</p>
+            </div>
+          </div>
+
+          <div class="persona-item">
+            <img src="coaches/petrosian.png" alt="Tigran Petrosian" loading="lazy" />
+            <div>
+              <h4>Tigran Petrosian</h4>
+              <span class="persona-role" data-i18n="personas.petrosianRole">Tigran de Ferro</span>
+              <p data-i18n="personas.petrosianStyle">Profilaxia, defesa impenetrável e controle posicional.</p>
+            </div>
+          </div>
+
+          <div class="persona-item">
+            <img src="coaches/botvinnik.png" alt="Mikhail Botvinnik" loading="lazy" />
+            <div>
+              <h4>Mikhail Botvinnik</h4>
+              <span class="persona-role" data-i18n="personas.botvinnikRole">O Patriarca Científico</span>
+              <p data-i18n="personas.botvinnikStyle">Estratégia estrutural, método científico e finais.</p>
+            </div>
+          </div>
+
+          <div class="persona-item">
+            <img src="coaches/cyberfish.png" alt="CyberFish" loading="lazy" />
+            <div>
+              <h4>CyberFish</h4>
+              <span class="persona-role" data-i18n="personas.cyberRole">Motor Analítico 3600+ Elo</span>
+              <p data-i18n="personas.cyberStyle">100% objetivo, técnico, direto aos fatos e variantes.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- All Features Comprehensive Section -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow" data-i18n="features.eyebrow">ECOSSISTEMA COMPLETO</span>
+          <h2 class="section-title" data-i18n="features.title">Tudo o que um jogador sério precisa em um único app</h2>
+          <p class="section-subtitle" data-i18n="features.subtitle">
+            Projetado para substituir a necessidade de alternar entre vários sites e softwares pagos — rápido, leve e 100% local.
+          </p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-icon">🗄️</div>
+            <h3 data-i18n="feat.dbTitle">Motor C++20 para Milhões de Partidas</h3>
+            <p data-i18n="feat.dbDesc">
+              Armazenamento binário ultrarrápido (.bc4) capaz de indexar bases multi-GB com busca por posição exata, estrutura de peões, jogadores, Elo, títulos (GM/IM/FM), ano e código ECO.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">⚡</div>
+            <h3 data-i18n="feat.engineTitle">Multi-PV e Duas Engines Simultâneas</h3>
+            <p data-i18n="feat.engineDesc">
+              Rode o Stockfish embutido, baixe novas engines direto do app ou adicione qualquer executável UCI (Stockfish, Patricia, etc.) com configuração de opções UCI, comparação simultânea e setas de cores distintas.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">📊</div>
+            <h3 data-i18n="feat.reportTitle">Relatório Completo da Partida</h3>
+            <p data-i18n="feat.reportDesc">
+              Cálculo de precisão %, Elo estimado, gráfico interativo com mini-tabuleiro ao passar o mouse e tabela clicável (Brilhante !!, Grande Lance !, Interessante !?, Chance Perdida ×, Erro ? e Blunder ??).
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">🌳</div>
+            <h3 data-i18n="feat.treeTitle">Árvore de Aberturas e Livro ECO (12k+)</h3>
+            <p data-i18n="feat.treeDesc">
+              Explore estatísticas de vitória/empate/derrota da sua base local, Lichess Mestres, Lichess 2000+ ou livros Polyglot (.bin), com identificação automática de mais de 12.000 linhas de aberturas.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">👤</div>
+            <h3 data-i18n="feat.dossierTitle">Dossiê Didático de Jogadores</h3>
+            <p data-i18n="feat.dossierDesc">
+              Analise o repertório de qualquer adversário ou grande mestre de Brancas e de Pretas, com estatísticas claras por abertura, desempenho, partidas recentes e preparação direcionada.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">📝</div>
+            <h3 data-i18n="feat.notationTitle">Notação Profissional e Anotações</h3>
+            <p data-i18n="feat.notationDesc">
+              Variantes aninhadas indentadas, seletor interativo ao navegar bifurcações, comentários rápidos via atalho (c), símbolos NAG, setas e círculos no tabuleiro, Ctrl+Z/Ctrl+Y e Ctrl+C/Ctrl+V de PGN.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">📚</div>
+            <h3 data-i18n="feat.studiesTitle">Módulo de Estudos e Livros PGN</h3>
+            <p data-i18n="feat.studiesDesc">
+              Importe livros em PGN ou estudos do Lichess, marque capítulos concluídos, troque de capítulo sem sair da aba Análise e ajuste o tamanho da fonte dos comentários (A- / A+).
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">🎯</div>
+            <h3 data-i18n="feat.trainerTitle">Treinador de Aberturas e Repertórios</h3>
+            <p data-i18n="feat.trainerDesc">
+              Monte e pratique suas próprias linhas de abertura no modo treino interativo, com alertas visuais de erro, dicas sob demanda e revisão focada nas variantes onde você mais erra.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">♟️</div>
+            <h3 data-i18n="feat.playTitle">Jogar contra a Engine + Tablebase Syzygy</h3>
+            <p data-i18n="feat.playDesc">
+              Jogue partidas de treino contra qualquer engine instalada com Elo personalizado ou força máxima, relógios e pré-lances. Ative a Tablebase Syzygy por caixa de seleção para não dar spoiler nos finais.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">🌐</div>
+            <h3 data-i18n="feat.importTitle">Importação Direta e Bases Públicas</h3>
+            <p data-i18n="feat.importDesc">
+              Importe suas partidas do Chess.com e Lichess com filtros de data e ritmo, ou baixe bases públicas curadas de Grandes Mestres e Campeões Mundiais diretamente dentro do BasyChess.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">🎨</div>
+            <h3 data-i18n="feat.uiTitle">Modo Foco e Interface Personalizável</h3>
+            <p data-i18n="feat.uiDesc">
+              Modo Foco com tabuleiro ampliado, múltiplas abas simultâneas, blocos arrastáveis na análise, temas claro e escuro, diversos tabuleiros e peças, efeitos sonoros e atalhos de teclado 100% configuráveis.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">🔄</div>
+            <h3 data-i18n="feat.updateTitle">Bilíngue (PT/EN) e Atualizador Integrado</h3>
+            <p data-i18n="feat.updateDesc">
+              Interface e dicionário de aberturas completos em Português e Inglês, além de verificador e instalador de atualizações direto do GitHub Releases integrado dentro do próprio aplicativo.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Direct Downloads Section -->
+    <section id="download" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow" data-i18n="download.eyebrow">DOWNLOAD DIRETO</span>
+          <h2 class="section-title" data-i18n="download.title">Baixe o BasyChess gratuitamente</h2>
+          <p class="section-subtitle" id="download-subtitle" data-i18n="download.subtitle">
+            Links diretos sempre sincronizados com a versão mais recente publicada no GitHub Releases. Sem anúncios, sem assinatura e 100% offline.
+          </p>
+        </div>
+
+        <div class="download-grid">
+          <article class="download-card recommended">
+            <div class="download-top">
+              <span class="os-badge win">Windows 10 / 11 (x64)</span>
+              <span class="rec-tag" data-i18n="download.recommended">Recomendado</span>
+            </div>
+            <h3 data-i18n="download.winSetupTitle">Instalador Windows</h3>
+            <p data-i18n="download.winSetupDesc">
+              Instalação tradicional com atalhos no Menu Iniciar e Área de Trabalho, suporte ao atualizador automático e desinstalador limpo.
+            </p>
+            <div class="download-meta">
+              <code id="meta-win-setup">BasyChess-Setup-1.7.2.exe</code>
+              <span id="size-win-setup">~125 MB</span>
+            </div>
+            <a
+              id="dl-win-setup"
+              href="https://github.com/notasonline/Basychess/releases/download/v1.7.2/BasyChess-Setup-1.7.2.exe"
+              class="btn btn-primary btn-block"
+              data-i18n="download.btnWinSetup"
+            >
+              Baixar Instalador (.exe)
+            </a>
+          </article>
+
+          <article class="download-card">
+            <div class="download-top">
+              <span class="os-badge win">Windows 10 / 11 (x64)</span>
+              <span class="alt-tag" data-i18n="download.noInstall">Sem instalação</span>
+            </div>
+            <h3 data-i18n="download.winPortableTitle">Windows Portátil</h3>
+            <p data-i18n="download.winPortableDesc">
+              Arquivo executável único — basta baixar e abrir direto, sem precisar instalar nem de permissão de administrador.
+            </p>
+            <div class="download-meta">
+              <code id="meta-win-portable">BasyChess-1.7.2-Portable.exe</code>
+              <span id="size-win-portable">~114 MB</span>
+            </div>
+            <a
+              id="dl-win-portable"
+              href="https://github.com/notasonline/Basychess/releases/download/v1.7.2/BasyChess-1.7.2-Portable.exe"
+              class="btn btn-secondary btn-block"
+              data-i18n="download.btnWinPortable"
+            >
+              Baixar Portátil (.exe)
+            </a>
+          </article>
+
+          <article class="download-card">
+            <div class="download-top">
+              <span class="os-badge linux">Linux (x64)</span>
+              <span class="alt-tag" data-i18n="download.universal">Universal</span>
+            </div>
+            <h3>Linux AppImage</h3>
+            <p data-i18n="download.linuxAppImageDesc">
+              Funciona na maioria das distribuições Linux modernas (Ubuntu, Fedora, Arch, Mint, Pop!_OS). Dê permissão de execução e abra.
+            </p>
+            <div class="download-meta">
+              <code id="meta-linux-appimage">BasyChess-1.7.2-Linux.AppImage</code>
+              <span id="size-linux-appimage">~104 MB</span>
+            </div>
+            <a
+              id="dl-linux-appimage"
+              href="https://github.com/notasonline/Basychess/releases/download/v1.7.2/BasyChess-1.7.2-Linux.AppImage"
+              class="btn btn-secondary btn-block"
+              data-i18n="download.btnLinuxAppImage"
+            >
+              Baixar AppImage
+            </a>
+          </article>
+
+          <article class="download-card">
+            <div class="download-top">
+              <span class="os-badge linux">Debian / Ubuntu (x64)</span>
+              <span class="alt-tag" data-i18n="download.nativePkg">Pacote Nativo</span>
+            </div>
+            <h3>Linux .deb</h3>
+            <p data-i18n="download.linuxDebDesc">
+              Pacote nativo para Ubuntu, Debian, Linux Mint e derivados — integra-se ao menu de aplicativos do sistema.
+            </p>
+            <div class="download-meta">
+              <code id="meta-linux-deb">BasyChess-1.7.2-Linux.deb</code>
+              <span id="size-linux-deb">~105 MB</span>
+            </div>
+            <a
+              id="dl-linux-deb"
+              href="https://github.com/notasonline/Basychess/releases/download/v1.7.2/BasyChess-1.7.2-Linux.deb"
+              class="btn btn-secondary btn-block"
+              data-i18n="download.btnLinuxDeb"
+            >
+              Baixar Pacote (.deb)
+            </a>
+          </article>
+        </div>
+
+        <div class="release-footer-box">
+          <div>
+            <strong id="release-status-text" data-i18n="download.releaseBoxTitle">
+              Código aberto, auditável e atualizado continuamente no GitHub
+            </strong>
+            <p data-i18n="download.releaseBoxDesc">
+              Acompanhe o histórico completo de versões, notas de atualização, código-fonte em C++20/TypeScript ou abra uma issue para sugerir melhorias.
+            </p>
+          </div>
+          <div class="release-footer-links">
+            <a
+              id="all-releases-link"
+              href="https://github.com/notasonline/Basychess/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-ghost btn-md"
+              data-i18n="download.allReleases"
+            >
+              Ver todos os Releases
+            </a>
+            <a
+              href="https://github.com/notasonline/Basychess"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-primary btn-md"
+              data-i18n="download.openGithub"
+            >
+              Abrir Repositório no GitHub
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/logo.png" alt="BasyChess" class="brand-logo" />
+        <div>
+          <div class="brand-name">Basy<span>Chess</span></div>
+          <p data-i18n="footer.tagline">Software desktop gratuito e open-source para análise e estudo de xadrez.</p>
+        </div>
+      </div>
+
+      <div class="footer-links">
+        <a href="https://github.com/notasonline/Basychess" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/notasonline/Basychess/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/notasonline/Basychess/issues" target="_blank" rel="noopener noreferrer" data-i18n="footer.issues">Sugestões e Bugs</a>
+        <a href="#download" data-i18n="nav.download">Download</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Fullscreen Lightbox Modal -->
+  <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Visualizador de captura">
+    <div class="lightbox-backdrop" id="lightbox-backdrop"></div>
+    <div class="lightbox-content">
+      <div class="lightbox-toolbar">
+        <div id="lightbox-title" class="lightbox-title"></div>
+        <div class="lightbox-controls">
+          <button type="button" id="lightbox-prev" class="btn btn-ghost btn-sm" aria-label="Anterior">←</button>
+          <button type="button" id="lightbox-next" class="btn btn-ghost btn-sm" aria-label="Próxima">→</button>
+          <button type="button" id="lightbox-close" class="btn btn-ghost btn-sm" aria-label="Fechar">✕</button>
+        </div>
+      </div>
+      <img id="lightbox-img" src="" alt="" />
+      <p id="lightbox-desc" class="lightbox-desc"></p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

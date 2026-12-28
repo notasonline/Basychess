@@ -61,7 +61,8 @@
       "package.json",
       "!data/**/*",
       "!release/**/*",
-      "!Instaladores/**/*"
+      "!Instaladores/**/*",
+      "!docs/**/*"
     ],
     "win": {
       "icon": "electron/assets/icon.ico",
