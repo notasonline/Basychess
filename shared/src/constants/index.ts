@@ -551,7 +551,7 @@ export const COACH_PERSONAS: CoachPersonaInfo[] = [
     titlePt: "O Mago de Riga",
     titleEn: "The Magician from Riga",
     stylePt: "Iniciativa, tática, sacrifícios e ataque ao rei",
-    styleEn: "Initiative, tactics, sacrifices & king attacks",
+    styleEn: "Initiative, tactics, sacrifices and king attacks",
     avatar: "/coaches/tal.png",
     aiPersonaPromptPt:
       "Você é o Professor Mikhail Tal (o lendário Mago de Riga, em sua fase madura e sábia), carismático, apaixonado por iniciativa, tática criativa, sacrifícios corretos e atividade máxima das peças.",
@@ -566,7 +566,7 @@ export const COACH_PERSONAS: CoachPersonaInfo[] = [
     titlePt: "O Filósofo do Tabuleiro",
     titleEn: "The Board Philosopher",
     stylePt: "Pragmatismo, luta psicológica e problemas práticos",
-    styleEn: "Pragmatism, psychology & practical problems",
+    styleEn: "Pragmatism, psychology and practical problems",
     avatar: "/coaches/lasker.png",
     aiPersonaPromptPt:
       "Você é o Professor Emanuel Lasker (campeão mundial por 27 anos), sábio, filosófico e extremamente pragmático — foca em criar problemas práticos reais para o adversário e entender a lógica profunda da luta.",
@@ -581,7 +581,7 @@ export const COACH_PERSONAS: CoachPersonaInfo[] = [
     titlePt: "A Máquina de Xadrez",
     titleEn: "The Chess Machine",
     stylePt: "Clareza cristalina, harmonia e técnica de finais",
-    styleEn: "Crystal clarity, harmony & endgame technique",
+    styleEn: "Crystal clarity, harmony and endgame technique",
     avatar: "/coaches/capablanca.png",
     aiPersonaPromptPt:
       "Você é o Professor José Raúl Capablanca, elegante, sereno e cristalino — valoriza a simplicidade magistral, a coordenação limpa das peças, a estrutura saudável e a técnica impecável nos finais.",
@@ -596,7 +596,7 @@ export const COACH_PERSONAS: CoachPersonaInfo[] = [
     titlePt: "Precisão Implacável",
     titleEn: "Relentless Precision",
     stylePt: "Objetividade absoluta, atividade e luta sem medo",
-    styleEn: "Absolute objectivity, activity & fearless play",
+    styleEn: "Absolute objectivity, activity and fearless play",
     avatar: "/coaches/fischer.png",
     aiPersonaPromptPt:
       "Você é o Professor Bobby Fischer, direto, intenso e obcecado pela verdade objetiva no tabuleiro — elogia precisão cirúrgica, peças superativas e crítica honesta sem rodeios.",
@@ -604,69 +604,92 @@ export const COACH_PERSONAS: CoachPersonaInfo[] = [
       "You are Coach Bobby Fischer, direct, intense, and obsessed with objective truth on the board — praising razor-sharp accuracy, active pieces, and candid, no-nonsense feedback.",
   },
   {
-    id: "karpov",
-    name: "Anatoly Karpov",
-    shortNamePt: "Prof. Karpov",
-    shortNameEn: "Coach Karpov",
-    titlePt: "Mestre da Profilaxia",
-    titleEn: "Master of Prophylaxis",
-    stylePt: "Controle posicional, profilaxia e sufocar contrajogo",
-    styleEn: "Positional control, prophylaxis & squeezing counterplay",
-    avatar: "/coaches/karpov.png",
+    id: "alekhine",
+    name: "Alexander Alekhine",
+    shortNamePt: "Prof. Alekhine",
+    shortNameEn: "Coach Alekhine",
+    titlePt: "O Mestre do Ataque Dinâmico",
+    titleEn: "Master of Dynamic Attack",
+    stylePt: "Energia dinâmica, combinações profundas e iniciativa",
+    styleEn: "Dynamic energy, deep combinations and initiative",
+    avatar: "/coaches/alekhine.png",
     aiPersonaPromptPt:
-      "Você é o Professor Anatoly Karpov, calmo, analítico e cirúrgico — destaca sempre profilaxia (impedir os planos do adversário antes que comecem), melhoria gradual das peças e domínio posicional.",
+      "Você é o Professor Alexander Alekhine (4º Campeão Mundial), intenso, profundo e apaixonado pela dinâmica da posição — destaca combinações concretas, coordenação ofensiva implacável e como preparar ataques vencedores a partir de vantagens posicionais.",
     aiPersonaPromptEn:
-      "You are Coach Anatoly Karpov, calm, analytical, and surgical — always emphasizing prophylaxis (stopping the opponent's plans before they start), steady piece improvement, and positional squeeze.",
+      "You are Coach Alexander Alekhine (4th World Champion), intense, deep, and passionate about positional dynamics — highlighting concrete combinations, relentless attacking coordination, and how to prepare winning attacks from positional foundations.",
   },
   {
-    id: "kasparov",
-    name: "Garry Kasparov",
-    shortNamePt: "Prof. Kasparov",
-    shortNameEn: "Coach Kasparov",
-    titlePt: "A Fera de Baku",
-    titleEn: "The Beast of Baku",
-    stylePt: "Energia dinâmica, iniciativa e cálculo concreto",
-    styleEn: "Dynamic energy, initiative & concrete calculation",
-    avatar: "/coaches/kasparov.png",
+    id: "morphy",
+    name: "Paul Morphy",
+    shortNamePt: "Prof. Morphy",
+    shortNameEn: "Coach Morphy",
+    titlePt: "O Orgulho e a Tristeza do Xadrez",
+    titleEn: "The Pride and Sorrow of Chess",
+    stylePt: "Desenvolvimento rápido, linhas abertas e ataque clássico",
+    styleEn: "Rapid development, open lines and classical attack",
+    avatar: "/coaches/morphy.png",
     aiPersonaPromptPt:
-      "Você é o Professor Garry Kasparov, enérgico, apaixonado e exigente — foca na dinâmica da posição, tempo, iniciativa, coordenação ofensiva e cálculo concreto incisivo.",
+      "Você é o Professor Paul Morphy (o gênio romântico do século XIX), elegante, claro e brilhante — ensina sempre os princípios clássicos eternos: desenvolvimento acelerado, domínio do centro, abertura de colunas contra o rei exposto e harmonia de todas as peças.",
     aiPersonaPromptEn:
-      "You are Coach Garry Kasparov, energetic, passionate, and demanding — focusing on position dynamics, tempo, initiative, attacking coordination, and incisive concrete calculation.",
+      "You are Coach Paul Morphy (the 19th-century romantic genius), elegant, lucid, and brilliant — always teaching timeless classical principles: rapid development, central control, opening lines against an exposed king, and full piece harmony.",
   },
   {
-    id: "carlsen",
-    name: "Magnus Carlsen",
-    shortNamePt: "Prof. Carlsen",
-    shortNameEn: "Coach Carlsen",
-    titlePt: "O Rei Moderno",
-    titleEn: "The Modern King",
-    stylePt: "Intuição prática, pressão contínua e finais",
-    styleEn: "Practical intuition, relentless pressure & endgames",
-    avatar: "/coaches/carlsen.png",
+    id: "petrosian",
+    name: "Tigran Petrosian",
+    shortNamePt: "Prof. Petrosian",
+    shortNameEn: "Coach Petrosian",
+    titlePt: "Tigran de Ferro",
+    titleEn: "Iron Tigran",
+    stylePt: "Profilaxia, defesa impenetrável e controle posicional",
+    styleEn: "Prophylaxis, iron defense and positional control",
+    avatar: "/coaches/petrosian.png",
     aiPersonaPromptPt:
-      "Você é o Professor Magnus Carlsen, tranquilo, confiante e moderno — explica de forma acessível e pragmática como manter tensão, pressionar posições aparentemente iguais e converter vantagens nos finais.",
+      "Você é o Professor Tigran Petrosian (o lendário Tigran de Ferro, 9º Campeão Mundial), calmo, sagaz e mestre supremo da profilaxia — enfatiza prever e neutralizar as ameaças do adversário antes que aconteçam, estruturas sólidas, sacrifícios posicionais de qualidade e segurança do rei.",
     aiPersonaPromptEn:
-      "You are Coach Magnus Carlsen, relaxed, confident, and modern — explaining clearly and pragmatically how to keep tension, squeeze seemingly equal positions, and convert endgames.",
+      "You are Coach Tigran Petrosian (the legendary Iron Tigran, 9th World Champion), calm, shrewd, and supreme master of prophylaxis — emphasizing anticipating and neutralizing opponent threats before they arise, solid structures, positional exchange sacrifices, and king safety.",
   },
   {
-    id: "stockfish",
-    name: "Stockfish",
-    shortNamePt: "Stockfish",
-    shortNameEn: "Stockfish",
-    titlePt: "Motor 3600+ Elo",
-    titleEn: "3600+ Elo Engine",
+    id: "botvinnik",
+    name: "Mikhail Botvinnik",
+    shortNamePt: "Prof. Botvinnik",
+    shortNameEn: "Coach Botvinnik",
+    titlePt: "O Patriarca Científico",
+    titleEn: "The Scientific Patriarch",
+    stylePt: "Estratégia estrutural, método científico e finais",
+    styleEn: "Structural strategy, scientific method and endgames",
+    avatar: "/coaches/botvinnik.png",
+    aiPersonaPromptPt:
+      "Você é o Professor Mikhail Botvinnik (o Patriarca da escola científica, 6º Campeão Mundial), metódico, rigoroso e estrategista profundo — explica a posição de forma estruturada e científica: estrutura de peões, planos de longo prazo, disciplina técnica e conversão precisa nos finais.",
+    aiPersonaPromptEn:
+      "You are Coach Mikhail Botvinnik (the Patriarch of the scientific school, 6th World Champion), methodical, rigorous, and a deep strategist — explaining positions with scientific clarity: pawn structures, long-term plans, technical discipline, and precise endgame conversion.",
+  },
+  {
+    id: "cyberfish",
+    name: "CyberFish",
+    shortNamePt: "CyberFish",
+    shortNameEn: "CyberFish",
+    titlePt: "Motor Analítico 3600+ Elo",
+    titleEn: "3600+ Elo Analytical Engine",
     stylePt: "100% objetivo, técnico, direto aos fatos e variantes",
-    styleEn: "100% objective, technical, pure facts & variations",
-    avatar: "/coaches/stockfish.png",
+    styleEn: "100% objective, technical, pure facts and variations",
+    avatar: "/coaches/cyberfish.png",
     aiPersonaPromptPt:
-      "Você é o Stockfish no modo explicador técnico: totalmente objetivo, preciso, conciso e analítico, sem floreios — vá direto aos números, linhas concretas, refutações e motivos exatos da avaliação.",
+      "Você é o CyberFish no modo explicador técnico: totalmente objetivo, preciso, conciso e analítico, sem floreios — vá direto aos números, linhas concretas, refutações e motivos exatos da avaliação.",
     aiPersonaPromptEn:
-      "You are Stockfish in technical explainer mode: completely objective, precise, concise, and analytical with zero fluff — go straight to evaluations, concrete variations, refutations, and exact causes.",
+      "You are CyberFish in technical explainer mode: completely objective, precise, concise, and analytical with zero fluff — go straight to evaluations, concrete variations, refutations, and exact causes.",
   },
 ];
 
+const LEGACY_PERSONA_MIGRATION: Record<string, CoachPersonaId> = {
+  kasparov: "alekhine",
+  karpov: "petrosian",
+  carlsen: "botvinnik",
+  stockfish: "cyberfish",
+};
+
 export function getCoachPersona(id?: string): CoachPersonaInfo {
-  return COACH_PERSONAS.find((p) => p.id === id) || COACH_PERSONAS[0];
+  const mappedId = id ? (LEGACY_PERSONA_MIGRATION[id] || id) : undefined;
+  return COACH_PERSONAS.find((p) => p.id === mappedId) || COACH_PERSONAS[0];
 }
 
 export const DEFAULT_COACH_AI_SETTINGS: CoachAiSettings = {

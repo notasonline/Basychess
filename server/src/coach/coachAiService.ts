@@ -1,5 +1,8 @@
+import { Chess } from "chess.js";
 import {
   AppLanguage,
+  BoardArrow,
+  BoardCircle,
   CoachAiSettings,
   CoachBoardVisuals,
   CoachChatMessage,
@@ -742,7 +745,19 @@ export async function generateAiCoachChatReply(params: {
 
   if (candidateAnalysis) {
     extraAllowedSans.push(candidateAnalysis.san);
-    if (candidateAnalysis.afterFen) extraVisitedFens.push(candidateAnalysis.afterFen);
+    if (candidateAnalysis.afterFen) {
+      extraVisitedFens.push(candidateAnalysis.afterFen);
+      if (candidateAnalysis.replyLineText) {
+        const replyTokens = candidateAnalysis.replyLineText
+          .replace(/\d+\.{1,3}/g, " ")
+          .split(/\s+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const candSim = simulatePvMovie(candidateAnalysis.afterFen, replyTokens, dossier.ply + 1, lang);
+        extraVisitedFens.push(...candSim.visitedFens);
+        extraAllowedSans.push(...candSim.legalSans);
+      }
+    }
     contextBlock +=
       "\n\n" +
       (isEn
@@ -797,9 +812,42 @@ export async function generateAiCoachChatReply(params: {
     extraAllowedSans,
   });
 
+  // If the user asked about a specific alternative move (e.g. "Por que não Bxc6?") and AI visuals had no valid arrows,
+  // provide exact deterministic chess.js arrows for that candidate move + opponent's first reply instead of stray circles!
+  let finalVisuals: CoachBoardVisuals = res.visuals;
+  if (candidateAnalysis && finalVisuals.arrows.length === 0) {
+    const arrows: BoardArrow[] = [];
+    const circles: BoardCircle[] = [];
+    for (const baseFen of [dossier.fenBefore, dossier.fenAfter]) {
+      try {
+        const c = new Chess(baseFen);
+        const mv = c.move(candidateAnalysis.san);
+        if (mv) {
+          arrows.push({ from: mv.from, to: mv.to, color: "Y" });
+          const firstReplySan = (candidateAnalysis.replyLineText || "")
+            .replace(/\d+\.{1,3}/g, " ")
+            .trim()
+            .split(/\s+/)[0];
+          if (firstReplySan) {
+            try {
+              const rm = c.move(firstReplySan);
+              if (rm && rm.from !== mv.from) {
+                arrows.push({ from: rm.from, to: rm.to, color: "R" });
+              }
+            } catch {}
+          }
+          break;
+        }
+      } catch {}
+    }
+    if (arrows.length > 0) {
+      finalVisuals = { arrows, circles };
+    }
+  }
+
   return {
     reply: res.text,
-    visuals: res.visuals,
+    visuals: finalVisuals,
     toolsUsed: res.toolsUsed,
     factChecked: res.factChecked,
     factCorrected: res.factCorrected,

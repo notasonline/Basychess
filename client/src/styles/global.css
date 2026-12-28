@@ -2722,10 +2722,10 @@ textarea:focus {
   box-shadow: 0 6px 16px rgba(34, 197, 94, 0.35);
 }
 
-/* === 8-Legend Coach Persona Picker Grid === */
+/* === 9-Legend Coach Persona Picker Grid (3x3) === */
 .coach-persona-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 

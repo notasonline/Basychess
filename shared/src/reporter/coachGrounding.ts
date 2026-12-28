@@ -33,6 +33,12 @@ function coordsToSq(f: number, r: number): Square | null {
   return `${FILES[f]}${r + 1}` as Square;
 }
 
+/** Exact mathematical chessboard square color: a1 (0+0=0) is dark, a4 (0+3=3) is light. */
+export function getSquareColor(sq: Square): "light" | "dark" {
+  const { f, r } = sqToCoords(sq);
+  return (f + r) % 2 === 1 ? "light" : "dark";
+}
+
 function pieceWord(type: PieceSymbol, lang: AppLanguage): string {
   if (lang === "en") {
     return { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" }[type];
@@ -408,6 +414,23 @@ export function buildBoardXRay(
   };
   xray.push(`${isEn ? "Kings" : "Reis"}: ${kingStatus("w")} · ${kingStatus("b")}`);
 
+  // 3b. Explicit bishop square-color roster (prevents LLMs from ever calling a4 a "dark-squared" bishop!)
+  const bishops = pieces.filter((p) => p.type === "b");
+  if (bishops.length > 0) {
+    const bishopList = bishops.map((b) => {
+      const sqCol = getSquareColor(b.square);
+      if (isEn) {
+        const side = b.color === "w" ? "white" : "black";
+        const colName = sqCol === "light" ? "light-squared" : "dark-squared";
+        return `${side} ${colName} bishop on ${b.square}`;
+      }
+      const side = b.color === "w" ? "branco" : "preto";
+      const colName = sqCol === "light" ? "casas claras" : "casas escuras";
+      return `bispo ${side} de ${colName} em ${b.square}`;
+    });
+    xray.push(`${isEn ? "Bishops" : "Bispos"}: ${bishopList.join(", ")}`);
+  }
+
   // 4. Open files & passed pawns
   const openFiles: string[] = [];
   for (let f = 0; f < 8; f++) {
@@ -506,6 +529,10 @@ function isGeometricallyValidArrowOnBoard(chess: Chess, from: Square, to: Square
   if (from === to) return false;
   const piece = chess.get(from);
   if (!piece) return false;
+
+  // NEVER allow an arrow pointing onto a square occupied by a piece of the SAME color (e.g. Qd2 -> Ne2)
+  const destPiece = chess.get(to);
+  if (destPiece && destPiece.color === piece.color) return false;
 
   // 1. Exact legal move check (handles castling, en passant, pinned moves, pawn pushes)
   try {
@@ -824,6 +851,8 @@ export function verifyCoachResponseFacts(params: {
   // Build union of all (pieceType, square) pairs that genuinely exist in ANY verified board state
   const seenPieceSquares = new Set<string>();
   const legalSanSet = new Set<string>();
+  const legalCheckSanSet = new Set<string>();
+  const legalMateSanSet = new Set<string>();
   const cleanSan = (s: string) => s.replace(/[+#!?]+$/g, "");
 
   for (const b of boards) {
@@ -832,12 +861,19 @@ export function verifyCoachResponseFacts(params: {
     }
     try {
       for (const m of b.moves({ verbose: true })) {
-        legalSanSet.add(cleanSan(m.san));
+        const norm = cleanSan(m.san);
+        legalSanSet.add(norm);
+        if (m.san.endsWith("+") || m.san.endsWith("#")) legalCheckSanSet.add(norm);
+        if (m.san.endsWith("#")) legalMateSanSet.add(norm);
       }
     } catch {}
   }
   for (const s of extraAllowedSans) {
-    if (s) legalSanSet.add(cleanSan(s));
+    if (!s) continue;
+    const norm = cleanSan(s);
+    legalSanSet.add(norm);
+    if (s.endsWith("+") || s.endsWith("#")) legalCheckSanSet.add(norm);
+    if (s.endsWith("#")) legalMateSanSet.add(norm);
   }
 
   // 1. Check explicit "piece on square" claims in PT and EN
@@ -873,7 +909,58 @@ export function verifyCoachResponseFacts(params: {
     }
   }
 
-  // 2. Check explicit piece-move SANs (e.g. Nf6, Qxh7+, Rxe4, Bg5) — skip ambiguous plain words
+  // 1b. Check mathematical square-color claims for bishops (catches "bispo de casas pretas em a4" when a4 is LIGHT!)
+  const bishopColorPatterns: Array<{ rx: RegExp; colorIdx: number; sqIdx: number }> = [
+    {
+      // PT: "bispo [branco/preto] de/das casas claras/escuras/pretas/brancas em a4"
+      rx: /\bbispo(?:\s+(?:branco|preto|aliado|advers[aá]rio))?\s+(?:de|das)\s+casas\s+(claras|brancas|escuras|pretas|negras)\s+(?:em|de)\s+([a-h][1-8])\b/gi,
+      colorIdx: 1,
+      sqIdx: 2,
+    },
+    {
+      // PT: "bispo [branco/preto] em a4 (de casas escuras)"
+      rx: /\bbispo(?:\s+(?:branco|preto))?\s+(?:em|de)\s+([a-h][1-8])\s*(?:\(|,|\s)*(?:de|das)\s+casas\s+(claras|brancas|escuras|pretas|negras)\b/gi,
+      colorIdx: 2,
+      sqIdx: 1,
+    },
+    {
+      // EN: "dark-squared bishop on a4" / "light squared bishop at e3"
+      rx: /\b(light|white|dark|black)[-\s]squared\s+bishop\s+(?:on|at)\s+([a-h][1-8])\b/gi,
+      colorIdx: 1,
+      sqIdx: 2,
+    },
+    {
+      // EN: "bishop on a4 (dark-squared)"
+      rx: /\bbishop\s+(?:on|at)\s+([a-h][1-8])\s*(?:\(|,|\s)*(?:is\s+(?:a\s+)?)?(light|white|dark|black)[-\s]squared\b/gi,
+      colorIdx: 2,
+      sqIdx: 1,
+    },
+  ];
+  const reportedBishopColor = new Set<string>();
+  for (const pat of bishopColorPatterns) {
+    let bm: RegExpExecArray | null;
+    while ((bm = pat.rx.exec(text)) !== null) {
+      const claimedWord = bm[pat.colorIdx].toLowerCase();
+      const sq = bm[pat.sqIdx].toLowerCase() as Square;
+      const claimedCol: "light" | "dark" =
+        claimedWord === "claras" || claimedWord === "brancas" || claimedWord === "light" || claimedWord === "white"
+          ? "light"
+          : "dark";
+      const actualCol = getSquareColor(sq);
+      if (claimedCol !== actualCol && !reportedBishopColor.has(sq)) {
+        reportedBishopColor.add(sq);
+        const actualLabelPt = actualCol === "light" ? "CASAS CLARAS" : "CASAS ESCURAS";
+        const actualLabelEn = actualCol === "light" ? "LIGHT-squared" : "DARK-squared";
+        errors.push(
+          isEn
+            ? `You called the bishop on ${sq} "${bm[0]}", but ${sq} is mathematically a ${actualLabelEn} square!`
+            : `Você descreveu "${bm[0]}", mas a casa ${sq} é matematicamente de ${actualLabelPt}, não ${claimedWord}!`
+        );
+      }
+    }
+  }
+
+  // 2. Check explicit piece-move SANs (e.g. Nf6, Qxh7+, Rxe4, Bg5) — including STRICT + (check) and # (mate) checks!
   const sanRegex = /(?:^|[\s(`*_—–-])(?:\d+\.{1,3}\s*)?([KQRBN][a-h]?[1-8]?x?[a-h][1-8][+#]?)(?=$|[\s.,;:!?`*_)\]])/g;
   let sm: RegExpExecArray | null;
   const reportedSans = new Set<string>();
@@ -886,6 +973,20 @@ export function verifyCoachResponseFacts(params: {
         isEn
           ? `You cited the move "${rawSan}", which is NOT legal in the verified positions or PV lines.`
           : `Você citou o lance "${rawSan}", que NÃO é legal nas posições ou linhas verificadas.`
+      );
+    } else if (rawSan.endsWith("#") && !legalMateSanSet.has(norm) && !reportedSans.has(`${norm}#`)) {
+      reportedSans.add(`${norm}#`);
+      errors.push(
+        isEn
+          ? `You wrote "${rawSan}" with '#' (checkmate), but ${norm} is NOT checkmate in the verified positions.`
+          : `Você escreveu "${rawSan}" com '#' (xeque-mate), mas ${norm} NÃO é xeque-mate nas posições verificadas.`
+      );
+    } else if (rawSan.endsWith("+") && !legalCheckSanSet.has(norm) && !reportedSans.has(`${norm}+`)) {
+      reportedSans.add(`${norm}+`);
+      errors.push(
+        isEn
+          ? `You wrote "${rawSan}" with '+' (check), but ${norm} does NOT give check in the verified positions (remove the '+').`
+          : `Você escreveu "${rawSan}" com '+' indicando xeque, mas ${norm} NÃO dá xeque nas posições verificadas (remova o '+').`
       );
     }
   }

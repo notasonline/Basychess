@@ -545,10 +545,11 @@ export type CoachPersonaId =
   | "lasker"
   | "capablanca"
   | "fischer"
-  | "karpov"
-  | "kasparov"
-  | "carlsen"
-  | "stockfish";
+  | "alekhine"
+  | "morphy"
+  | "petrosian"
+  | "botvinnik"
+  | "cyberfish";
 
 export interface CoachPersonaInfo {
   id: CoachPersonaId;
