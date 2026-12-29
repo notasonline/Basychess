@@ -18,6 +18,10 @@ Jogadores (Dá para ver os jogadores da base de dados, filtrar, corrigir/mesclar
 Relatório de partidas com engines nativas (stockfish 17 embutido) ou com engines que você baixar ou do seu próprio computador. 
 <img width="1360" height="581" alt="image" src="https://github.com/user-attachments/assets/d34a33b3-cd6f-4599-9206-026763f7c71e" />
 <img width="1358" height="584" alt="image" src="https://github.com/user-attachments/assets/359a176d-0f1a-4ff9-866f-7241ff7f6a29" />
+<img width="1080" height="529" alt="image" src="https://github.com/user-attachments/assets/d5e189cf-a6ec-4774-8a77-76e5eff445b8" />
+<img width="1080" height="495" alt="image" src="https://github.com/user-attachments/assets/76b8ac61-2308-4a0a-bce6-3d8bee6349d3" />
+
+
 
 Árvore de aberturas (de acordo com sua base, lichess mestres, lichess explorer ou livro de sua preferência (bin)
 <img width="1361" height="625" alt="image" src="https://github.com/user-attachments/assets/80183806-9387-4891-881a-745e7a9de29a" />
