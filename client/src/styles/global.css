@@ -2798,3 +2798,40 @@ textarea:focus {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* === Clean Lichess-style Net Material Imbalance Strip (inside player-bar) === */
+.material-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 6px;
+  padding-left: 7px;
+  border-left: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.material-piece-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.material-piece-svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  opacity: 0.88;
+}
+
+.material-piece-group .material-piece-svg + .material-piece-svg {
+  margin-left: -5px;
+}
+
+.material-score {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-primary);
+  opacity: 0.88;
+  margin-left: 1px;
+}

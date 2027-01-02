@@ -1,63 +1,61 @@
-# BasyChess v1.7.2 — Lendas Históricas + CyberFish & Blindagem Extra Anti-Alucinação / Historical Legends + CyberFish & Extra Anti-Hallucination Guards
+# BasyChess v1.8.0 — Biblioteca de Estudos com Pastas Coloridas, Contagem de Material, Títulos em Lote e Controle do Mouse / Colorful Study Folders, Board Material Counter, Bulk Player Titles & Mouse Wheel Toggle
 
 ---
 
 ## 🇧🇷 Português
 
-Esta atualização traz **4 novos professores históricos clássicos** (mais o **CyberFish**) e reforça ainda mais as camadas anti-alucinação e de setas táticas do Professor IA.
+Atualização guiada diretamente pelo feedback da comunidade, trazendo organização profissional na biblioteca de estudos, contagem limpa de material no tabuleiro, edição de títulos de jogadores no motor C++20 e maior controle de navegação.
 
-### ♟️ Novo Elenco de 9 Professores (Lendas Históricas + CyberFish)
-Para manter um catálogo 100% clássico, cultural e livre de uso de imagem de jogadores vivos ou marcas de terceiros, atualizamos o seletor de professores para um grid **3×3** com **9 personalidades**:
-- **Novos retratos exclusivos no estilo BasyChess:**
-  - **Alexander Alekhine** (*O Mestre do Ataque Dinâmico*)
-  - **Paul Morphy** (*O Orgulho e a Tristeza do Xadrez*)
-  - **Tigran Petrosian** (*Tigran de Ferro — Mestre da Profilaxia*)
-  - **Mikhail Botvinnik** (*O Patriarca Científico*)
-- **CyberFish** (*Motor Analítico 3600+ Elo* — novo nome e identidade própria para o modo puramente técnico).
-- **Lendas mantidas:** **Mikhail Tal**, **Emanuel Lasker**, **José Raúl Capablanca** e **Bobby Fischer**.
-- Migração automática e transparente para quem utilizava algum dos professores anteriores.
+### 📚 Biblioteca de Estudos Completa (Pastas Coloridas, Renomeação e Reordenação)
+- **Pastas expansíveis em árvore vertical:** crie pastas clicando em **+ Nova Pasta** através de uma caixa de diálogo dedicada para escolher **nome** e **cor** (8 cores com prévia ao vivo). Clique em qualquer pasta para expandir ou recolher seus estudos.
+- **Reordenação completa de pastas e estudos:** reordene tanto as pastas quanto os estudos arrastando pela alça (*drag-and-drop*) ou usando os botões `↑` / `↓`. Você também pode arrastar qualquer estudo diretamente para cima de uma pasta para movê-lo (ou para *Sem pasta*).
+- **Editar títulos depois de importar:** renomeie o título e a descrição de qualquer estudo já importado (incluindo estudos do Lichess) e **renomeie individualmente cada capítulo** dentro do estudo (com sincronização imediata na barra de capítulos da aba Análise).
+- **Exclusão segura e busca rápida:** excluir uma pasta nunca apaga os estudos dentro dela (eles voltam para *Sem pasta*), e a barra de busca expande automaticamente as pastas com resultados.
 
-### 🛡️ 3 Novas Blindagens no Motor Anti-Alucinação e nas Setas
-- **Cor matemática das casas dos bispos (Camadas 2 e 4):**
-  - O Raio-X agora informa explicitamente a cor real das casas de cada bispo (ex.: *bispo branco de casas claras em `a4`*, *casas escuras em `e3`*).
-  - O Verificador Factual (Camada 4) valida matematicamente `(coluna + fileira) % 2` e corrige silenciosamente qualquer inversão de cor de casa dita pela IA.
-- **Validação estrita de xeque (`+`) e mate (`#`) (Camada 4):**
-  - Se a IA escrever `+` ou `#` em um lance que não dá xeque/mate real (por exemplo, quando há uma peça bloqueando a diagonal), a Camada 4 detecta o xeque fantasma e aciona a autocorreção antes de exibir a resposta.
-- **Setas mais limpas no tabuleiro e no Chat:**
-  - Bloqueio matemático de setas apontando sobre peças da própria cor (ex.: `Qd2→Ne2`).
-  - Ao perguntar sobre um lance alternativo no Chat (*"Por que não Bxc6?"*), caso a IA não emita setas válidas, o motor desenha automaticamente as setas exatas do lance candidato e da refutação adversária via `chess.js`.
+### ♟️ Contagem de Material no Tabuleiro (Estilo Lichess — Diferença Líquida)
+- Exibe de forma limpa e discreta apenas a **diferença líquida de peças** (silhuetas SVG compactas) + saldo **`+N`** diretamente na barra de cada jogador — sem criar barras extras nem reduzir o tamanho do tabuleiro.
+- Funciona automaticamente em todos os modos (**Análise, Jogar contra Engine, Relatório, Estudos e Modo Foco**) e acompanha a rotação do tabuleiro.
+- Pode ser ativada ou desativada em **Design → Preferências do Tabuleiro**.
+
+### 🏆 Editar Jogadores Atribuindo Títulos na Base C++20 (`.bc4`)
+- O modal **Editar / Padronizar Jogador** agora permite atribuir, alterar ou remover títulos (`GM`, `IM`, `FM`, `CM`, `NM`, `WGM`, `WIM`, `WFM`, `WCM` ou *Sem título*) em **todas as partidas** de um jogador diretamente no motor nativo C++20 (`index.bc4` + tags PGN), inclusive mantendo o mesmo nome.
+- Os títulos atualizados passam a refletir imediatamente na Base de Dados, nos Filtros BasyChess (`Só GM`, `GM/IM`), na aba Jogadores e nas barras do tabuleiro.
+
+### 🖱️ Rolagem com a Rodinha do Mouse Opcional no Tabuleiro
+- Nova opção **“Passar Lances com a Rodinha do Mouse”** (ativada por padrão), configurável tanto em **Design** quanto diretamente no modal de **Atalhos** — ideal para quem usa touchpad sensível ou prefere navegar apenas pelo teclado.
+
+### 🌐 Página Web Oficial Atualizada
+- Site oficial em `https://notasonline.github.io/Basychess/` atualizado com as descrições das novas funcionalidades e uma nova seção bilíngue de **Histórico de Versões (Changelog)**.
 
 ---
 
 ## 🇺🇸 English
 
-This release introduces **4 classic historical chess legends** (plus **CyberFish**) and hardens the AI Coach's anti-hallucination engine and tactical board arrows.
+Community-driven update introducing full Study Library organization with colorful collapsible folders, Lichess-style net material counting on the board, bulk player title editing in the C++20 database core, and configurable mouse-wheel navigation.
 
-### ♟️ New 9-Coach Roster (Historical Legends + CyberFish)
-To keep the coach lineup 100% classic and free of living-player likeness or third-party brand concerns, the Coach Picker has been updated to a clean **3×3** grid featuring **9 personalities**:
-- **4 new custom BasyChess-style portraits:**
-  - **Alexander Alekhine** (*Master of Dynamic Attack*)
-  - **Paul Morphy** (*The Pride and Sorrow of Chess*)
-  - **Tigran Petrosian** (*Iron Tigran — Master of Prophylaxis*)
-  - **Mikhail Botvinnik** (*The Scientific Patriarch*)
-- **CyberFish** (*3600+ Elo Analytical Engine* — clean custom identity for pure technical engine mode).
-- **Continuing legends:** **Mikhail Tal**, **Emanuel Lasker**, **José Raúl Capablanca**, and **Bobby Fischer**.
-- Seamless automatic migration for existing user preferences.
+### 📚 Complete Studies Library (Colorful Folders, Renaming & Reordering)
+- **Vertical expandable folder tree:** create custom folders via a clean dialog choosing both **name** and **color** (8 curated colors with live preview). Click any folder row to expand or collapse its studies.
+- **Full folder & study reordering:** reorder both folders and studies via drag-and-drop handles or `↑` / `↓` buttons, and drag any study directly onto a folder to move it (or onto *Unfiled*).
+- **Post-import editing:** edit the title and description of any imported study (including Lichess studies) and **rename individual chapters** inside any study (instantly synced with the Analysis tab's chapter bar).
+- **Safe deletion & quick search:** deleting a folder never deletes its studies (they safely move back to *Unfiled*), and searching automatically expands matching folders.
 
-### 🛡️ 3 New Anti-Hallucination & Board Arrow Guards
-- **Mathematical bishop square-color grounding (Layers 2 and 4):**
-  - The Board X-Ray now explicitly states each bishop's exact square color (e.g., *white light-squared bishop on `a4`*, *dark-squared on `e3`*).
-  - The Layer 4 Fact-Checker validates bishop square-color claims mathematically via `(file + rank) % 2` and silently self-corrects any mismatch.
-- **Strict check (`+`) and checkmate (`#`) validation (Layer 4):**
-  - Catches phantom checks/mates (e.g., writing `Bxc6+` when a piece blocks the diagonal) and triggers automatic self-correction before displaying the reply.
-- **Cleaner board & chat candidate arrows:**
-  - Blocks geometrically invalid arrows targeting squares occupied by friendly pieces (e.g., `Qd2→Ne2`).
-  - When asking about an alternative move in Coach Chat (e.g., *"Why not Bxc6?"*), automatically falls back to exact `chess.js` arrows for the candidate move and opponent's reply if the LLM omits valid arrows.
+### ♟️ Clean Net Material Counter on the Board (Lichess Style)
+- Shows only the **net piece surplus** (crisp compact SVG silhouettes) plus the **`+N`** advantage directly inside each player bar — zero extra vertical clutter across **Analysis, Play vs Engine, Game Reports, Studies, and Focus Mode**.
+- Automatically flips with the board and can be toggled anytime in **Design → Board Preferences**.
+
+### 🏆 Bulk Player Title Assignment in the C++20 Core (`.bc4`)
+- The **Edit / Normalize Player** modal now lets you assign, update, or clear player titles (`GM`, `IM`, `FM`, `CM`, `NM`, `WGM`, `WIM`, `WFM`, `WCM`, or *No title*) across **all matching games** in milliseconds inside the native C++20 engine (`index.bc4` + PGN headers) — even while keeping the player's name unchanged.
+
+### 🖱️ Optional Mouse-Wheel Board Navigation
+- Added a **“Scroll Mouse Wheel on Board to Step Moves”** toggle (enabled by default) available in both **Design Preferences** and the **Shortcuts** modal.
+
+### 🌐 Updated Official Website
+- Updated `https://notasonline.github.io/Basychess/` with the new features and a new bilingual **Release Changelog** section.
 
 ---
 
 ### 📦 Downloads
-- **Windows Installer:** `BasyChess-Setup-1.7.2.exe`
-- **Windows Portable:** `BasyChess-1.7.2-Portable.exe`
-- **Linux AppImage:** `BasyChess-1.7.2-Linux.AppImage`
-- **Linux Debian/Ubuntu:** `BasyChess-1.7.2-Linux.deb`
+- **Windows Installer:** `BasyChess-Setup-1.8.0.exe`
+- **Windows Portable:** `BasyChess-1.8.0-Portable.exe`
+- **Linux AppImage:** `BasyChess-1.8.0-Linux.AppImage`
+- **Linux Debian/Ubuntu:** `BasyChess-1.8.0-Linux.deb`

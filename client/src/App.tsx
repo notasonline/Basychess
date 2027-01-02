@@ -102,6 +102,7 @@ import { liveMoveClassifierEngine, wasmEngine } from "./services/wasmEngine";
 import { playErrorSound, playMoveSound, playSuccessChime } from "./services/sound";
 import { EvalBar } from "./components/Board/EvalBar";
 import { ChessBoard } from "./components/Board/ChessBoard";
+import { MaterialStrip, computeMaterialImbalance } from "./components/Board/MaterialStrip";
 import {
   PositionSetupBar,
   SetupTool,
@@ -3379,6 +3380,11 @@ export const App: React.FC = () => {
     [activeTab.setupMode, currentNode.circles, activeTab.draftCircles, trainerGuideCircles, activeCoachVisuals.circles]
   );
 
+  const material = useMemo(
+    () => computeMaterialImbalance(activeBoardFen),
+    [activeBoardFen]
+  );
+
   const topIsWhite = activeTab.flipped;
   const localizeDefaultSide = (name?: string) => {
     if (!isEn) return name;
@@ -3392,6 +3398,8 @@ export const App: React.FC = () => {
     title: topIsWhite ? activeTab.headers.WhiteTitle : activeTab.headers.BlackTitle,
     acc: topIsWhite ? activeTab.report?.whiteAccuracy : activeTab.report?.blackAccuracy,
     color: topIsWhite ? "#f8fafc" : "#1e293b",
+    materialPieces: topIsWhite ? material.whitePieces : material.blackPieces,
+    materialAdvantage: topIsWhite ? material.whiteAdvantage : material.blackAdvantage,
   };
   const bottomPlayer = {
     name: localizeDefaultSide(topIsWhite ? activeTab.headers.Black : activeTab.headers.White),
@@ -3399,6 +3407,8 @@ export const App: React.FC = () => {
     title: topIsWhite ? activeTab.headers.BlackTitle : activeTab.headers.WhiteTitle,
     acc: topIsWhite ? activeTab.report?.blackAccuracy : activeTab.report?.whiteAccuracy,
     color: topIsWhite ? "#1e293b" : "#f8fafc",
+    materialPieces: topIsWhite ? material.blackPieces : material.whitePieces,
+    materialAdvantage: topIsWhite ? material.blackAdvantage : material.whiteAdvantage,
   };
 
   const openStudyChapter = useCallback(
@@ -4460,6 +4470,12 @@ export const App: React.FC = () => {
                 {topPlayer.title && <span className={`title-badge ${topPlayer.title}`}>{topPlayer.title}</span>}
                 <strong>{topPlayer.name || "?"}</strong>
                 {topPlayer.elo && <span className="elo-pill">({topPlayer.elo})</span>}
+                {settings.showMaterialCount !== false && (
+                  <MaterialStrip
+                    pieces={topPlayer.materialPieces}
+                    advantage={topPlayer.materialAdvantage}
+                  />
+                )}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 {topPlayer.acc !== undefined && (
@@ -4482,10 +4498,11 @@ export const App: React.FC = () => {
             </div>
           )}
 
-          {/* Eval Bar + Interactive Chessboard (Mouse Wheel steps moves!) */}
+          {/* Eval Bar + Interactive Chessboard (Optional Mouse Wheel steps moves!) */}
           <div
             className="board-stage"
             onWheel={(e) => {
+              if (settings.enableBoardWheelNavigation === false) return;
               if (activeTab.setupMode || (trainerSession && !trainerSession.completed)) return;
               const now = Date.now();
               if (now - lastWheelRef.current < 55) return;
@@ -4552,6 +4569,12 @@ export const App: React.FC = () => {
                     {bottomPlayer.title && <span className={`title-badge ${bottomPlayer.title}`}>{bottomPlayer.title}</span>}
                     <strong>{bottomPlayer.name || "?"}</strong>
                     {bottomPlayer.elo && <span className="elo-pill">({bottomPlayer.elo})</span>}
+                    {settings.showMaterialCount !== false && (
+                      <MaterialStrip
+                        pieces={bottomPlayer.materialPieces}
+                        advantage={bottomPlayer.materialAdvantage}
+                      />
+                    )}
                   </>
                 )}
               </div>
@@ -5375,13 +5398,25 @@ export const App: React.FC = () => {
                         prev.map((tab) => {
                           let changed = false;
                           const nextHeaders = { ...tab.headers };
-                          if (oldSet.has(nextHeaders.White)) {
-                            nextHeaders.White = res.newName;
-                            changed = true;
+                          if (oldSet.has(nextHeaders.White) || nextHeaders.White === res.newName) {
+                            if (oldSet.has(nextHeaders.White)) {
+                              nextHeaders.White = res.newName;
+                              changed = true;
+                            }
+                            if (res.newTitle !== undefined) {
+                              nextHeaders.WhiteTitle = res.newTitle || undefined;
+                              changed = true;
+                            }
                           }
-                          if (oldSet.has(nextHeaders.Black)) {
-                            nextHeaders.Black = res.newName;
-                            changed = true;
+                          if (oldSet.has(nextHeaders.Black) || nextHeaders.Black === res.newName) {
+                            if (oldSet.has(nextHeaders.Black)) {
+                              nextHeaders.Black = res.newName;
+                              changed = true;
+                            }
+                            if (res.newTitle !== undefined) {
+                              nextHeaders.BlackTitle = res.newTitle || undefined;
+                              changed = true;
+                            }
                           }
                           return changed ? { ...tab, headers: nextHeaders } : tab;
                         })
@@ -5398,6 +5433,13 @@ export const App: React.FC = () => {
                     onOpenChapter={(study, chapter, switchToNotation = true) =>
                       openStudyChapter(study, chapter, switchToNotation)
                     }
+                    onStudyUpdated={(updatedStudy) => {
+                      setActiveStudySession((prev) =>
+                        prev && prev.study.id === updatedStudy.id
+                          ? { ...prev, study: updatedStudy }
+                          : prev
+                      );
+                    }}
                     onNotify={notify}
                   />
                 )}
@@ -5588,6 +5630,10 @@ export const App: React.FC = () => {
       {showShortcutsModal && (
         <ShortcutsModal
           shortcuts={settings.shortcuts}
+          enableBoardWheelNavigation={settings.enableBoardWheelNavigation !== false}
+          onToggleBoardWheelNavigation={(enabled) =>
+            void updateSettings({ enableBoardWheelNavigation: enabled })
+          }
           onSave={(nextShortcuts) => {
             updateSettings({ shortcuts: nextShortcuts });
             notify("Atalhos de teclado salvos!");

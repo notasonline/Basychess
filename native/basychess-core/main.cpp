@@ -326,7 +326,9 @@ int main(int argc, char** argv) {
                 resp["data"] = engine.renamePlayers(
                     req.getString("databaseId", "__all__"),
                     oldNames,
-                    req.getString("newName")
+                    req.getString("newName"),
+                    req.getString("titleMode", "keep"),
+                    req.getString("newTitle", "")
                 );
             } else if (cmd == "find_duplicate_players") {
                 resp["data"] = engine.findDuplicatePlayers(

@@ -15,6 +15,8 @@ import { useI18n } from "../../i18n";
 
 interface ShortcutsModalProps {
   shortcuts?: Partial<KeyboardShortcuts>;
+  enableBoardWheelNavigation?: boolean;
+  onToggleBoardWheelNavigation?: (enabled: boolean) => void;
   onSave: (next: KeyboardShortcuts) => void;
   onClose: () => void;
 }
@@ -27,6 +29,8 @@ const GROUPS: Array<{ key: "Navegação e Tabuleiro" | "Anotação e Edição" |
 
 export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
   shortcuts,
+  enableBoardWheelNavigation = true,
+  onToggleBoardWheelNavigation,
   onSave,
   onClose,
 }) => {
@@ -212,7 +216,23 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
               {tr("Atalhos Contextuais (Fixos)", "Contextual Shortcuts (Fixed)")}
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, fontSize: 11.5, color: "var(--text-secondary)" }}>
-              <div><strong>{tr("Roda do mouse", "Mouse wheel")}</strong> — {tr("Avançar / voltar lances no tabuleiro", "Step forward / back on board")}</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <strong>{tr("Roda do mouse", "Mouse wheel")}</strong> — {tr("Avançar / voltar lances no tabuleiro", "Step forward / back on board")}
+                {onToggleBoardWheelNavigation && (
+                  <label
+                    className={`pill-tag ${enableBoardWheelNavigation ? "active" : ""}`}
+                    style={{ fontSize: 10.5, padding: "1px 7px", cursor: "pointer" }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={enableBoardWheelNavigation}
+                      onChange={(e) => onToggleBoardWheelNavigation(e.target.checked)}
+                      style={{ display: "none" }}
+                    />
+                    {enableBoardWheelNavigation ? tr("Ativado", "On") : tr("Desativado", "Off")}
+                  </label>
+                )}
+              </div>
               <div><strong>{tr("Botão direito (tabuleiro)", "Right-click (board)")}</strong> — {tr("Desenhar seta ou círculo", "Draw arrow or circle")}</div>
               <div><strong>↑ / ↓ / Enter / 1–9</strong> — {tr("Escolher variante no seletor", "Pick variation in chooser")}</div>
               <div><strong>Ctrl + Enter</strong> — {tr("Manter comentário na caixa rápida", "Save comment in quick dialog")}</div>

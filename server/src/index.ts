@@ -785,17 +785,20 @@ export async function startBasychessServer(
 
   app.post("/api/players/rename", async (req, res) => {
     try {
-      const { databaseId = "__all__", oldNames, newName } = req.body || {};
+      const { databaseId = "__all__", oldNames, newName, titleMode = "keep", newTitle = "" } = req.body || {};
       if (!Array.isArray(oldNames) || oldNames.length === 0) {
         return res.status(400).json({ error: "Informe pelo menos um nome de jogador para atualizar." });
       }
       if (!newName || !String(newName).trim()) {
         return res.status(400).json({ error: "Informe o novo nome padronizado." });
       }
+      const safeTitleMode = titleMode === "set" || titleMode === "clear" ? titleMode : "keep";
       const result = await cppCore.renamePlayers(
         String(databaseId),
         oldNames.map((s: any) => String(s)),
-        String(newName).trim()
+        String(newName).trim(),
+        safeTitleMode,
+        String(newTitle || "").trim()
       );
       res.json(result);
     } catch (err: any) {
@@ -847,11 +850,62 @@ export async function startBasychessServer(
 
   // === Dedicated Studies & PGN Books ===
 
+  app.get("/api/study-folders", (_req, res) => {
+    try {
+      res.json(studyStore.listFolders());
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/study-folders", (req, res) => {
+    try {
+      const { name, color } = req.body || {};
+      const created = studyStore.createFolder(String(name || ""), typeof color === "string" ? color : undefined);
+      res.status(201).json(created);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.put("/api/study-folders/reorder", (req, res) => {
+    try {
+      const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds.map(String) : [];
+      res.json(studyStore.reorderFolders(orderedIds));
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.patch("/api/study-folders/:id", (req, res) => {
+    try {
+      const updated = studyStore.updateFolder(String(req.params.id || ""), req.body || {});
+      if (!updated) return res.status(404).json({ error: "Pasta não encontrada." });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete("/api/study-folders/:id", (req, res) => {
+    const ok = studyStore.deleteFolder(String(req.params.id || ""));
+    res.json({ ok });
+  });
+
   app.get("/api/studies", (_req, res) => {
     try {
       res.json(studyStore.listStudies());
     } catch (err: any) {
       res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.put("/api/studies/reorder", (req, res) => {
+    try {
+      const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds.map(String) : [];
+      res.json(studyStore.reorderStudies(orderedIds));
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
     }
   });
 
@@ -861,15 +915,26 @@ export async function startBasychessServer(
     res.json(study);
   });
 
+  app.patch("/api/studies/:id", (req, res) => {
+    try {
+      const updated = studyStore.updateStudy(String(req.params.id || ""), req.body || {});
+      if (!updated) return res.status(404).json({ error: "Estudo não encontrado." });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
   app.post("/api/studies/import-pgn", (req, res) => {
     try {
-      const { name, pgn, description } = req.body || {};
+      const { name, pgn, description, folderId } = req.body || {};
       if (!pgn || !String(pgn).trim()) {
         return res.status(400).json({ error: "Envie um texto ou arquivo PGN válido." });
       }
       const created = studyStore.createFromPgn(String(name || "Novo Estudo"), String(pgn), {
         description: String(description || ""),
         source: "pgn",
+        folderId: folderId ?? null,
       });
       res.status(201).json(created);
     } catch (err: any) {
@@ -879,7 +944,7 @@ export async function startBasychessServer(
 
   app.post("/api/studies/import-lichess", async (req, res) => {
     try {
-      const { urlOrId, name } = req.body || {};
+      const { urlOrId, name, folderId } = req.body || {};
       if (!urlOrId || !String(urlOrId).trim()) {
         return res.status(400).json({ error: "Informe a URL ou ID do estudo do Lichess." });
       }
@@ -891,6 +956,7 @@ export async function startBasychessServer(
           description: `Importado de ${fetched.sourceUrl}`,
           source: "lichess",
           sourceUrl: fetched.sourceUrl,
+          folderId: folderId ?? null,
         }
       );
       res.status(201).json(created);

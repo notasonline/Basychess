@@ -18,6 +18,7 @@ import type {
   PlayerProfile,
   PlayerRenameResult,
   PlayerSummary,
+  PlayerTitleMode,
   PublicCatalogBroadcast,
   PublicCatalogResponse,
   PublicDownloadJobStatus,
@@ -27,6 +28,7 @@ import type {
   RepertoirePositionProgress,
   StudyBookDetail,
   StudyBookSummary,
+  StudyFolder,
   TablebaseResponse,
 } from "@basychess/shared";
 
@@ -257,11 +259,17 @@ export const api = {
     if (q) qs.set("q", q);
     return req<PlayerDuplicateGroup[]>(`/api/players/duplicates?${qs.toString()}`);
   },
-  renamePlayers: (databaseId: string, oldNames: string[], newName: string) =>
+  renamePlayers: (
+    databaseId: string,
+    oldNames: string[],
+    newName: string,
+    titleMode: PlayerTitleMode = "keep",
+    newTitle = ""
+  ) =>
     req<PlayerRenameResult>("/api/players/rename", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ databaseId, oldNames, newName }),
+      body: JSON.stringify({ databaseId, oldNames, newName, titleMode, newTitle }),
     }),
 
   // Syzygy 7-piece Tablebase
@@ -377,20 +385,53 @@ export const api = {
       method: "POST",
     }),
 
-  // Dedicated Studies & PGN Books
+  // Dedicated Studies & PGN Books + Folders
+  listStudyFolders: () => req<StudyFolder[]>("/api/study-folders"),
+  createStudyFolder: (name: string, color?: string) =>
+    req<StudyFolder>("/api/study-folders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, color }),
+    }),
+  updateStudyFolder: (id: string, patch: { name?: string; color?: string }) =>
+    req<StudyFolder>(`/api/study-folders/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    }),
+  deleteStudyFolder: (id: string) =>
+    req<{ ok: boolean }>(`/api/study-folders/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  reorderStudyFolders: (orderedIds: string[]) =>
+    req<StudyFolder[]>("/api/study-folders/reorder", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderedIds }),
+    }),
   listStudies: () => req<StudyBookSummary[]>("/api/studies"),
   getStudy: (id: string) => req<StudyBookDetail>(`/api/studies/${encodeURIComponent(id)}`),
-  importStudyPgn: (name: string, pgn: string, description = "") =>
+  updateStudy: (id: string, patch: { name?: string; description?: string; folderId?: string | null }) =>
+    req<StudyBookDetail>(`/api/studies/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    }),
+  reorderStudies: (orderedIds: string[]) =>
+    req<StudyBookSummary[]>("/api/studies/reorder", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderedIds }),
+    }),
+  importStudyPgn: (name: string, pgn: string, description = "", folderId?: string | null) =>
     req<StudyBookDetail>("/api/studies/import-pgn", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, pgn, description }),
+      body: JSON.stringify({ name, pgn, description, folderId: folderId ?? null }),
     }),
-  importLichessStudy: (urlOrId: string, name?: string) =>
+  importLichessStudy: (urlOrId: string, name?: string, folderId?: string | null) =>
     req<StudyBookDetail>("/api/studies/import-lichess", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ urlOrId, name }),
+      body: JSON.stringify({ urlOrId, name, folderId: folderId ?? null }),
     }),
   updateStudyChapter: (
     studyId: string,

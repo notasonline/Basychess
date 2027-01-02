@@ -31,6 +31,7 @@
         <a href="#showcase" data-i18n="nav.showcase">Capturas</a>
         <a href="#coach" data-i18n="nav.coach">Professor IA</a>
         <a href="#features" data-i18n="nav.features">Recursos</a>
+        <a href="#changelog" data-i18n="nav.changelog">Novidades</a>
         <a href="#download" data-i18n="nav.download">Download</a>
       </nav>
 
@@ -423,25 +424,25 @@
 
           <article class="feature-card">
             <div class="feature-icon">👤</div>
-            <h3 data-i18n="feat.dossierTitle">Dossiê Didático de Jogadores</h3>
+            <h3 data-i18n="feat.dossierTitle">Dossiê e Edição de Jogadores com Títulos</h3>
             <p data-i18n="feat.dossierDesc">
-              Analise o repertório de qualquer adversário ou grande mestre de Brancas e de Pretas, com estatísticas claras por abertura, desempenho, partidas recentes e preparação direcionada.
+              Analise o repertório de qualquer jogador de Brancas e Pretas, padronize grafias duplicadas e atribua ou edite títulos (GM, IM, FM, CM, NM, WGM/WIM/WFM/WCM) em lote diretamente no motor C++20.
             </p>
           </article>
 
           <article class="feature-card">
             <div class="feature-icon">📝</div>
-            <h3 data-i18n="feat.notationTitle">Notação Profissional e Anotações</h3>
+            <h3 data-i18n="feat.notationTitle">Notação Profissional e Contagem de Material</h3>
             <p data-i18n="feat.notationDesc">
-              Variantes aninhadas indentadas, seletor interativo ao navegar bifurcações, comentários rápidos via atalho (c), símbolos NAG, setas e círculos no tabuleiro, Ctrl+Z/Ctrl+Y e Ctrl+C/Ctrl+V de PGN.
+              Variantes aninhadas indentadas, seletor interativo em bifurcações, contagem limpa de material (diferença líquida + saldo no tabuleiro), comentários rápidos (c), NAGs, setas, Ctrl+Z e Ctrl+C/Ctrl+V de PGN.
             </p>
           </article>
 
           <article class="feature-card">
             <div class="feature-icon">📚</div>
-            <h3 data-i18n="feat.studiesTitle">Módulo de Estudos e Livros PGN</h3>
+            <h3 data-i18n="feat.studiesTitle">Estudos, Pastas e Livros PGN</h3>
             <p data-i18n="feat.studiesDesc">
-              Importe livros em PGN ou estudos do Lichess, marque capítulos concluídos, troque de capítulo sem sair da aba Análise e ajuste o tamanho da fonte dos comentários (A- / A+).
+              Importe livros em PGN ou estudos do Lichess, organize tudo em pastas personalizadas, edite títulos de estudos e capítulos, reordene arrastando ou com botões, troque capítulos na Análise e ajuste a fonte (A- / A+).
             </p>
           </article>
 
@@ -473,7 +474,7 @@
             <div class="feature-icon">🎨</div>
             <h3 data-i18n="feat.uiTitle">Modo Foco e Interface Personalizável</h3>
             <p data-i18n="feat.uiDesc">
-              Modo Foco com tabuleiro ampliado, múltiplas abas simultâneas, blocos arrastáveis na análise, temas claro e escuro, diversos tabuleiros e peças, efeitos sonoros e atalhos de teclado 100% configuráveis.
+              Modo Foco com tabuleiro ampliado, múltiplas abas, blocos arrastáveis na análise, temas claro/escuro, contagem de material opcional, rolagem de lances pela rodinha do mouse ativável/desativável, sons e atalhos configuráveis.
             </p>
           </article>
 
@@ -485,6 +486,21 @@
             </p>
           </article>
         </div>
+      </div>
+    </section>
+
+    <!-- Release Changelog Section -->
+    <section id="changelog" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow" data-i18n="changelog.eyebrow">HISTÓRICO DE ATUALIZAÇÕES</span>
+          <h2 class="section-title" data-i18n="changelog.title">Novidades de cada versão</h2>
+          <p class="section-subtitle" data-i18n="changelog.subtitle">
+            O BasyChess evolui constantemente com feedback real de jogadores e treinadores. Acompanhe o que há de novo em cada lançamento.
+          </p>
+        </div>
+
+        <div id="changelog-list" class="changelog-list"></div>
       </div>
     </section>
 

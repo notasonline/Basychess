@@ -10,7 +10,7 @@ import {
   Wand2,
   X,
 } from "lucide-react";
-import type { PlayerDuplicateGroup, PlayerRenameResult } from "@basychess/shared";
+import type { PlayerDuplicateGroup, PlayerRenameResult, PlayerTitleMode } from "@basychess/shared";
 import { api } from "../../services/api";
 import { useI18n } from "../../i18n";
 
@@ -74,6 +74,7 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
     const sorted = [...initialSelected].sort((a, b) => (b.games || 0) - (a.games || 0));
     return sorted[0]?.name || "";
   });
+  const [titleChoice, setTitleChoice] = useState<string>("__keep__");
   const [addSearch, setAddSearch] = useState("");
   const [addSuggestions, setAddSuggestions] = useState<SelectedPlayerSeed[]>([]);
   const [busyManual, setBusyManual] = useState(false);
@@ -147,20 +148,38 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
     const cleaned = newName.trim();
     if (!cleaned || sourceItems.length === 0) return;
     const oldNames = sourceItems.map((s) => s.name);
-    if (oldNames.length === 1 && oldNames[0] === cleaned) {
-      onNotify("O novo nome é idêntico ao nome atual.");
+    const titleMode: PlayerTitleMode =
+      titleChoice === "__keep__" ? "keep" : titleChoice === "__clear__" ? "clear" : "set";
+    const newTitle = titleMode === "set" ? titleChoice : "";
+
+    if (oldNames.length === 1 && oldNames[0] === cleaned && titleMode === "keep") {
+      onNotify(
+        tr(
+          "Altere o nome ou escolha um título para atualizar o jogador.",
+          "Change the name or select a title to update the player."
+        )
+      );
       return;
     }
     setBusyManual(true);
     try {
-      const res = await api.renamePlayers(databaseId, oldNames, cleaned);
+      const res = await api.renamePlayers(databaseId, oldNames, cleaned, titleMode, newTitle);
       onRenamed(oldNames, res);
+      const titleSuffix =
+        titleMode === "set"
+          ? ` [${newTitle}]`
+          : titleMode === "clear"
+            ? tr(" (título removido)", " (title cleared)")
+            : "";
       onNotify(
-        `Nomes padronizados para "${res.newName}" (${res.updatedGames.toLocaleString("pt-BR")} partida(s) atualizada(s))!`
+        tr(
+          `Jogador atualizado para "${res.newName}"${titleSuffix} (${res.updatedGames.toLocaleString("pt-BR")} partida(s) atualizada(s))!`,
+          `Player updated to "${res.newName}"${titleSuffix} (${res.updatedGames.toLocaleString("en-US")} game(s) updated)!`
+        )
       );
       onClose();
     } catch (err: any) {
-      onNotify(`Erro ao renomear jogador: ${err.message}`);
+      onNotify(`${tr("Erro ao atualizar jogador", "Error updating player")}: ${err.message}`);
     } finally {
       setBusyManual(false);
     }
@@ -409,10 +428,46 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                   </div>
                 )}
 
+                {/* Player Title Assignment (GM / IM / FM / CM / NM / WGM / WIM / WFM / WCM) */}
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 4 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
+                    {tr("3. TÍTULO DO JOGADOR (OPCIONAL — APLICA EM TODAS AS PARTIDAS)", "3. PLAYER TITLE (OPTIONAL — APPLIES ACROSS ALL GAMES)")}
+                  </span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+                    {[
+                      { value: "__keep__", label: tr("Manter atual", "Keep current") },
+                      { value: "__clear__", label: tr("Sem título", "No title") },
+                      { value: "GM", label: "GM" },
+                      { value: "IM", label: "IM" },
+                      { value: "FM", label: "FM" },
+                      { value: "CM", label: "CM" },
+                      { value: "NM", label: "NM" },
+                      { value: "WGM", label: "WGM" },
+                      { value: "WIM", label: "WIM" },
+                      { value: "WFM", label: "WFM" },
+                      { value: "WCM", label: "WCM" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`pill-tag ${titleChoice === opt.value ? "active" : ""}`}
+                        style={{
+                          fontSize: 11,
+                          padding: "3px 8px",
+                          fontWeight: opt.value.startsWith("__") ? 600 : 800,
+                        }}
+                        onClick={() => setTitleChoice(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div style={{ fontSize: 11.5, color: "var(--text-muted)", lineHeight: 1.45 }}>
                   {tr(
-                    "Todas as partidas de Brancas e Pretas com os nomes listados acima serão atualizadas instantaneamente no motor C++20 (names.bc4 + index.bc4). Se o novo nome já existir na base, as estatísticas serão unificadas automaticamente.",
-                    "All White and Black games matching the names above will be updated instantly in the C++20 core (names.bc4 + index.bc4). If the target name already exists, stats are merged automatically."
+                    "Todas as partidas de Brancas e Pretas com os nomes listados acima serão atualizadas instantaneamente no motor C++20 (names.bc4 + index.bc4), incluindo o título escolhido. Você pode atribuir/alterar o título mesmo mantendo o nome igual.",
+                    "All White and Black games matching the names above will be updated instantly in the C++20 core (names.bc4 + index.bc4), including the selected title. You can assign or change a title even while keeping the same name."
                   )}
                 </div>
               </div>
@@ -428,8 +483,8 @@ export const PlayerNormalizeModal: React.FC<PlayerNormalizeModalProps> = ({
                 >
                   {busyManual ? <Loader2 size={14} className="spin" /> : <Check size={14} />}
                   {sourceItems.length > 1
-                    ? tr("Mesclar e Padronizar", "Merge & Normalize")
-                    : tr("Atualizar Nome na Base", "Update Name in DB")}
+                    ? tr("Mesclar e Atualizar", "Merge and Update")
+                    : tr("Atualizar Jogador na Base", "Update Player in DB")}
                 </button>
               </div>
             </>

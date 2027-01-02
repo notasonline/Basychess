@@ -6,10 +6,12 @@ import {
   type StudyBookDetail,
   type StudyBookSummary,
   type StudyChapter,
+  type StudyFolder,
 } from "@basychess/shared";
 
 interface StudyStoreFile {
   version: 1;
+  folders: StudyFolder[];
   studies: StudyBookDetail[];
 }
 
@@ -91,13 +93,17 @@ export class StudyStore {
       if (fs.existsSync(this.filePath)) {
         const parsed = JSON.parse(fs.readFileSync(this.filePath, "utf8"));
         if (parsed && Array.isArray(parsed.studies)) {
-          return { version: 1, studies: parsed.studies };
+          return {
+            version: 1,
+            folders: Array.isArray(parsed.folders) ? parsed.folders : [],
+            studies: parsed.studies,
+          };
         }
       }
     } catch {
       // ignore corrupted file
     }
-    return { version: 1, studies: [] };
+    return { version: 1, folders: [], studies: [] };
   }
 
   private save(): void {
@@ -110,6 +116,7 @@ export class StudyStore {
       id: s.id,
       name: s.name,
       description: s.description,
+      folderId: s.folderId ?? null,
       source: s.source,
       sourceUrl: s.sourceUrl,
       chapterCount: s.chapters.length,
@@ -121,6 +128,76 @@ export class StudyStore {
 
   public listStudies(): StudyBookSummary[] {
     return this.data.studies.map((s) => this.toSummary(s));
+  }
+
+  public listFolders(): StudyFolder[] {
+    return [...this.data.folders];
+  }
+
+  public createFolder(name: string, color?: string): StudyFolder {
+    const clean = name.trim();
+    if (!clean) throw new Error("Informe o nome da pasta.");
+    const now = new Date().toISOString();
+    const folder: StudyFolder = {
+      id: `fld_${Date.now().toString(36)}_${crypto.randomBytes(3).toString("hex")}`,
+      name: clean,
+      color: color || undefined,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.data.folders.push(folder);
+    this.save();
+    return folder;
+  }
+
+  public updateFolder(folderId: string, patch: { name?: string; color?: string }): StudyFolder | null {
+    const folder = this.data.folders.find((f) => f.id === folderId);
+    if (!folder) return null;
+    if (typeof patch.name === "string" && patch.name.trim()) {
+      folder.name = patch.name.trim();
+    }
+    if (typeof patch.color === "string") {
+      folder.color = patch.color || undefined;
+    }
+    folder.updatedAt = new Date().toISOString();
+    this.save();
+    return folder;
+  }
+
+  public deleteFolder(folderId: string): boolean {
+    const before = this.data.folders.length;
+    this.data.folders = this.data.folders.filter((f) => f.id !== folderId);
+    if (this.data.folders.length === before) return false;
+    // Never delete studies inside the folder — simply move them back to root ("Sem pasta")
+    for (const s of this.data.studies) {
+      if (s.folderId === folderId) {
+        s.folderId = null;
+      }
+    }
+    this.save();
+    return true;
+  }
+
+  public reorderFolders(orderedIds: string[]): StudyFolder[] {
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+      return this.listFolders();
+    }
+    const map = new Map(this.data.folders.map((f) => [f.id, f]));
+    const reordered: StudyFolder[] = [];
+    const seen = new Set<string>();
+    for (const id of orderedIds) {
+      const item = map.get(id);
+      if (item && !seen.has(id)) {
+        reordered.push(item);
+        seen.add(id);
+      }
+    }
+    for (const item of this.data.folders) {
+      if (!seen.has(item.id)) reordered.push(item);
+    }
+    this.data.folders = reordered;
+    this.save();
+    return this.listFolders();
   }
 
   public getStudy(id: string): StudyBookDetail | null {
@@ -136,17 +213,22 @@ export class StudyStore {
   public createFromPgn(
     name: string,
     pgnText: string,
-    options: { description?: string; source?: "pgn" | "lichess" | "manual"; sourceUrl?: string } = {}
+    options: { description?: string; source?: "pgn" | "lichess" | "manual"; sourceUrl?: string; folderId?: string | null } = {}
   ): StudyBookDetail {
     const chapters = buildChaptersFromPgn(pgnText);
     if (chapters.length === 0) {
       throw new Error("Nenhum capítulo ou posição PGN válido foi encontrado.");
     }
     const now = new Date().toISOString();
+    const validFolderId =
+      options.folderId && this.data.folders.some((f) => f.id === options.folderId)
+        ? options.folderId
+        : null;
     const study: StudyBookDetail = {
       id: `std_${Date.now().toString(36)}_${crypto.randomBytes(3).toString("hex")}`,
       name: name.trim() || "Novo Estudo",
       description: (options.description || "").trim(),
+      folderId: validFolderId,
       source: options.source || "pgn",
       sourceUrl: options.sourceUrl,
       chapterCount: chapters.length,
@@ -158,6 +240,52 @@ export class StudyStore {
     this.data.studies.unshift(study);
     this.save();
     return study;
+  }
+
+  public updateStudy(
+    studyId: string,
+    patch: { name?: string; description?: string; folderId?: string | null }
+  ): StudyBookDetail | null {
+    const study = this.data.studies.find((s) => s.id === studyId);
+    if (!study) return null;
+    if (typeof patch.name === "string" && patch.name.trim()) {
+      study.name = patch.name.trim();
+    }
+    if (typeof patch.description === "string") {
+      study.description = patch.description.trim();
+    }
+    if (patch.folderId !== undefined) {
+      if (patch.folderId === null || patch.folderId === "") {
+        study.folderId = null;
+      } else if (this.data.folders.some((f) => f.id === patch.folderId)) {
+        study.folderId = patch.folderId;
+      }
+    }
+    study.updatedAt = new Date().toISOString();
+    this.save();
+    return this.getStudy(studyId);
+  }
+
+  public reorderStudies(orderedIds: string[]): StudyBookSummary[] {
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+      return this.listStudies();
+    }
+    const map = new Map(this.data.studies.map((s) => [s.id, s]));
+    const reordered: StudyBookDetail[] = [];
+    const seen = new Set<string>();
+    for (const id of orderedIds) {
+      const item = map.get(id);
+      if (item && !seen.has(id)) {
+        reordered.push(item);
+        seen.add(id);
+      }
+    }
+    for (const item of this.data.studies) {
+      if (!seen.has(item.id)) reordered.push(item);
+    }
+    this.data.studies = reordered;
+    this.save();
+    return this.listStudies();
   }
 
   public updateChapter(

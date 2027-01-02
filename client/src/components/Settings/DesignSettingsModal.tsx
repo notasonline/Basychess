@@ -164,13 +164,20 @@ export const DesignSettingsModal: React.FC<DesignSettingsModalProps> = ({
                   ["showEvalBar", tr("Exibir Barrinha de Avaliação", "Show Evaluation Bar")],
                   ["showTablebase", tr("Ativar Syzygy Tablebase (≤ 7 peças)", "Enable Syzygy Tablebase (≤ 7 pieces)")],
                   ["showPlayerBars", tr("Exibir Barras de Jogadores / Elo", "Show Player / Elo Bars")],
+                  ["showMaterialCount", tr("Exibir Contagem de Material no Tabuleiro", "Show Material Count on Board")],
+                  ["enableBoardWheelNavigation", tr("Passar Lances com a Rodinha do Mouse", "Scroll Mouse Wheel on Board to Step Moves")],
                   ["showBoardExtras", tr("Exibir Controles Extras (Setas/FEN)", "Show Extra Controls (Arrows/FEN)")],
                   ["showGameTabs", tr("Exibir Barra de Abas de Partidas", "Show Game Tabs Bar")],
                   ["enableSounds", tr("Sons das Peças (Jogadas e Navegação)", "Piece Sounds (Moves and Navigation)")],
                   ["bindDrawingsToComments", tr("Vincular Setas/Círculos ao Comentário PGN", "Bind Arrows/Circles to PGN Comment")],
                 ] as Array<[keyof AppSettings, string]>
               ).map(([key, label]) => {
-                const isChecked = key === "showMoveCoach" ? settings.showMoveCoach !== false : Boolean(settings[key]);
+                const isChecked =
+                  key === "showMoveCoach" ||
+                  key === "showMaterialCount" ||
+                  key === "enableBoardWheelNavigation"
+                    ? settings[key] !== false
+                    : Boolean(settings[key]);
                 return (
                 <label key={key} className={`pill-tag ${isChecked ? "active" : ""}`}>
                   <input

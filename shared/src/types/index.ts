@@ -276,8 +276,11 @@ export interface PlayerDuplicateGroup {
   variants: Array<{ name: string; games: number }>;
 }
 
+export type PlayerTitleMode = "keep" | "set" | "clear";
+
 export interface PlayerRenameResult {
   newName: string;
+  newTitle?: string;
   updatedGames: number;
   mergedNames: number;
   databasesUpdated: number;
@@ -374,10 +377,19 @@ export interface StudyChapter {
   completed: boolean;
 }
 
+export interface StudyFolder {
+  id: string;
+  name: string;
+  color?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StudyBookSummary {
   id: string;
   name: string;
   description: string;
+  folderId?: string | null;
   source: "pgn" | "lichess" | "manual";
   sourceUrl?: string;
   chapterCount: number;
@@ -711,6 +723,8 @@ export interface AppSettings {
   notationFontSize?: number;
   coachFontSize?: number;
   showPlayerBars: boolean;
+  showMaterialCount?: boolean;
+  enableBoardWheelNavigation?: boolean;
   showBoardExtras: boolean;
   showGameTabs: boolean;
   boardControlsDock?: "below-board" | "right-bottom";

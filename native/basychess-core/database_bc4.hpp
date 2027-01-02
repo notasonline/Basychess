@@ -2779,7 +2779,50 @@ public:
         return out;
     }
 
-    static void updateExtraPlayerTags(const fs::path& extraPath, bool updW, bool updB, const std::string& newName) {
+    static std::string upsertOrRemovePgnTag(const std::string& pgn, const std::string& tagName, const std::string& newVal) {
+        std::string prefix = "[" + tagName + " \"";
+        size_t pos = pgn.find(prefix);
+        if (pos != std::string::npos) {
+            size_t valStart = pos + prefix.size();
+            size_t valEnd = pgn.find("\"]", valStart);
+            if (valEnd == std::string::npos) return pgn;
+            if (newVal.empty()) {
+                size_t lineEnd = valEnd + 2;
+                while (lineEnd < pgn.size() && (pgn[lineEnd] == '\r' || pgn[lineEnd] == '\n')) ++lineEnd;
+                std::string out;
+                out.reserve(pgn.size());
+                out.append(pgn, 0, pos);
+                out.append(pgn, lineEnd, std::string::npos);
+                return out;
+            }
+            return replacePgnTagValue(pgn, tagName, newVal);
+        }
+        if (newVal.empty()) return pgn;
+        // Insert tag right after [Black "..."] or at top of headers
+        std::string anchor = "[Black \"";
+        size_t apos = pgn.find(anchor);
+        size_t insertAt = 0;
+        if (apos != std::string::npos) {
+            size_t nl = pgn.find('\n', apos);
+            insertAt = (nl != std::string::npos) ? (nl + 1) : pgn.size();
+        }
+        std::string tagLine = "[" + tagName + " \"" + newVal + "\"]\n";
+        std::string out;
+        out.reserve(pgn.size() + tagLine.size());
+        out.append(pgn, 0, insertAt);
+        out.append(tagLine);
+        out.append(pgn, insertAt, std::string::npos);
+        return out;
+    }
+
+    static void updateExtraPlayerTags(
+        const fs::path& extraPath,
+        bool updW,
+        bool updB,
+        const std::string& newName,
+        bool applyTitle = false,
+        const std::string& newTitleStr = ""
+    ) {
         if (!fs::exists(extraPath)) return;
         std::ifstream ef(extraPath, std::ios::binary);
         if (!ef) return;
@@ -2792,8 +2835,14 @@ public:
             auto it = obj.find("pgn");
             if (it == obj.end() || !it->second.isString()) return;
             std::string pgn = it->second.asString();
-            if (updW) pgn = replacePgnTagValue(pgn, "White", newName);
-            if (updB) pgn = replacePgnTagValue(pgn, "Black", newName);
+            if (updW) {
+                pgn = replacePgnTagValue(pgn, "White", newName);
+                if (applyTitle) pgn = upsertOrRemovePgnTag(pgn, "WhiteTitle", newTitleStr);
+            }
+            if (updB) {
+                pgn = replacePgnTagValue(pgn, "Black", newName);
+                if (applyTitle) pgn = upsertOrRemovePgnTag(pgn, "BlackTitle", newTitleStr);
+            }
             obj["pgn"] = pgn;
             std::ofstream out(extraPath, std::ios::binary | std::ios::trunc);
             if (out) out << stringifyJson(JsonValue(std::move(obj)));
@@ -2803,7 +2852,9 @@ public:
     JsonObject renamePlayers(
         const std::string& databaseId,
         const std::vector<std::string>& oldNames,
-        const std::string& rawNewName
+        const std::string& rawNewName,
+        const std::string& titleMode = "keep",
+        const std::string& rawNewTitle = ""
     ) {
         auto trimStr = [](std::string s) {
             size_t a = 0;
@@ -2816,9 +2867,18 @@ public:
         if (newName.empty()) throw std::runtime_error("O novo nome do jogador não pode estar vazio.");
         if (oldNames.empty()) throw std::runtime_error("Selecione pelo menos um nome de jogador para atualizar.");
 
+        const bool applyTitle = (titleMode == "set" || titleMode == "clear");
+        const uint8_t targetTitleCode = (titleMode == "clear")
+            ? 0
+            : (titleMode == "set" ? parseTitleCode(trimStr(rawNewTitle), "") : 0);
+        const std::string targetTitleStr = (targetTitleCode < 10) ? TITLE_STRINGS[targetTitleCode] : "";
+
         std::unordered_set<std::string> oldSet;
+        std::unordered_set<std::string> allInputSet;
         for (const auto& s : oldNames) {
-            if (!s.empty() && s != newName) oldSet.insert(s);
+            if (s.empty()) continue;
+            allInputSet.insert(s);
+            if (s != newName) oldSet.insert(s);
         }
 
         std::vector<NativeDatabase*> targetDbs;
@@ -2836,17 +2896,22 @@ public:
 
         for (NativeDatabase* db : targetDbs) {
             std::vector<uint32_t> oldIds;
+            std::vector<uint32_t> titleMatchIds;
             for (uint32_t pid = 1; pid < static_cast<uint32_t>(db->names.players.items.size()); ++pid) {
-                if (oldSet.count(db->names.players.items[pid])) {
+                const auto& pname = db->names.players.items[pid];
+                if (oldSet.count(pname)) {
                     oldIds.push_back(pid);
                 }
+                if (applyTitle && (allInputSet.count(pname) || pname == newName)) {
+                    titleMatchIds.push_back(pid);
+                }
             }
-            if (oldIds.empty()) continue;
+            if (oldIds.empty() && titleMatchIds.empty()) continue;
 
             const bool targetAlreadyExists = (db->names.players.index.find(newName) != db->names.players.index.end());
 
-            // FAST PATH: single old name renamed to a brand-new string (no index.bc4 writes needed!)
-            if (oldIds.size() == 1 && !targetAlreadyExists) {
+            // FAST PATH: single old name renamed to a brand-new string AND no title update needed
+            if (!applyTitle && oldIds.size() == 1 && !targetAlreadyExists) {
                 uint32_t oid = oldIds[0];
                 const GameIndexEntry* ents = db->entries();
                 uint64_t touched = 0;
@@ -2880,9 +2945,10 @@ public:
                 continue;
             }
 
-            // MERGE PATH: multiple old names OR target canonical name already exists in names.bc4
+            // MERGE / TITLE-UPDATE PATH: update names and/or titles directly in index.bc4 + extras/*.json
             uint32_t targetId = db->names.players.intern(newName);
             std::vector<uint8_t> isOld(db->names.players.items.size(), 0);
+            std::vector<uint8_t> isTitleTarget(db->names.players.items.size(), 0);
             uint64_t mergedCountThisDb = 0;
             for (uint32_t oid : oldIds) {
                 if (oid != targetId && oid < isOld.size()) {
@@ -2890,13 +2956,21 @@ public:
                     ++mergedCountThisDb;
                 }
             }
-            if (mergedCountThisDb == 0) continue;
+            if (applyTitle) {
+                for (uint32_t tid : titleMatchIds) {
+                    if (tid < isTitleTarget.size()) isTitleTarget[tid] = 1;
+                }
+                if (targetId < isTitleTarget.size()) isTitleTarget[targetId] = 1;
+            }
+            if (mergedCountThisDb == 0 && !applyTitle) continue;
 
             struct IdxPatch {
                 uint64_t idx;
                 uint32_t localId;
                 bool updW;
                 bool updB;
+                bool titleW;
+                bool titleB;
                 bool hasExtra;
             };
             std::vector<IdxPatch> patches;
@@ -2907,8 +2981,10 @@ public:
                     if (e.flags & FLAG_DELETED) continue;
                     bool updW = (e.whiteId < isOld.size() && isOld[e.whiteId] != 0);
                     bool updB = (e.blackId < isOld.size() && isOld[e.blackId] != 0);
-                    if (updW || updB) {
-                        patches.push_back({i, e.id, updW, updB, (e.flags & FLAG_HAS_EXTRA) != 0});
+                    bool titleW = applyTitle && (e.whiteId < isTitleTarget.size() && isTitleTarget[e.whiteId] != 0);
+                    bool titleB = applyTitle && (e.blackId < isTitleTarget.size() && isTitleTarget[e.blackId] != 0);
+                    if (updW || updB || titleW || titleB) {
+                        patches.push_back({i, e.id, updW, updB, titleW, titleB, (e.flags & FLAG_HAS_EXTRA) != 0});
                     }
                 }
             }
@@ -2918,7 +2994,7 @@ public:
                 std::fstream idxFile(db->dir / "index.bc4", std::ios::binary | std::ios::in | std::ios::out);
                 if (!idxFile) {
                     db->remapFiles();
-                    throw std::runtime_error("Falha ao abrir index.bc4 para atualizar nomes.");
+                    throw std::runtime_error("Falha ao abrir index.bc4 para atualizar jogadores.");
                 }
                 for (const auto& p : patches) {
                     std::streamoff off = static_cast<std::streamoff>(sizeof(IndexHeader) + p.idx * sizeof(GameIndexEntry));
@@ -2927,10 +3003,19 @@ public:
                     if (!idxFile.read(reinterpret_cast<char*>(&e), sizeof(e))) continue;
                     if (p.updW) e.whiteId = targetId;
                     if (p.updB) e.blackId = targetId;
+                    if (p.titleW) e.whiteTitle = targetTitleCode;
+                    if (p.titleB) e.blackTitle = targetTitleCode;
                     idxFile.seekp(off);
                     idxFile.write(reinterpret_cast<const char*>(&e), sizeof(e));
                     if (p.hasExtra) {
-                        updateExtraPlayerTags(db->dir / "extras" / (std::to_string(p.localId) + ".json"), p.updW, p.updB, newName);
+                        updateExtraPlayerTags(
+                            db->dir / "extras" / (std::to_string(p.localId) + ".json"),
+                            p.updW || p.titleW,
+                            p.updB || p.titleB,
+                            newName,
+                            applyTitle,
+                            targetTitleStr
+                        );
                     }
                 }
                 idxFile.flush();
@@ -2938,28 +3023,32 @@ public:
                 db->remapFiles();
             }
 
-            for (uint32_t oid : oldIds) {
-                if (oid != targetId && oid < db->names.players.items.size()) {
-                    db->names.players.items[oid].clear();
+            if (mergedCountThisDb > 0) {
+                for (uint32_t oid : oldIds) {
+                    if (oid != targetId && oid < db->names.players.items.size()) {
+                        db->names.players.items[oid].clear();
+                    }
                 }
-            }
-            db->names.players.index.clear();
-            for (uint32_t pid = 0; pid < static_cast<uint32_t>(db->names.players.items.size()); ++pid) {
-                if (pid == 0 || !db->names.players.items[pid].empty()) {
-                    db->names.players.index.emplace(db->names.players.items[pid], pid);
+                db->names.players.index.clear();
+                for (uint32_t pid = 0; pid < static_cast<uint32_t>(db->names.players.items.size()); ++pid) {
+                    if (pid == 0 || !db->names.players.items[pid].empty()) {
+                        db->names.players.index.emplace(db->names.players.items[pid], pid);
+                    }
                 }
+                db->names.save(db->dir / "names.bc4");
             }
-            db->names.save(db->dir / "names.bc4");
-            db->meta.updatedAt = nowIso();
-            db->saveMeta();
-
-            totalUpdatedGames += patches.size();
-            totalMergedNames += mergedCountThisDb;
-            ++dbsTouched;
+            if (!patches.empty() || mergedCountThisDb > 0) {
+                db->meta.updatedAt = nowIso();
+                db->saveMeta();
+                totalUpdatedGames += patches.size();
+                totalMergedNames += mergedCountThisDb;
+                ++dbsTouched;
+            }
         }
 
         JsonObject out;
         out["newName"] = newName;
+        if (applyTitle) out["newTitle"] = targetTitleStr;
         out["updatedGames"] = static_cast<int64_t>(totalUpdatedGames);
         out["mergedNames"] = static_cast<int64_t>(totalMergedNames);
         out["databasesUpdated"] = static_cast<int64_t>(dbsTouched);

@@ -789,6 +789,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   notationFontSize: 13,
   coachFontSize: 14,
   showPlayerBars: true,
+  showMaterialCount: true,
+  enableBoardWheelNavigation: true,
   showBoardExtras: true,
   showGameTabs: true,
   boardControlsDock: "below-board",

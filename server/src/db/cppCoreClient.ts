@@ -354,9 +354,11 @@ export class CppCoreClient {
   public async renamePlayers(
     databaseId: string,
     oldNames: string[],
-    newName: string
+    newName: string,
+    titleMode: "keep" | "set" | "clear" = "keep",
+    newTitle = ""
   ): Promise<PlayerRenameResult> {
-    return this.request("rename_players", { databaseId, oldNames, newName });
+    return this.request("rename_players", { databaseId, oldNames, newName, titleMode, newTitle });
   }
 
   public async findDuplicatePlayers(

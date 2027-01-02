@@ -1,7 +1,38 @@
 (() => {
   const REPO = "notasonline/Basychess";
-  const FALLBACK_VERSION = "v1.7.2";
-  const FALLBACK_CLEAN = "1.7.2";
+  const FALLBACK_VERSION = "v1.8.0";
+  const FALLBACK_CLEAN = "1.8.0";
+
+  /**
+   * Release History displayed in the #changelog section.
+   * Add new releases at the TOP of this array on every future update!
+   */
+  const CHANGELOG_ENTRIES = [
+    {
+      version: "v1.8.0",
+      datePt: "Janeiro de 2027",
+      dateEn: "January 2027",
+      latest: true,
+      titlePt: "Biblioteca de Estudos com Pastas, Contagem de Material, Títulos em Lote e Controle do Mouse",
+      titleEn: "Study Folders & Renaming, Board Material Counter, Bulk Player Titles and Mouse Wheel Toggle",
+      summaryPt:
+        "Atualização guiada diretamente pelo feedback da comunidade, trazendo organização completa na biblioteca de estudos, contagem visual de material no tabuleiro, atribuição de títulos de jogadores no motor C++20 e maior controle de navegação.",
+      summaryEn:
+        "Community-driven update introducing full Study Library organization with folders and renaming, Lichess-style net material counting on the board, bulk player title editing in the C++20 core, and configurable mouse-wheel navigation.",
+      itemsPt: [
+        "<strong>Biblioteca de Estudos completa:</strong> crie pastas coloridas expansíveis em árvore vertical (com caixa de diálogo para nome e cor), reordene pastas e estudos arrastando ou com botões ↑/↓, edite títulos e descrições de estudos já importados, renomeie cada capítulo individualmente e use a busca rápida.",
+        "<strong>Contagem de material no tabuleiro (estilo Lichess):</strong> diferença líquida limpa de peças e saldo (+N) exibidos diretamente na barra de cada jogador em todos os modos (Análise, Jogar vs Engine, Estudos e Modo Foco), com opção de ativar/desativar nas configurações.",
+        "<strong>Atribuir e editar títulos de jogadores na Base C++20:</strong> agora é possível definir ou remover títulos (GM, IM, FM, CM, NM, WGM, WIM, WFM, WCM) em todas as partidas de um jogador diretamente no modal de Editar/Padronizar Jogador, mesmo sem alterar o nome.",
+        "<strong>Rolagem do mouse opcional no tabuleiro:</strong> nova configuração em Design e no modal de Atalhos para ativar ou desativar o avanço/recuo de lances pela rodinha do mouse sobre o tabuleiro.",
+      ],
+      itemsEn: [
+        "<strong>Complete Studies Library:</strong> create colorful collapsible folders in a vertical tree (with a clean name + color dialog), reorder both folders and studies via drag-and-drop or ↑/↓ buttons, edit study titles and descriptions after import, rename individual chapters, and search quickly.",
+        "<strong>Clean board material counter (Lichess style):</strong> compact net piece surplus icons and +N balance integrated cleanly into the player bars across Analysis, Play vs Engine, Studies, and Focus Mode, with a toggle in Board Preferences.",
+        "<strong>Bulk player title editing in C++20 (.bc4):</strong> assign or clear player titles (GM, IM, FM, CM, NM, WGM, WIM, WFM, WCM) across all matching games right inside the Edit/Normalize Player modal — even while keeping the same player name.",
+        "<strong>Optional mouse-wheel board navigation:</strong> new setting in Design Preferences and the Shortcuts modal to toggle stepping through moves when scrolling the mouse wheel over the chessboard.",
+      ],
+    },
+  ];
 
   const SHOWCASE_ITEMS = [
     {
@@ -65,8 +96,14 @@
       "nav.showcase": "Capturas",
       "nav.coach": "Professor IA",
       "nav.features": "Recursos",
+      "nav.changelog": "Novidades",
       "nav.download": "Download",
       "nav.downloadBtn": "Baixar Grátis",
+      "changelog.eyebrow": "HISTÓRICO DE ATUALIZAÇÕES",
+      "changelog.title": "Novidades de cada versão",
+      "changelog.subtitle":
+        "O BasyChess evolui constantemente com feedback real de jogadores e treinadores. Acompanhe o que há de novo em cada lançamento.",
+      "changelog.viewRelease": "Ver Release no GitHub →",
       "hero.badgeText": "100% Gratuito, Offline e Open-Source",
       "hero.title":
         'Sua central profissional de <span class="gradient-text">base de dados, análise e treino de xadrez</span>',
@@ -152,15 +189,15 @@
       "feat.treeTitle": "Árvore de Aberturas e Livro ECO (12k+)",
       "feat.treeDesc":
         "Explore estatísticas de vitória/empate/derrota da sua base local, Lichess Mestres, Lichess 2000+ ou livros Polyglot (.bin), com identificação automática de mais de 12.000 linhas de aberturas.",
-      "feat.dossierTitle": "Dossiê Didático de Jogadores",
+      "feat.dossierTitle": "Dossiê e Edição de Jogadores com Títulos",
       "feat.dossierDesc":
-        "Analise o repertório de qualquer adversário ou grande mestre de Brancas e de Pretas, com estatísticas claras por abertura, desempenho, partidas recentes e preparação direcionada.",
-      "feat.notationTitle": "Notação Profissional e Anotações",
+        "Analise o repertório de qualquer jogador de Brancas e Pretas, padronize grafias duplicadas e atribua ou edite títulos (GM, IM, FM, CM, NM, WGM/WIM/WFM/WCM) em lote diretamente no motor C++20.",
+      "feat.notationTitle": "Notação Profissional e Contagem de Material",
       "feat.notationDesc":
-        "Variantes aninhadas indentadas, seletor interativo ao navegar bifurcações, comentários rápidos via atalho (c), símbolos NAG, setas e círculos no tabuleiro, Ctrl+Z/Ctrl+Y e Ctrl+C/Ctrl+V de PGN.",
-      "feat.studiesTitle": "Módulo de Estudos e Livros PGN",
+        "Variantes aninhadas indentadas, seletor interativo em bifurcações, contagem limpa de material (diferença líquida + saldo no tabuleiro), comentários rápidos (c), NAGs, setas, Ctrl+Z e Ctrl+C/Ctrl+V de PGN.",
+      "feat.studiesTitle": "Estudos, Pastas e Livros PGN",
       "feat.studiesDesc":
-        "Importe livros em PGN ou estudos do Lichess, marque capítulos concluídos, troque de capítulo sem sair da aba Análise e ajuste o tamanho da fonte dos comentários (A- / A+).",
+        "Importe livros em PGN ou estudos do Lichess, organize tudo em pastas personalizadas, edite títulos de estudos e capítulos, reordene arrastando ou com botões, troque capítulos na Análise e ajuste a fonte (A- / A+).",
       "feat.trainerTitle": "Treinador de Aberturas e Repertórios",
       "feat.trainerDesc":
         "Monte e pratique suas próprias linhas de abertura no modo treino interativo, com alertas visuais de erro, dicas sob demanda e revisão focada nas variantes onde você mais erra.",
@@ -172,7 +209,7 @@
         "Importe suas partidas do Chess.com e Lichess com filtros de data e ritmo, ou baixe bases públicas curadas de Grandes Mestres e Campeões Mundiais diretamente dentro do BasyChess.",
       "feat.uiTitle": "Modo Foco e Interface Personalizável",
       "feat.uiDesc":
-        "Modo Foco com tabuleiro ampliado, múltiplas abas simultâneas, blocos arrastáveis na análise, temas claro e escuro, diversos tabuleiros e peças, efeitos sonoros e atalhos de teclado 100% configuráveis.",
+        "Modo Foco com tabuleiro ampliado, múltiplas abas, blocos arrastáveis na análise, temas claro/escuro, contagem de material opcional, rolagem de lances pela rodinha do mouse ativável/desativável, sons e atalhos configuráveis.",
       "feat.updateTitle": "Bilíngue (PT/EN) e Atualizador Integrado",
       "feat.updateDesc":
         "Interface e dicionário de aberturas completos em Português e Inglês, além de verificador e instalador de atualizações direto do GitHub Releases integrado dentro do próprio aplicativo.",
@@ -210,8 +247,14 @@
       "nav.showcase": "Screenshots",
       "nav.coach": "AI Coach",
       "nav.features": "Features",
+      "nav.changelog": "Changelog",
       "nav.download": "Download",
       "nav.downloadBtn": "Download Free",
+      "changelog.eyebrow": "RELEASE HISTORY",
+      "changelog.title": "What's new in each version",
+      "changelog.subtitle":
+        "BasyChess evolves continuously with real feedback from tournament players and coaches. Follow every release highlight below.",
+      "changelog.viewRelease": "View GitHub Release →",
       "hero.badgeText": "100% Free, Offline and Open-Source",
       "hero.title":
         'Your modern desktop hub for <span class="gradient-text">chess databases, analysis and training</span>',
@@ -297,15 +340,15 @@
       "feat.treeTitle": "Opening Tree and Full ECO Book (12k+)",
       "feat.treeDesc":
         "Inspect Win/Draw/Loss bars from your local database, Lichess Masters, Lichess 2000+, or Polyglot (.bin) books with automatic detection across 12,000+ opening lines.",
-      "feat.dossierTitle": "Interactive Player Dossiers",
+      "feat.dossierTitle": "Player Dossiers and Bulk Title Editing",
       "feat.dossierDesc":
-        "Prepare against any opponent or study Grandmasters with clear White and Black opening breakdowns, performance ratings, win rates, and filtered reference games.",
-      "feat.notationTitle": "Pro Notation and Nested Variations",
+        "Inspect any player's White and Black repertoire, merge duplicate spellings, and assign or edit FIDE/national titles (GM, IM, FM, CM, NM, WGM/WIM/WFM/WCM) in bulk right inside the C++20 engine.",
+      "feat.notationTitle": "Pro Notation and Net Material Counter",
       "feat.notationDesc":
-        "Indented nested variations, interactive variation chooser on branches, quick comment dialog shortcut (c), NAG symbols, colored board arrows/circles, Ctrl+Z/Ctrl+Y undo, and Ctrl+C/Ctrl+V PGN.",
-      "feat.studiesTitle": "Studies and PGN Books Module",
+        "Indented nested variations, interactive variation chooser, clean Lichess-style net material counter on the board, quick comment dialog (c), NAG symbols, board arrows/circles, Ctrl+Z undo, and Ctrl+C/Ctrl+V PGN.",
+      "feat.studiesTitle": "Studies, Custom Folders and PGN Books",
       "feat.studiesDesc":
-        "Import PGN books or Lichess studies, track completed chapters, switch chapters right inside the Analysis tab, and scale comment font size (A- / A+) comfortably.",
+        "Import PGN books or Lichess studies, organize them into custom folders, rename studies and chapters, reorder by drag-and-drop or buttons, switch chapters inside Analysis, and scale comment font size (A- / A+).",
       "feat.trainerTitle": "Opening and Repertoire Trainer",
       "feat.trainerDesc":
         "Build and drill your own opening lines interactively with instant mistake alerts, visual hints, and focused practice on tricky variations.",
@@ -317,7 +360,7 @@
         "Import your Chess.com and Lichess games with date/time-control filters, or download curated Grandmaster and World Champion public databases right from the app.",
       "feat.uiTitle": "Focus Mode and Customizable Workspace",
       "feat.uiDesc":
-        "Distraction-free Focus Mode with enlarged board, multi-tab workspace, draggable analysis blocks, Dark/Light themes, multiple board and piece sets, sound effects, and custom keyboard shortcuts.",
+        "Distraction-free Focus Mode with enlarged board, multi-tab workspace, draggable analysis blocks, Dark/Light themes, toggleable material count and mouse-wheel board navigation, sound effects, and custom shortcuts.",
       "feat.updateTitle": "Bilingual (EN/PT) and In-App Updater",
       "feat.updateDesc":
         "Complete English and Portuguese interface and opening dictionary, plus built-in GitHub Releases update checker and one-click updater inside the app.",
@@ -407,6 +450,37 @@
     });
   }
 
+  function renderChangelog() {
+    const container = document.getElementById("changelog-list");
+    if (!container) return;
+    const isEn = currentLang === "en";
+    const viewLabel = TRANSLATIONS[currentLang]["changelog.viewRelease"];
+    container.innerHTML = CHANGELOG_ENTRIES.map((entry) => {
+      const title = isEn ? entry.titleEn : entry.titlePt;
+      const date = isEn ? entry.dateEn : entry.datePt;
+      const summary = isEn ? entry.summaryEn : entry.summaryPt;
+      const items = isEn ? entry.itemsEn : entry.itemsPt;
+      return `
+        <article class="changelog-card ${entry.latest ? "latest" : ""}">
+          <div class="changelog-head">
+            <div class="changelog-title-group">
+              <span class="changelog-ver">${entry.version}</span>
+              <h3>${title}</h3>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span class="changelog-date">${date}</span>
+              <a href="https://github.com/${REPO}/releases/tag/${entry.version}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">${viewLabel}</a>
+            </div>
+          </div>
+          <p class="changelog-summary">${summary}</p>
+          <ul class="changelog-bullets">
+            ${items.map((li) => `<li>${li}</li>`).join("")}
+          </ul>
+        </article>
+      `;
+    }).join("");
+  }
+
   function applyLanguage(lang) {
     currentLang = lang === "en" ? "en" : "pt";
     document.documentElement.lang = currentLang === "en" ? "en" : "pt-BR";
@@ -428,6 +502,7 @@
       btn.classList.toggle("active", btn.getAttribute("data-lang") === currentLang);
     });
     renderShowcase(currentTab);
+    renderChangelog();
     updateHeroDownloadButton();
     if (!document.getElementById("lightbox").hidden) {
       renderLightbox(currentLightboxIndex);
