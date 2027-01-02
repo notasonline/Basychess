@@ -13,6 +13,7 @@ import type {
 } from "../types/index.js";
 import { CLASSIFICATION_META, DEFAULT_REPORT_SETTINGS } from "../constants/index.js";
 import { getMainLineNodes } from "../pgn/index.js";
+import { computeGamePhases } from "./gamePhases.js";
 
 const openingsMap = openingsData as Record<string, string>;
 
@@ -956,6 +957,10 @@ export function buildGameReport(
 
   const whiteAccuracy = avg(whiteAccs);
   const blackAccuracy = avg(blackAccs);
+  const phases = computeGamePhases(
+    chain.map((n) => n.fen),
+    moves
+  );
 
   return {
     whiteAccuracy,
@@ -966,6 +971,7 @@ export function buildGameReport(
     },
     counts,
     moves,
+    phases,
     engineName,
     depth: opts.depth,
     generatedAt: new Date().toISOString(),

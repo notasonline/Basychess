@@ -1,7 +1,7 @@
 (() => {
   const REPO = "notasonline/Basychess";
-  const FALLBACK_VERSION = "v1.8.0";
-  const FALLBACK_CLEAN = "1.8.0";
+  const FALLBACK_VERSION = "v1.8.1";
+  const FALLBACK_CLEAN = "1.8.1";
 
   /**
    * Release History displayed in the #changelog section.
@@ -9,10 +9,32 @@
    */
   const CHANGELOG_ENTRIES = [
     {
-      version: "v1.8.0",
+      version: "v1.8.1",
       datePt: "Janeiro de 2027",
       dateEn: "January 2027",
       latest: true,
+      titlePt: "Desempenho por Fase no Relatório (Abertura, Meio-jogo e Final) e Sugestões Opcionais no Tabuleiro",
+      titleEn: "Per-Phase Game Report Performance (Opening, Middlegame, Endgame) and Optional Legal Move Hints",
+      summaryPt:
+        "O Relatório da Partida agora avalia dinamicamente o desempenho de Brancas e Pretas em cada fase do jogo com ícones, precisão (%) e divisores no gráfico de avaliação — além de melhorias na usabilidade do tabuleiro.",
+      summaryEn:
+        "Game Reports now dynamically evaluate White and Black performance across Opening, Middlegame, and Endgame with accuracy %, badges, and evaluation graph dividers — plus cleaner board selection controls.",
+      itemsPt: [
+        "<strong>Desempenho por Fase (Abertura, Meio-jogo e Final):</strong> segmentação 100% dinâmica baseada na posição real do tabuleiro (heurística Divider do Lichess + continuidade de teoria ECO), com card clicável exibindo precisão (%), ícones de classificação e intervalo de lances para Brancas e Pretas.",
+        "<strong>Divisores discretos no Gráfico de Avaliação:</strong> linhas tracejadas verticais com marcação sutil de Abertura, Meio-jogo e Final direto sobre a curva do gráfico, compatível inclusive com relatórios já salvos na base.",
+        "<strong>Tabuleiro mais limpo e configurável:</strong> corrigida a seleção presa ao navegar entre lances ou trocar de partida e aprimorada a opção de ativar/desativar as bolinhas de sugestão de casas legais nas configurações.",
+      ],
+      itemsEn: [
+        "<strong>Per-Phase Performance (Opening, Middlegame, Endgame):</strong> 100% dynamic phase detection from real board positions (Lichess Divider heuristic + ECO theory continuity), featuring a clickable card with accuracy %, performance icons, and move ranges for both sides.",
+        "<strong>Discreet Evaluation Graph phase dividers:</strong> subtle vertical dashed lines and clean Opening, Middlegame, and Endgame labels directly on the chart — working retroactively on previously saved reports too.",
+        "<strong>Cleaner, toggleable board hints:</strong> fixed leftover piece-selection dots when stepping through moves or switching games, and clarified the setting to toggle legal-move destination dots on or off.",
+      ],
+    },
+    {
+      version: "v1.8.0",
+      datePt: "Janeiro de 2027",
+      dateEn: "January 2027",
+      latest: false,
       titlePt: "Biblioteca de Estudos com Pastas, Contagem de Material, Títulos em Lote e Controle do Mouse",
       titleEn: "Study Folders & Renaming, Board Material Counter, Bulk Player Titles and Mouse Wheel Toggle",
       summaryPt:
@@ -185,7 +207,7 @@
         "Rode o Stockfish embutido, baixe novas engines direto do app ou adicione qualquer executável UCI (Stockfish, Patricia, etc.) com configuração de opções UCI, comparação simultânea e setas de cores distintas.",
       "feat.reportTitle": "Relatório Completo da Partida",
       "feat.reportDesc":
-        "Cálculo de precisão %, Elo estimado, gráfico interativo com mini-tabuleiro ao passar o mouse e tabela clicável (Brilhante !!, Grande Lance !, Interessante !?, Chance Perdida ×, Erro ? e Blunder ??).",
+        "Precisão % geral e por fase (Abertura, Meio-jogo e Final com ícones), Elo estimado, gráfico interativo com divisores de fase e mini-tabuleiro ao passar o mouse, e tabela clicável de lances (Brilhante !!, Grande Lance !, Chance Perdida ×, Blunder ??).",
       "feat.treeTitle": "Árvore de Aberturas e Livro ECO (12k+)",
       "feat.treeDesc":
         "Explore estatísticas de vitória/empate/derrota da sua base local, Lichess Mestres, Lichess 2000+ ou livros Polyglot (.bin), com identificação automática de mais de 12.000 linhas de aberturas.",
@@ -209,7 +231,7 @@
         "Importe suas partidas do Chess.com e Lichess com filtros de data e ritmo, ou baixe bases públicas curadas de Grandes Mestres e Campeões Mundiais diretamente dentro do BasyChess.",
       "feat.uiTitle": "Modo Foco e Interface Personalizável",
       "feat.uiDesc":
-        "Modo Foco com tabuleiro ampliado, múltiplas abas, blocos arrastáveis na análise, temas claro/escuro, contagem de material opcional, rolagem de lances pela rodinha do mouse ativável/desativável, sons e atalhos configuráveis.",
+        "Modo Foco com tabuleiro ampliado, múltiplas abas, blocos arrastáveis na análise, temas claro/escuro, contagem de material, sugestão de casas legais (bolinhas) e rolagem pelo mouse opcionais, sons e atalhos configuráveis.",
       "feat.updateTitle": "Bilíngue (PT/EN) e Atualizador Integrado",
       "feat.updateDesc":
         "Interface e dicionário de aberturas completos em Português e Inglês, além de verificador e instalador de atualizações direto do GitHub Releases integrado dentro do próprio aplicativo.",
@@ -336,7 +358,7 @@
         "Use built-in Stockfish, download top engines inside the app, or load any local UCI executable with custom UCI options, simultaneous side-by-side comparison, and distinct arrow colors.",
       "feat.reportTitle": "Full Game Report and Move Classification",
       "feat.reportDesc":
-        "White and Black accuracy %, estimated Elo, interactive eval graph with mini-board hover preview, and clickable move table (Brilliant !!, Great !, Interesting !?, Miss ×, Mistake ?, Blunder ??).",
+        "Overall and per-phase accuracy % (Opening, Middlegame, and Endgame with icons), estimated Elo, interactive eval graph with phase dividers and mini-board hover preview, and clickable move table (Brilliant !!, Great !, Miss ×, Blunder ??).",
       "feat.treeTitle": "Opening Tree and Full ECO Book (12k+)",
       "feat.treeDesc":
         "Inspect Win/Draw/Loss bars from your local database, Lichess Masters, Lichess 2000+, or Polyglot (.bin) books with automatic detection across 12,000+ opening lines.",
@@ -360,7 +382,7 @@
         "Import your Chess.com and Lichess games with date/time-control filters, or download curated Grandmaster and World Champion public databases right from the app.",
       "feat.uiTitle": "Focus Mode and Customizable Workspace",
       "feat.uiDesc":
-        "Distraction-free Focus Mode with enlarged board, multi-tab workspace, draggable analysis blocks, Dark/Light themes, toggleable material count and mouse-wheel board navigation, sound effects, and custom shortcuts.",
+        "Distraction-free Focus Mode with enlarged board, multi-tab workspace, draggable analysis blocks, Dark/Light themes, toggleable material count, legal-move dots and mouse-wheel navigation, sound effects, and custom shortcuts.",
       "feat.updateTitle": "Bilingual (EN/PT) and In-App Updater",
       "feat.updateDesc":
         "Complete English and Portuguese interface and opening dictionary, plus built-in GitHub Releases update checker and one-click updater inside the app.",
@@ -649,7 +671,7 @@
 
       updateHeroDownloadButton();
     } catch {
-      // Silently keep exact v1.8.0 fallback links
+      // Silently keep exact v1.8.1 fallback links
     }
   }
 

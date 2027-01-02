@@ -1265,6 +1265,67 @@ textarea:focus {
   color: var(--cls-color, var(--accent));
 }
 
+/* Game Report Phase Performance Table & Graph Dividers */
+.report-phase-row.clickable {
+  cursor: pointer;
+}
+.report-phase-row.clickable:hover td {
+  background: var(--bg-hover);
+}
+.report-phase-row.active td {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.report-phase-row.active td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.report-phase-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.report-phase-range {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: rgba(148, 163, 184, 0.11);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.report-phase-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 76px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--phase-badge-color, var(--accent)) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--phase-badge-color, var(--accent)) 32%, transparent);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.report-graph-phase-tag {
+  position: absolute;
+  top: 3px;
+  transform: translateX(-50%);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: rgba(148, 163, 184, 0.62);
+  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.85);
+  background: transparent;
+  border: none;
+  padding: 0 3px;
+  white-space: nowrap;
+  line-height: 1.3;
+  pointer-events: none;
+}
+
 /* W/D/L Stacked Bar */
 .wdl-bar {
   display: flex;

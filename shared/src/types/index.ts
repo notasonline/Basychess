@@ -644,6 +644,38 @@ export interface CoachPositionDossier {
   allowedMovesWhitelist?: string[];
 }
 
+export type GamePhaseKey = "opening" | "middlegame" | "endgame";
+
+export interface GamePhaseSideStats {
+  accuracy: number | null;
+  moveCount: number;
+  badge: Classification | null;
+  inaccuracies: number;
+  mistakes: number;
+  misses: number;
+  blunders: number;
+}
+
+export interface GamePhaseBreakdownItem {
+  phase: GamePhaseKey;
+  startPly: number | null;
+  endPly: number | null;
+  startMoveNum: number | null;
+  endMoveNum: number | null;
+  white: GamePhaseSideStats;
+  black: GamePhaseSideStats;
+}
+
+export interface GamePhaseSummary {
+  middlegameStartPly: number | null;
+  endgameStartPly: number | null;
+  phases: {
+    opening: GamePhaseBreakdownItem;
+    middlegame: GamePhaseBreakdownItem;
+    endgame: GamePhaseBreakdownItem;
+  };
+}
+
 export interface GameReport {
   whiteAccuracy: number;
   blackAccuracy: number;
@@ -656,6 +688,7 @@ export interface GameReport {
     black: Record<Classification, number>;
   };
   moves: GameReportMoveSummary[];
+  phases?: GamePhaseSummary;
   engineName: string;
   depth: number;
   generatedAt: string;

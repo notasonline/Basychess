@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3,
+  BookOpen,
   Bot,
+  Crown,
   Play,
   Save,
   Settings,
   Sparkles,
   Square,
+  Swords,
 } from "lucide-react";
 import {
   BOARD_THEMES,
@@ -18,10 +21,13 @@ import {
   EngineInfo,
   Evaluation,
   GameHeaders,
+  GamePhaseKey,
+  GamePhaseSideStats,
   GameReport,
   GameReportMoveSummary,
   MoveNode,
   ReportSettings,
+  computeGamePhases,
   stringifyEvaluation,
 } from "@basychess/shared";
 import { NumericInput } from "../Common/NumericInput";
@@ -255,6 +261,43 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
     for (const n of mainLineNodes) map.set(n.ply, n);
     return map;
   }, [mainLineNodes]);
+
+  const phaseSummary = useMemo(() => {
+    if (!report) return null;
+    if (report.phases) return report.phases;
+    return computeGamePhases(
+      mainLineNodes.map((n) => n.fen),
+      report.moves
+    );
+  }, [report, mainLineNodes]);
+
+  const buildPhaseSideTooltip = (side: GamePhaseSideStats) => {
+    if (side.moveCount === 0 || side.accuracy === null) {
+      return tr("Fase não atingida", "Phase not reached");
+    }
+    const badgeMeta = side.badge ? CLASSIFICATION_META[side.badge] : null;
+    const badgeLabel = badgeMeta
+      ? isEn
+        ? badgeMeta.labelEn
+        : badgeMeta.label
+      : "";
+    const parts: string[] = [
+      `${side.moveCount} ${side.moveCount === 1 ? tr("lance", "move") : tr("lances", "moves")}`,
+    ];
+    if (side.inaccuracies > 0) {
+      parts.push(`${side.inaccuracies} ${tr("imprec.", "inacc.")}`);
+    }
+    if (side.mistakes > 0) {
+      parts.push(`${side.mistakes} ${side.mistakes === 1 ? tr("erro", "mistake") : tr("erros", "mistakes")}`);
+    }
+    if (side.misses > 0) {
+      parts.push(`${side.misses} ${side.misses === 1 ? tr("chance perd.", "miss") : tr("chances perd.", "misses")}`);
+    }
+    if (side.blunders > 0) {
+      parts.push(`${side.blunders} ${side.blunders === 1 ? "blunder" : "blunders"}`);
+    }
+    return `${badgeLabel ? `${badgeLabel} · ` : ""}${side.accuracy.toFixed(1)}% (${parts.join(" · ")})`;
+  };
 
   const selectedMoveInfo = report?.moves.find((m) => m.ply === currentNode.ply);
   const selectedMeta = selectedMoveInfo?.classification
@@ -670,6 +713,55 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                 ? Math.max(14, Math.min(86, hoveredPt.pctX))
                 : 50;
 
+              const midIdx =
+                phaseSummary?.middlegameStartPly !== null &&
+                phaseSummary?.middlegameStartPly !== undefined
+                  ? pts.findIndex((p) => p.m.ply === phaseSummary.middlegameStartPly)
+                  : -1;
+              const endIdx =
+                phaseSummary?.endgameStartPly !== null &&
+                phaseSummary?.endgameStartPly !== undefined
+                  ? pts.findIndex((p) => p.m.ply === phaseSummary.endgameStartPly)
+                  : -1;
+              const midPct = midIdx > 0 ? pts[midIdx].pctX : null;
+              const endPct = endIdx > 0 ? pts[endIdx].pctX : null;
+
+              const phaseGraphSegments: Array<{
+                key: GamePhaseKey;
+                label: string;
+                startPct: number;
+                endPct: number;
+              }> = [];
+              if (phaseSummary && count >= 4) {
+                const op = phaseSummary.phases.opening;
+                const mid = phaseSummary.phases.middlegame;
+                const end = phaseSummary.phases.endgame;
+                if (op.startPly !== null) {
+                  phaseGraphSegments.push({
+                    key: "opening",
+                    label: tr("Abertura", "Opening"),
+                    startPct: 0,
+                    endPct: midPct ?? endPct ?? 100,
+                  });
+                }
+                if (mid.startPly !== null) {
+                  phaseGraphSegments.push({
+                    key: "middlegame",
+                    label: tr("Meio-jogo", "Middlegame"),
+                    startPct: midPct ?? 0,
+                    endPct: endPct ?? 100,
+                  });
+                }
+                if (end.startPly !== null) {
+                  phaseGraphSegments.push({
+                    key: "endgame",
+                    label: tr("Final", "Endgame"),
+                    startPct: endPct ?? 0,
+                    endPct: 100,
+                  });
+                }
+              }
+
               const resolveIndexFromMouse = (e: React.MouseEvent<HTMLDivElement>) => {
                 const el = graphWrapRef.current;
                 if (!el) return null;
@@ -742,6 +834,51 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
                       borderRadius: 6,
                     }}
                   >
+                    {/* Subtle Lichess-style vertical phase dividers (Opening | Middlegame | Endgame) */}
+                    {midPct !== null && (
+                      <div
+                        style={{
+                          position: "absolute",
+                          left: `${midPct}%`,
+                          top: 0,
+                          bottom: 0,
+                          borderLeft: "1px dashed rgba(203, 213, 225, 0.45)",
+                          transform: "translateX(-0.5px)",
+                        }}
+                      />
+                    )}
+                    {endPct !== null && (
+                      <div
+                        style={{
+                          position: "absolute",
+                          left: `${endPct}%`,
+                          top: 0,
+                          bottom: 0,
+                          borderLeft: "1px dashed rgba(203, 213, 225, 0.45)",
+                          transform: "translateX(-0.5px)",
+                        }}
+                      />
+                    )}
+                    {phaseGraphSegments.map((seg) => {
+                      const widthPct = seg.endPct - seg.startPct;
+                      const minWidthPct =
+                        seg.key === "endgame" ? 5 : seg.key === "opening" ? 8 : 10;
+                      if (widthPct < minWidthPct) return null;
+                      const centerPct = Math.max(
+                        4,
+                        Math.min(96, (seg.startPct + seg.endPct) / 2)
+                      );
+                      return (
+                        <span
+                          key={seg.key}
+                          className="report-graph-phase-tag"
+                          style={{ left: `${centerPct}%` }}
+                        >
+                          {seg.label}
+                        </span>
+                      );
+                    })}
+
                     {/* Key classification & current move markers */}
                     {pts.map((p) => {
                       const isCurr = p.m.ply === currentNode.ply;
@@ -874,6 +1011,127 @@ export const GameReportPanel: React.FC<GameReportPanelProps> = ({
               );
             })()}
           </div>
+
+          {/* Phase Performance Breakdown (Opening / Middlegame / Endgame) */}
+          {phaseSummary && (
+            <div style={{ border: "1px solid var(--border-subtle)", borderRadius: 9, overflow: "hidden" }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{tr("Desempenho por Fase", "Phase Performance")}</th>
+                    <th style={{ textAlign: "center" }}>{tr("Brancas", "White")}</th>
+                    <th style={{ textAlign: "center" }}>{tr("Pretas", "Black")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(
+                    [
+                      {
+                        key: "opening" as GamePhaseKey,
+                        label: tr("Abertura", "Opening"),
+                        Icon: BookOpen,
+                        iconColor: "#d9a066",
+                      },
+                      {
+                        key: "middlegame" as GamePhaseKey,
+                        label: tr("Meio-jogo", "Middlegame"),
+                        Icon: Swords,
+                        iconColor: "#60a5fa",
+                      },
+                      {
+                        key: "endgame" as GamePhaseKey,
+                        label: tr("Final", "Endgame"),
+                        Icon: Crown,
+                        iconColor: "#f59e0b",
+                      },
+                    ] as const
+                  ).map(({ key, label, Icon, iconColor }) => {
+                    const item = phaseSummary.phases[key];
+                    const reached = item.startPly !== null && item.endPly !== null;
+                    const isCurrentPhase =
+                      reached &&
+                      currentNode.ply >= item.startPly! &&
+                      currentNode.ply <= item.endPly!;
+                    const moveRangeText =
+                      item.startMoveNum !== null && item.endMoveNum !== null
+                        ? item.startMoveNum === item.endMoveNum
+                          ? `${item.startMoveNum}`
+                          : `${item.startMoveNum}–${item.endMoveNum}`
+                        : null;
+
+                    const renderSideCell = (side: GamePhaseSideStats) => {
+                      if (side.moveCount === 0 || side.accuracy === null) {
+                        return (
+                          <span
+                            style={{ color: "var(--text-muted)", fontSize: 12 }}
+                            title={tr("Fase não atingida", "Phase not reached")}
+                          >
+                            —
+                          </span>
+                        );
+                      }
+                      const badgeMeta = side.badge
+                        ? CLASSIFICATION_META[side.badge]
+                        : null;
+                      const pillStyle = {
+                        "--phase-badge-color": badgeMeta?.color || "var(--accent)",
+                      } as React.CSSProperties;
+                      return (
+                        <span
+                          className="report-phase-pill"
+                          style={pillStyle}
+                          title={buildPhaseSideTooltip(side)}
+                        >
+                          {badgeMeta && (
+                            <img
+                              src={badgeMeta.icon}
+                              alt=""
+                              style={{ width: 17, height: 17, flexShrink: 0 }}
+                            />
+                          )}
+                          <span style={{ color: badgeMeta?.color || "var(--text-primary)" }}>
+                            {side.accuracy.toFixed(1)}%
+                          </span>
+                        </span>
+                      );
+                    };
+
+                    return (
+                      <tr
+                        key={key}
+                        className={`report-phase-row ${reached ? "clickable" : ""} ${isCurrentPhase ? "active" : ""}`}
+                        onClick={
+                          reached && item.startPly !== null
+                            ? () => onJumpToPly(item.startPly!)
+                            : undefined
+                        }
+                        title={
+                          reached && moveRangeText
+                            ? tr(
+                                `Ir para o início da fase (${label}: lances ${moveRangeText})`,
+                                `Jump to start of phase (${label}: moves ${moveRangeText})`
+                              )
+                            : tr("Esta partida não chegou a esta fase", "This game did not reach this phase")
+                        }
+                      >
+                        <td>
+                          <div className="report-phase-label" style={{ opacity: reached ? 1 : 0.55 }}>
+                            <Icon size={15} style={{ color: iconColor, flexShrink: 0 }} />
+                            <span>{label}</span>
+                            {moveRangeText && (
+                              <span className="report-phase-range">{moveRangeText}</span>
+                            )}
+                          </div>
+                        </td>
+                        <td style={{ textAlign: "center" }}>{renderSideCell(item.white)}</td>
+                        <td style={{ textAlign: "center" }}>{renderSideCell(item.black)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           {/* Classification Breakdown Table */}
           <div style={{ border: "1px solid var(--border-subtle)", borderRadius: 9, overflow: "hidden" }}>

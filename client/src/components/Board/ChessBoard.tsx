@@ -180,8 +180,10 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     color: "w" | "b";
   } | null>(null);
 
-  // Auto-cancel pending promotion if board position or setup mode changes
+  // Auto-clear selected square, drag state, and pending promotion whenever position or setup mode changes
   useEffect(() => {
+    setSelectedSq(null);
+    setDragging(null);
     setPendingPromotion(null);
   }, [fen, setupMode]);
 

@@ -156,7 +156,7 @@ export const DesignSettingsModal: React.FC<DesignSettingsModalProps> = ({
               {(
                 [
                   ["showCoordinates", tr("Mostrar Coordenadas (a-h / 1-8)", "Show Coordinates (a-h / 1-8)")],
-                  ["showLegalMoves", tr("Destacar Casas Legais", "Highlight Legal Squares")],
+                  ["showLegalMoves", tr("Sugerir Casas Legais ao Clicar na Peça (Bolinhas)", "Show Legal Move Hints on Piece Click (Dots)")],
                   ["showLastMove", tr("Destacar Último Lance", "Highlight Last Move")],
                   ["showClassificationBadges", tr("Exibir Selos de Classificação no Tabuleiro", "Show Classification Badges on Board")],
                   ["showMoveCoach", tr("Professor Explicador no Relatório", "Move Explainer Coach in Game Report")],
