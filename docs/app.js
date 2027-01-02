@@ -567,12 +567,21 @@
     if (e.key === "ArrowRight") renderLightbox(currentLightboxIndex + 1);
   });
 
-  // Live GitHub Releases API sync so download links ALWAYS point to the newest version!
+  function compareSemver(a, b) {
+    const pa = String(a || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+    }
+    return 0;
+  }
+
+  // Live GitHub Releases API sync so download links ALWAYS point to the newest version (never downgrading below FALLBACK_VERSION)!
   async function syncLatestRelease() {
     try {
       const [relRes, repoRes] = await Promise.all([
-        fetch(`https://api.github.com/repos/${REPO}/releases/latest`),
-        fetch(`https://api.github.com/repos/${REPO}`),
+        fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { cache: "no-store" }),
+        fetch(`https://api.github.com/repos/${REPO}`, { cache: "no-store" }),
       ]);
 
       if (repoRes.ok) {
@@ -587,6 +596,7 @@
       if (!relRes.ok) return;
       const rel = await relRes.json();
       if (!rel || !rel.tag_name) return;
+      if (compareSemver(rel.tag_name, FALLBACK_VERSION) < 0) return;
 
       latestTag = rel.tag_name;
       const pill = document.getElementById("latest-version-pill");
@@ -639,7 +649,7 @@
 
       updateHeroDownloadButton();
     } catch {
-      // Silently keep exact v1.7.2 fallback links
+      // Silently keep exact v1.8.0 fallback links
     }
   }
 
